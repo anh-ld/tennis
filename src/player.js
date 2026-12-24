@@ -220,6 +220,12 @@ export class Movie {
     this._hover();
   }
 
+  // For a button of the page. The frame scripts it sets off must run before the next step, or the movie plays past them.
+  act(run) {
+    run();
+    this._flush();
+  }
+
   _flush() {
     while (this.queue.length) {
       const [clip, run] = this.queue.shift();

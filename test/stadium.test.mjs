@@ -39,18 +39,6 @@ test('a won game starts a wave that passes and ends', () => {
   assert.ok(place.fans.every((fan) => place.rise(fan) === 0));
 });
 
-test('the ball kids call a fault and an out ball, but not a winner', () => {
-  const calls = [1, 2, 3].map((play_result) => {
-    const t = match();
-    const place = stadium(t);
-    run(place, 1);
-    Object.assign(t, { play_result, play_winner: 0 });
-    run(place, 1);
-    return place.calling();
-  });
-  assert.deepEqual(calls, [true, true, false]);
-});
-
 test('match point is one point from the last game, and not at deuce', () => {
   const at = (gpoint, point) => stadium(match({ gpoint, point })).match_point();
   assert.deepEqual([at([2, 0], [3, 1]), at([0, 2], [2, 3]), at([2, 0], [3, 3]), at([1, 0], [3, 0]), at([2, 0], [1, 3])], [true, true, false, false, false]);

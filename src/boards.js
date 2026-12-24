@@ -1,6 +1,6 @@
 // The look shared by every screen: navy boards with a white edge, black cells with yellow dots, and the logo's letters.
 const LABEL = 'f1', DOTS = 'f258', LOGO = LABEL;
-const NAVY = ['#2b3fa8', '#121a55'];
+export const NAVY = ['#2b3fa8', '#121a55'];
 const SHADED = 14; // labels from this size up have a shadow
 export const YELLOW = '#ffff00', ORANGE = '#ff6600', NIGHT = '#0c1240';
 // From the top of the letters down. cold is for a lost match, and flash for the blink of a won one.

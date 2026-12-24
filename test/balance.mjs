@@ -9,6 +9,7 @@ import { COURTS, draw_form, FORMS, ROSTER } from '../src/players.js';
 import { scripts as screens } from '../src/screens.js';
 import { OPPONENTS } from '../src/settings.js';
 
+const NAMED = OPPONENTS.filter((name) => name !== 'auto');
 const game = JSON.parse(readFileSync(new URL('../assets/game.json', import.meta.url)));
 const SURFACES = ['hard', 'clay', 'grass'];
 const NADAL = ROSTER.findIndex((p) => p.name === 'NADAL');
@@ -26,7 +27,7 @@ function seeded(seed) {
 }
 
 // One match. Returns 0 if the near side (the bot) won. rallies collects the length of each rally.
-export function play(near, far, court, seed, rallies, opponent) {
+export function play(near, far, court, seed, rallies, opponent, level) {
   const random = seeded(seed);
   const parent = {
     pname: ['YOU', 'COM'], players: [near, far], court, modern: true, match_mode: 0,
@@ -34,7 +35,7 @@ export function play(near, far, court, seed, rallies, opponent) {
   };
   const init = screens[282][1];
   const scripts = { ...screens, 282: { 1: (clip, movie) => { clip._parent = parent; init(clip, movie); } } };
-  const movie = new Movie(game, 282, { scripts, random, settings: { opponent } });
+  const movie = new Movie(game, 282, { scripts, random, settings: { opponent, level } });
   movie._hover = () => {}; // no mouse here, and looking for one takes a third of the time
   const { root } = movie;
   const act = createBot(root, court, seeded(seed ^ 0x5bd1e995), (code, down) => (down ? movie.keyDown(code) : movie.keyUp(code)), REACTION);
@@ -62,7 +63,7 @@ const lengths = (rallies) => {
 function report(results) {
   console.log(`Neutral players on hard, ${BASELINE} matches at each strength of the computer:`);
   const near_wins = {};
-  for (const level of OPPONENTS) {
+  for (const level of NAMED) {
     const even = results.filter((r) => r.i === undefined && r.opponent === level);
     near_wins[level] = even.filter((r) => r.winner === 0).length;
     console.log(`  ${level.padEnd(8)} bot ${percent(near_wins[level], BASELINE)}, computer ${percent(BASELINE - near_wins[level], BASELINE)}; ${lengths(even.flatMap((r) => r.rallies))}`);
@@ -115,7 +116,7 @@ function report(results) {
   const [rival] = table.filter((p) => p !== nadal).sort((a, b) => rate(b.clay) - rate(a.clay));
   const checks = [
     ['the bot is as strong as the easy computer (35-65%)', near_wins.easy >= 0.35 * BASELINE && near_wins.easy <= 0.65 * BASELINE],
-    ['hard beats normal, and normal beats easy', near_wins.hard < near_wins.normal && near_wins.normal < near_wins.easy],
+    ['legend at least matches hard, hard beats normal, and normal beats easy', near_wins.legend <= near_wins.hard && near_wins.hard < near_wins.normal && near_wins.normal < near_wins.easy],
     [`Nadal best on clay (next: ${rival.name} ${percent(rival.clay.wins, rival.clay.games)})`, rate(rival.clay) < rate(nadal.clay)],
     ['Nadal loses at least 10% on clay', rate(nadal.clay) <= 0.9],
     ['everyone between 15% and 85% overall', table.every((p) => rate(p.all) >= 0.15 && rate(p.all) <= 0.85)],
@@ -129,7 +130,7 @@ export const neutral = (name) => ({ name, skills: Array(8).fill(6) });
 
 function fixtures(rounds) {
   const list = [];
-  for (const opponent of OPPONENTS) for (let i = 0; i < BASELINE; i++) list.push({ surface: 'hard', seed: i + 1, opponent });
+  for (const opponent of NAMED) for (let i = 0; i < BASELINE; i++) list.push({ surface: 'hard', seed: i + 1, opponent });
   for (let round = 0; round < rounds; round++) {
     for (const surface of SURFACES) {
       ROSTER.forEach((_, i) => ROSTER.forEach((_, j) => {

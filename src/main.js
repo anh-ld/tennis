@@ -13,7 +13,7 @@ const KEYS = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Space:
 const FN_ARROWS = { Home: 37, PageUp: 38, End: 39, PageDown: 40 };
 
 const canvas = document.querySelector('canvas');
-const fullscreen = document.querySelector('button');
+const [leave, fullscreen] = document.querySelectorAll('button');
 
 async function load(file) {
   const response = await fetch(`assets/${file}`);
@@ -22,22 +22,34 @@ async function load(file) {
 }
 
 const game = await (await load('game.json')).json();
-const [audio] = await Promise.all([
-  createAudio(game.sounds, load),
-  ...Object.entries(game.fonts).map(async ([id, { file, weight = '400' }]) => {
+await Promise.all(
+  Object.entries(game.fonts).map(async ([id, { file, weight = '400' }]) => {
     document.fonts.add(await new FontFace(`f${id}`, await (await load(file)).arrayBuffer(), { weight }).load());
   }),
-]);
+);
+// Waking up the sound takes a browser up to half a second in which it draws nothing, so it comes after the first picture.
+// Until then its calls wait in line.
+let audio = null;
+const early = [];
+const sound = (name) => (...args) => {
+  if (audio) audio[name](...args);
+  else early.push([name, args]);
+};
+const [unlock, set_volumes] = ['unlock', 'set_volumes'].map(sound);
+async function start_audio() {
+  audio = await createAudio(game.sounds, load);
+  for (const [name, args] of early) audio[name](...args);
+}
 const storage = () => localStorage; // reading it can already fail, so it is read where that is caught
 const settings = load_settings(storage);
-audio.set_volumes(settings);
+set_volumes(settings);
 const career = load_career(storage);
 const movie = new Movie(game, ROOT, {
   pictures,
-  scripts, buttons, settings, career, onCareer: () => save_career(storage, career), onSound: audio.play, onCrowd: audio.crowd, onMood: audio.mood,
+  scripts, buttons, settings, career, onCareer: () => save_career(storage, career), onSound: sound('play'), onCrowd: sound('crowd'), onMood: sound('mood'),
   onSay: (text) => { if (settings.umpire || !text) say(text, (settings.sound / 10) ** 2); },
   onSettings: () => {
-    audio.set_volumes(settings);
+    set_volumes(settings);
     save_settings(storage, settings);
   },
 });
@@ -62,9 +74,9 @@ const held = new Set();
 addEventListener('keydown', (event) => {
   if (event.metaKey) release_all();
   const code = KEYS[event.code];
-  if (!code || event.target === fullscreen || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (!code || event.target === leave || event.target === fullscreen || event.metaKey || event.ctrlKey || event.altKey) return;
   event.preventDefault(); // no page scrolling
-  audio.unlock();
+  unlock();
   held.add(code);
   movie.keyDown(code);
 });
@@ -84,7 +96,7 @@ const pointer = (event) => {
 addEventListener('pointermove', pointer);
 canvas.addEventListener('pointerdown', (event) => {
   if (event.button || event.ctrlKey) return; // opens the browser's menu, not a click in the game
-  audio.unlock();
+  unlock();
   pointer(event);
   movie.mouseDown();
 });
@@ -96,10 +108,18 @@ fullscreen.addEventListener('click', () => {
   fullscreen.blur(); // so that Space plays tennis again
 });
 
+const match = () => [...movie.root._children.values()].find((clip) => clip.end_match_quit);
+leave.addEventListener('click', () => {
+  movie.act(() => match()?.end_match_quit());
+  leave.blur();
+});
+
+movie.step(); // the original's first frame is empty
 const clock = createClock();
 function frame(now) {
   const steps = clock(now);
   for (let i = 0; i < steps; i++) movie.step();
+  if (steps) leave.hidden = !match();
   if (steps || resized || settings.smooth) {
     resized = false;
     movie.draw(ctx, stage.scale, stage.x, stage.y, settings.smooth ? clock.part() : 1);
@@ -108,3 +128,4 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+requestAnimationFrame(() => setTimeout(start_audio));

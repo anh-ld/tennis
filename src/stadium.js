@@ -44,31 +44,29 @@ export function createStadium({ t, court, kits, signs, effects, city = {}, sun =
   const fans = seat_fans(kits, random, city);
   const { night } = court;
   const [light, dark] = court.walls;
-  // Ball kids, as at the big tournaments: one in each corner at the back wall, who also call, and two crouching by the net.
-  // The two at the top stand on either side of the score.
-  const crew = [
-    { kind: 'back', x: 153, y: 50 }, { kind: 'back', x: 505, y: 50 }, { kind: 'back', x: 22, y: 592 }, { kind: 'back', x: 578, y: 592 },
-    { kind: 'kid', x: 42, y: 300 }, { kind: 'kid', x: 566, y: 336 }, { kind: 'umpire', x: 549, y: 292 },
-  ];
-  let clock = 0, cheer = 0, cheer_for = -1, wave = -1, call = 0, was = '';
+  // The umpire, and two ball kids crouching by the net.
+  const crew = [{ kind: 'umpire', x: 549, y: 292 }, { kind: 'kid', x: 42, y: 300 }, { kind: 'kid', x: 566, y: 336 }];
+  let party = 0; // steps since the match was won
+  let clock = 0, cheer = 0, cheer_for = -1, wave = -1, was = '';
 
   // Watches the match once a step.
   function step() {
     clock++;
     cheer = Math.max(0, cheer - 1);
-    call = Math.max(0, call - 1);
     if (wave >= 0 && ++wave > 90) wave = -1;
     const now = `${t.play_result} ${t.play_winner} ${t.mcMes._currentframe >= GAME_WON}`;
     if (now !== was) {
-      if (t.play_result === 1 || t.play_result === 2) call = 30;
       if (t.play_winner >= 0 && t.play_result) [cheer, cheer_for] = [20 + 3 * Math.min(12, t.rally_cnt), t.play_winner];
       if (t.mcMes._currentframe >= GAME_WON) wave = 0;
       was = now;
     }
     if (!effects) return;
+    party = match_won() ? party + 1 : 0;
     if (cheer && random() < 0.1) pick(fans, random).flash = 4;
     for (const fan of fans) if (fan.flash) fan.flash--;
   }
+
+  const match_won = () => t.mcMes._currentframe >= GAME_WON && [0, 1].some((i) => t.gpoint[i] >= 3 && t.gpoint[i] - t.gpoint[1 - i] > 1);
 
   // Someone is one point from the match.
   const match_point = () => [0, 1].some((i) => t.gpoint[i] >= 2 && t.gpoint[i] > t.gpoint[1 - i] && t.point[i] >= 3 && t.point[i] > t.point[1 - i]) && t.play_winner < 0;
@@ -202,19 +200,18 @@ export function createStadium({ t, court, kits, signs, effects, city = {}, sun =
 
   // The crew is drawn the same way.
   const posed = {};
-  function crew_picture(i, pose, scale) {
-    const made = posed[i + pose];
+  function crew_picture(i, scale) {
+    const made = posed[i];
     if (made?.scale === scale) return made.picture;
-    const { kind, x, y } = crew[i];
+    const { kind, x } = crew[i];
     const picture = document.createElement('canvas');
     picture.width = picture.height = Math.ceil(ROOM * scale);
     const own = picture.getContext('2d');
     own.scale(picture.width / ROOM, picture.width / ROOM);
-    const kit = kind === 'umpire' ? { outfit: '#23304a', shorts: '#e9e4d2' } : { outfit: shade(light, 1.25), shorts: kind === 'kid' ? '#23304a' : '#e9e4d2' };
+    const kit = kind === 'umpire' ? { outfit: '#23304a', shorts: '#e9e4d2' } : { outfit: shade(light, 1.25), shorts: '#23304a' };
     const look = { hair: HAIR[i % 3], cap: kind === 'umpire' ? undefined : shade(light, 1.25), cut: 'swept', skin: [1, 0.72, 0.9][i % 3] };
-    const back = kind === 'back' && y > 300;
-    paint_hero(own, ROOM / 2, ROOM * 0.86, { back: 44, kid: 38, umpire: 42 }[kind], { ...kit, look, left: (x > 300) !== back }, { time: 20, pose: CREW[pose], back, yaw: back ? 0 : (300 - x) / 520, pitch: 0.42, ground: court.ground?.['#78bf00'] ?? '#78bf00' });
-    posed[i + pose] = { picture, scale };
+    paint_hero(own, ROOM / 2, ROOM * 0.86, { kid: 38, umpire: 42 }[kind], { ...kit, look, left: x > 300 }, { time: 20, pose: CREW[kind], yaw: (300 - x) / 520, pitch: 0.42, ground: court.ground?.['#78bf00'] ?? '#78bf00' });
+    posed[i] = { picture, scale };
     return picture;
   }
   function draw_crew(ctx, wall) {
@@ -224,7 +221,7 @@ export function createStadium({ t, court, kits, signs, effects, city = {}, sun =
       ctx.fillStyle = '#00000055';
       ctx.beginPath();
       // Away from the sun, like the players' own.
-      const long = { umpire: 24, back: 15, kid: 10 }[kind];
+      const long = { umpire: 24, kid: 10 }[kind];
       ctx.ellipse(long * 0.6, -long * 0.22, long, 4, -0.38, 0, 7);
       ctx.fill();
       if (kind === 'umpire') {
@@ -243,9 +240,7 @@ export function createStadium({ t, court, kits, signs, effects, city = {}, sun =
         blob(ctx, shade(light, 1.45), [-8, -58], [8, -58], [7.4, -60], [-7.4, -60]);
         for (const side of [-1, 1]) line(ctx, shade(dark, 1.4), 2.6, [side * 10, -44], [side * 11, -36]);
       }
-      // Out! With an arm out, away from the court.
-      const pose = kind === 'back' && call ? 'out' : kind;
-      ctx.drawImage(crew_picture(i, pose, m.a), -ROOM / 2, -ROOM * 0.86 - (kind === 'umpire' ? 26 : 0), ROOM, ROOM);
+      ctx.drawImage(crew_picture(i, m.a), -ROOM / 2, -ROOM * 0.86 - (kind === 'umpire' ? 26 : 0), ROOM, ROOM);
       ctx.setTransform(m);
     }
   }
@@ -338,9 +333,24 @@ export function createStadium({ t, court, kits, signs, effects, city = {}, sun =
     draw_lamps(ctx, world);
   }
 
+  // It rains paper in the winner's colours.
+  function draw_confetti(ctx, world) {
+    ctx.setTransform(...world);
+    ctx.globalAlpha = Math.min(1, party / 6);
+    const colors = [kits[t.gpoint[0] > t.gpoint[1] ? 0 : 1], '#ffd21f', '#ffffff', '#ff6a9a'];
+    for (let i = 0; i < 110; i++) {
+      const fall = 2.4 + (i % 7) * 0.35, y = party * fall - ((i * 53) % 420);
+      if (y < -10 || y > 620) continue;
+      ctx.fillStyle = colors[i % 4];
+      ctx.fillRect(((i * 197) % 900) - 150 + 12 * Math.sin(party * 0.07 + i), y, 6, 1 + 4 * Math.abs(Math.sin(party * 0.13 + i)));
+    }
+    ctx.globalAlpha = 1;
+  }
+
   // Over the players: on match point the edges go a little darker.
   let gloom = 0;
   function paint_over(ctx, world) {
+    if (party) draw_confetti(ctx, world);
     gloom = Math.max(0, Math.min(1, gloom + (effects && match_point() ? 0.05 : -0.08)));
     if (!gloom) return;
     ctx.setTransform(...world);
@@ -360,5 +370,5 @@ export function createStadium({ t, court, kits, signs, effects, city = {}, sun =
     }
   }
 
-  return { step, paint, paint_over, match_point, rise, fans, calling: () => call > 0 };
+  return { step, paint, paint_over, match_point, rise, fans };
 }

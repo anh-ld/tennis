@@ -49,12 +49,10 @@ const STROKES = {
 };
 // A player who has just won a point, and is not yet done with it.
 const FIST = { ...base, r: [20, -44, 6], l: [-12, -70, 15], turn: 1.9, tip: 0.3, twist: -0.25, happy: true };
-// The crew: a ball kid at the back wall with the hands behind the back, one who calls a ball out, one by the net, and the umpire on the chair.
+// The crew: a ball kid by the net, and the umpire on the chair.
 const LOW = { ...base, hip: [0, -19, -4], chest: [0, -41, 3], fr: [8, -6.2], fl: [-8, -6.2], r: [11, -27, 14], l: [-11, -27, 14], squat: 0.75 };
 const SEATED = { ...base, hip: [0, -26, -2], chest: [0, -48, 0], fr: [6, -8, 16], fl: [-6, -8, 16], r: [8, -29, 13], l: [-8, -29, 13] };
 export const CREW = {
-  back: { ...base, fr: [6, -6.2], fl: [-6, -6.2], r: [4, -44, -9], l: [-4, -44, -9] },
-  out: { ...base, r: [38, -68, 3], l: [-13, -42, 3] },
   kid: LOW,
   umpire: SEATED,
 };

@@ -28,7 +28,7 @@ function wrap(ctx, text, width, look) {
 // The title. The menu's buttons lie over the cells.
 const NAME = 'TENNIS GAME', NAME_SIZE = 74, NAME_Y = 92;
 const HOP = 11; // steps the ball takes from letter to letter
-const MENU = [['EXHIBITION', 170, 196, 260, 38], ['TOURNAMENT', 170, 238, 260, 38], ['GRAND SLAM', 170, 280, 260, 38], ['SETTINGS', 170, 322, 128, 32], ['TROPHIES', 302, 322, 128, 32]];
+const MENU = [['QUICK MATCH', 170, 196, 260, 38], ['EXHIBITION', 170, 238, 260, 38], ['TOURNAMENT', 170, 280, 260, 38], ['GRAND SLAM', 170, 322, 260, 38], ['SETTINGS', 170, 364, 128, 32], ['TROPHIES', 302, 364, 128, 32]];
 
 function ball(ctx, x, y, r) {
   ctx.fillStyle = NIGHT;
@@ -96,7 +96,7 @@ export function title_page(over) {
         ball(ctx, a.x + (b.x - a.x) * way, NAME_Y - 62 - 60 * way * (1 - way), 8);
       }
 
-      board(ctx, 160, 186, 280, 178);
+      board(ctx, 160, 186, 280, 220);
       MENU.forEach(([text, x, y, w, h], i) => {
         const lit = over() === i;
         choice(ctx, text, x, y, w, h, lit && YELLOW, h > 32 ? 28 : 19);
@@ -230,20 +230,31 @@ export const ending_page = ({ name, title, rows, time, effects, court, champion 
 
 // The score of the game being played, at the top of the match, from `left` on.
 // turn goes from 0 to 1 while the text flips over.
-export function score_strip(ctx, world, text, left, turn = 1) {
+export function score_strip(ctx, world, text, turn = 1) {
   if (!text) return;
   start(ctx, world);
   ctx.font = '18px f258';
-  const width = ctx.measureText(text).width + 16;
-  board(ctx, left, 10, width + 8, 24);
-  cell(ctx, left + 4, 14, width, 16);
-  ctx.translate(left, 22);
+  const width = Math.min(290, ctx.measureText(text).width + 16); // it stays clear of the boards on both sides
+  board(ctx, 316 - width / 2, 10, width + 8, 24);
+  cell(ctx, 320 - width / 2, 14, width, 16);
+  ctx.translate(320, 22);
   ctx.scale(1, Math.max(0.05, Math.abs(1 - 2 * Math.min(1, turn))));
-  dots(ctx, text, 12, 6, { size: 18 });
+  dots(ctx, text, 0, 6, { size: 18, align: 'center', width: width - 10 });
+}
+
+// The last serve's speed and the shots in the rally, in the same row.
+export function serve_strip(ctx, world, speed, rally) {
+  start(ctx, world);
+  board(ctx, 10, 10, 126, 24);
+  cell(ctx, 14, 14, 118, 16);
+  dots(ctx, speed || '-', 32, 28, { size: 18, align: 'center' });
+  write(ctx, 'km/h', 51, 25, { size: 8 });
+  write(ctx, 'Rally', 107, 25, { size: 8, align: 'right' });
+  dots(ctx, rally || '-', 120, 28, { size: 18, align: 'center', width: 20 });
 }
 
 const SLAM = 17; // the step at which VS lands
-export const versus_page = ({ round, place, court, players, forms, past, challenge, done, time, effects }) => (ctx, world, part = 0) => {
+export const versus_page = ({ round, place, court, players, forms, past, challenge, done, tip, level, time, effects }) => (ctx, world, part = 0) => {
   start(ctx, world);
   // The players walk in from the sides, and VS slams down between them.
   const now = effects ? time() + part : Infinity;
@@ -254,7 +265,7 @@ export const versus_page = ({ round, place, court, players, forms, past, challen
   for (const [i, x] of [[0, 160], [1, 440]]) {
     podium(ctx, x, 303, 84, 9, court);
     const away = Math.max(0, 1 - Math.max(0, now - 4) / 8) ** 2 * 330;
-    paint_hero(ctx, x + (i ? away : -away), 308, 172, players[i], { time: time() + part + i * 40, yaw: i ? -0.3 : 0.3 });
+    paint_hero(ctx, x + (i ? away : -away), 308, 160, players[i], { time: time() + part + i * 40, yaw: i ? -0.3 : 0.3 });
     heading(ctx, players[i].name, x, 360, 29);
     write(ctx, players[i].trait.text, x, 382, { size: 12, align: 'center', width: 250 });
   }
@@ -265,6 +276,7 @@ export const versus_page = ({ round, place, court, players, forms, past, challen
     ctx.translate(300, 215);
     ctx.scale(near, near);
     lettering(ctx, [{ c: 'VS', x: 0, y: 25 }], 72);
+    dots(ctx, level.toUpperCase(), 0, 58, { size: 20, align: 'center' });
     ctx.restore();
   }
   board(ctx, 45, 398, 510, 66);
@@ -277,7 +289,8 @@ export const versus_page = ({ round, place, court, players, forms, past, challen
     cell(ctx, x, 419, w, 34);
     dots(ctx, value, x + w / 2, 443, { size: 21, align: 'center', color: hot ? ORANGE : YELLOW, width: w - 8 });
   }
-  write(ctx, `Challenge of the day: ${challenge}${done ? ' (done)' : ''}`, 300, 488, { size: 13, align: 'center', width: 520 });
+  if (tip) write(ctx, tip, 300, 484, { size: 13.5, align: 'center', color: YELLOW, width: 510 });
+  if (challenge) write(ctx, `Challenge of the day: ${challenge}${done ? ' (done)' : ''}`, 300, 503, { size: 11.5, align: 'center', width: 520 });
 };
 
 // The season that waits: who, where, and the cups so far. over() is 0 on Continue and 1 on New season.
@@ -296,8 +309,10 @@ export const resume_page = ({ season, player, round, court, time, over }) => (ct
   ['CONTINUE', 'NEW SEASON'].forEach((text, i) => choice(ctx, text, 110, 340 + i * 70, 380, 46, over() === i && YELLOW, 32));
 };
 
-export const news_page = ({ others, quote, headline, lead, lines, news, date, place, court, winner }) => (ctx, world) => {
+export const news_page = ({ others, quote, headline, lead, lines, news, date, place, court, winner, again, level, weather }) => (ctx, world) => {
   start(ctx, world);
+  if (level) write(ctx, `Next: level ${level}`, 212, 552, { size: 17, align: 'right' });
+  if (again) write(ctx, 'Play again', 388, 552, { size: 17 });
   ctx.fillStyle = '#00000066';
   ctx.fillRect(56, 36, 500, 478);
   ctx.fillStyle = PAPER;
@@ -347,7 +362,7 @@ export const news_page = ({ others, quote, headline, lead, lines, news, date, pl
       others.slice(0, 3).forEach((text, i) => write(ctx, text, 300, 455 + i * 19, { ...ink, size: 16, align: 'center' }));
       return;
     }
-    write(ctx, 'Weather: sunny, with a chance of aces.', 300, 452, { ...ink, size: 18, align: 'center' });
+    write(ctx, `Weather: ${weather}.`, 300, 452, { ...ink, size: 18, align: 'center' });
     return;
   }
   board(ctx, 68, 412, 464, 84);

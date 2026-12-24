@@ -35,16 +35,16 @@ export const ROSTER = [
 ];
 
 // How each likes to play when the computer plays them, from 0 to 1: coming to the net, going after your backhand,
-// going for the lines, and drop shots.
+// going for the lines, and drop shots. deep is how far behind the baseline they wait: below 0 is inside it.
 const STYLES = {
-  FEDERER: { net: 0.9, backhand: 0.5, risk: 0.6, drop: 0.7 }, NADAL: { net: 0.3, backhand: 1, risk: 0.2, drop: 0.5 },
-  DJOKOVIC: { net: 0.3, backhand: 0.6, risk: 0.3, drop: 0.8 }, MURRAY: { net: 0.3, backhand: 0.4, risk: 0.1, drop: 1 },
-  WAWRINKA: { net: 0.2, backhand: 0.5, risk: 0.9, drop: 0.2 }, MEDVEDEV: { net: 0, backhand: 0.4, risk: 0, drop: 0.1 },
-  ALCARAZ: { net: 0.8, backhand: 0.5, risk: 0.8, drop: 1 }, SINNER: { net: 0.2, backhand: 0.6, risk: 0.6, drop: 0.3 },
-  SERENA: { net: 0.4, backhand: 0.6, risk: 0.8, drop: 0.1 }, VENUS: { net: 0.8, backhand: 0.3, risk: 0.7, drop: 0.1 },
-  HENIN: { net: 0.8, backhand: 0.5, risk: 0.5, drop: 0.8 }, SHARAPOVA: { net: 0, backhand: 0.6, risk: 0.9, drop: 0.1 },
-  OSAKA: { net: 0, backhand: 0.5, risk: 0.8, drop: 0 }, SWIATEK: { net: 0.1, backhand: 0.9, risk: 0.4, drop: 0.3 },
-  SABALENKA: { net: 0.3, backhand: 0.5, risk: 1, drop: 0.5 }, GAUFF: { net: 0.4, backhand: 0.7, risk: 0.2, drop: 0.3 },
+  FEDERER: { net: 0.9, backhand: 0.5, risk: 0.6, drop: 0.7, deep: -0.5 }, NADAL: { net: 0.3, backhand: 1, risk: 0.2, drop: 0.5, deep: 1 },
+  DJOKOVIC: { net: 0.3, backhand: 0.6, risk: 0.3, drop: 0.8, deep: 0 }, MURRAY: { net: 0.3, backhand: 0.4, risk: 0.1, drop: 1, deep: 0.5 },
+  WAWRINKA: { net: 0.2, backhand: 0.5, risk: 0.9, drop: 0.2, deep: 0.6 }, MEDVEDEV: { net: 0, backhand: 0.4, risk: 0, drop: 0.1, deep: 1 },
+  ALCARAZ: { net: 0.8, backhand: 0.5, risk: 0.8, drop: 1, deep: 0.1 }, SINNER: { net: 0.2, backhand: 0.6, risk: 0.6, drop: 0.3, deep: -0.1 },
+  SERENA: { net: 0.4, backhand: 0.6, risk: 0.8, drop: 0.1, deep: -0.3 }, VENUS: { net: 0.8, backhand: 0.3, risk: 0.7, drop: 0.1, deep: -0.2 },
+  HENIN: { net: 0.8, backhand: 0.5, risk: 0.5, drop: 0.8, deep: 0 }, SHARAPOVA: { net: 0, backhand: 0.6, risk: 0.9, drop: 0.1, deep: -0.4 },
+  OSAKA: { net: 0, backhand: 0.5, risk: 0.8, drop: 0, deep: -0.3 }, SWIATEK: { net: 0.1, backhand: 0.9, risk: 0.4, drop: 0.3, deep: 0.3 },
+  SABALENKA: { net: 0.3, backhand: 0.5, risk: 1, drop: 0.5, deep: -0.2 }, GAUFF: { net: 0.4, backhand: 0.7, risk: 0.2, drop: 0.3, deep: 0.7 },
 };
 // How to know them on court. band, cap and visor are colours to wear, tail and curls are long hair in the hair's colour,
 // cut is how short hair falls, beard how thick one is (0 to 1), skin below 1 is darker, build is width and height, and cheer is what they do after winning (CHEERS in src/match.js).
@@ -67,6 +67,16 @@ const LOOKS = {
   GAUFF: { hair: BLACK_HAIR, tail: true, band: '#ffffff', skin: 0.66, cheer: 'jump' },
 };
 for (const one of ROSTER) Object.assign(one, { style: STYLES[one.name], look: LOOKS[one.name] });
+
+// What to try against a player, for the VS card. It follows from how the computer plays them, so it holds true.
+export function tip_against({ style, skills: [forehand, backhand, , , , , , stamina] }) {
+  if (style.net >= 0.8) return 'Comes to the net: pass them down the sides';
+  if (style.deep >= 0.6) return 'Waits far back: hit short, with the down arrow';
+  if (forehand - backhand >= 2) return 'The backhand is weaker: hit to it';
+  if (stamina <= 6) return 'Tires early: keep the rally going';
+  if (style.risk >= 0.8) return 'Goes for the lines: keep the ball in and wait for a miss';
+  return 'Learns where you like to hit: mix your shots';
+}
 
 // Who plays in the far half of an Exhibition, so that the two sides differ.
 export const VISITOR = { outfit: '#e8543f', racket: '#2b2b2b', shorts: WHITE, look: { hair: BLACK_HAIR, cut: 'swept' } };

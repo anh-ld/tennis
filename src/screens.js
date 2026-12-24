@@ -8,8 +8,10 @@ import { bracket_page, ending_page, names_page, news_page, OUTFIT_STEP, resume_p
 import { paint_backdrop } from './backdrop.js';
 import { paint_hero } from './hero.js';
 import { ENTER, recolour } from './player.js';
-import { COURTS, draw_form, EVENTS, HOME, ROSTER, VISITOR } from './players.js';
+import { COURTS, draw_form, EVENTS, HOME, ROSTER, tip_against, VISITOR } from './players.js';
+import { level_of, next_level } from './brain.js';
 import { OPPONENTS } from './settings.js';
+import { draw_weather, forecast, weather_text } from './weather.js';
 
 const SPACE = 32;
 const HIT = 3, BOUNCE = 4; // sounds
@@ -18,7 +20,7 @@ const ROUNDS = ['1st MATCH', '2nd MATCH', 'SEMI FINAL', 'FINAL MATCH'];
 const PICKABLE = [COURTS.hard, COURTS.clay, COURTS.grass];
 const TAB_STEP = 74; // from one court on the ratings board to the next, as placed in game.json
 const MARK_X = 17; // the ball that marks the chosen court
-const LEVEL_STEP = 66; // from one strength of the computer to the next on the settings
+const LEVEL_STEP = 64; // from one strength of the computer to the next on the settings
 // The scoreboard's letters are yellow. What went down is orange, and what is not chosen is unlit.
 const DOWN = recolour(() => '#ff6600'), UNLIT = recolour(() => '#5a5a00');
 const SETTLE = 10; // steps before a menu takes a click, so a double-click does not pick on the next screen too
@@ -35,6 +37,8 @@ const main = {
     t.pname = ['YOU', 'COM'];
     t.court = COURTS.hard;
     t.modern = true;
+    t.weather = null;
+    t.quick = false;
     t.tdat = [...ROSTER];
     t.rounds = []; // the results of this event, as in src/draw.js
     // Plays the next round of the others. In a season your rival does better, to meet you again.
@@ -47,6 +51,17 @@ const main = {
       Object.assign(t, { season: { event, titles, rival }, kaisen, rounds, match_mode: 1, result_txt: [], court: COURTS[EVENTS[event].court] });
       t.tdat = draw.map((name) => ROSTER.find((player) => player.name === name));
       t.gotoAndStop('tournament');
+    };
+    // Two players of the roster on any court, in seconds.
+    t.quick_match = () => {
+      const pick = (list) => list[Math.floor(random() * list.length)];
+      const you = pick(ROSTER), them = pick(ROSTER.filter((player) => player !== you));
+      Object.assign(t, { quick: true, season: null, match_mode: 0, court: pick(PICKABLE), weather: draw_weather(random) });
+      const drawn = [you, them].map((player) => draw_form(player, t.court, random));
+      t.forms = drawn.map(({ form }) => form);
+      t.players = [dressed(you, career), them].map((player, i) => ({ ...player, skills: drawn[i].skills }));
+      t.pname = t.players.map(({ name }) => name);
+      t.gotoAndStop('versus');
     };
     // Puts the chosen player first, then shuffles the rest.
     t.tdat_shuffle = (pn) => {
@@ -86,9 +101,22 @@ const main = {
           news.push(...record_title(career, event, season?.titles.length === EVENTS.length - 1));
         }
         movie.onCareer();
+      } else {
+        // The same two again, in new weather.
+        then = () => {
+          t.weather = draw_weather(random);
+          movie.onMood('');
+          t.gotoAndStop('play');
+        };
       }
       const place = season ? EVENTS[season.event].name : court_name(t.court);
-      t.paper = { ...front_page(match), news, others, quote, place, date: movie.date(), court: t.court, winner: t.players[match.won ? 0 : 1], side: match.won ? 0 : 1 };
+      const { settings } = movie;
+      const auto = settings.opponent === 'auto';
+      if (auto) {
+        settings.level = next_level(settings.level, match.score);
+        movie.onSettings();
+      }
+      t.paper = { ...front_page(match), news, others, quote, again: t.match_mode !== 1, level: auto && settings.level, weather: forecast(t.weather), place, date: movie.date(), court: t.court, winner: t.players[match.won ? 0 : 1], side: match.won ? 0 : 1 };
       t.go_on = then;
       t.gotoAndStop('news');
     };
@@ -174,6 +202,7 @@ const title = {
     if (!movie.settings.effects) return;
     // A live match takes the place of the still scenery.
     const demo = createDemo(movie, scripts);
+    demo.step(); // so that the first picture has it, and not the menu on white
     for (const depth of [16, 17]) t._children.get(depth)._visible = false;
     t.mcDemo.paint = (...canvas) => {
       demo.paint(...canvas);
@@ -199,7 +228,10 @@ const title = {
       return;
     }
     t._parent.season = null;
-    if (t.select === 2) new_season(t._parent, t);
+    if (t.select === 5) {
+      music(t, 'title_end');
+      t._parent.quick_match();
+    } else if (t.select === 2) new_season(t._parent, t);
     else {
       // The court step comes first, and the title music plays on until a court is chosen.
       t._parent.after_court = t.select === 0 ? 'edit' : 'tournament_init';
@@ -318,6 +350,8 @@ const exhibition_setup = {
     for (const row of bars) {
       for (const bar of row) bar.num = Math.floor((random() * 10 + random() * 10 + random() * 10) / 3);
     }
+    main.weather = draw_weather(random);
+    t.court_txt += ` - ${weather_text(main.weather)}`;
     t.after_space = () => {
       main.pname = ['YOU', 'COM'];
       main.players = bars.map((row, i) => ({ name: main.pname[i], skills: row.map((bar) => bar.num + 1) }));
@@ -437,6 +471,7 @@ const bracket = {
       });
       return { ...(i ? player : dressed(player, career)), skills };
     });
+    main.weather = draw_weather(random);
     t.after_space = () => {
       main.players = players;
       main.pname = main.players.map((player) => player.name);
@@ -449,15 +484,16 @@ const bracket = {
 const versus = {
   1: (t, movie) => {
     const main = t._parent;
-    const { court, season, players, kaisen, forms } = main;
-    const { career } = movie;
+    const { court, season, players, kaisen, forms, quick, weather } = main;
+    const { career, settings } = movie;
+    const where = quick ? `You are ${players[0].name} - ${court_name(court)}` : season ? EVENTS[season.event].name : court_name(court);
     const day = movie.date();
     t.stop();
     let time = 0;
     t.mcPage.onEnterFrame = () => { time++; };
     t.mcPage.paint = versus_page({
-      round: ROUNDS[kaisen], place: (season ? EVENTS[season.event].name : court_name(court)) + (season?.rival === players[1].name ? ' - REMATCH' : ''), court, players, forms,
-      past: rivalry(career, players[1].name), challenge: challenge_of(day).text, done: career.last_challenge === day, time: () => time, effects: movie.settings.effects,
+      round: quick ? 'QUICK MATCH' : ROUNDS[kaisen], place: `${where}${season?.rival === players[1].name ? ' - REMATCH' : ''} - ${weather_text(weather)}`, court, players, forms,
+      past: rivalry(career, players[1].name), challenge: !quick && challenge_of(day).text, done: career.last_challenge === day, level: settings.opponent === 'auto' ? `Level ${settings.level}` : settings.opponent, tip: level_of(settings) && tip_against(players[1]), time: () => time, effects: settings.effects,
     });
     t.after_space = () => {
       movie.onMood('');
@@ -651,7 +687,7 @@ export const buttons = {
   400: choose(2),
   576: choose(3),
   599: choose(4),
-  281: { release: (t) => t.end_match_quit() },
+  629: choose(5),
   620: { release: go_back },
   // Buttons 425 to 427 are the court cards, and 433 to 435 the season's tabs.
   ...Object.fromEntries(PICKABLE.flatMap((court, i) => [

@@ -62,6 +62,17 @@ function grain({ tones, fine, coarse, blades }, random) {
   return canvas;
 }
 
+function cut_lines(ctx, lines) {
+  ctx.globalCompositeOperation = 'destination-out';
+  Object.assign(ctx, { strokeStyle: '#000000d0', lineCap: 'round', lineJoin: 'round' });
+  ctx.translate(MARGIN, MARGIN);
+  ctx.scale(1 / 20, 1 / 20); // the converted paths count in twentieths
+  for (const { d, w } of lines) {
+    ctx.lineWidth = w * 20;
+    ctx.stroke(new Path2D(d));
+  }
+}
+
 // Fine grain with soft uneven patches, faint enough for the ball to stand out.
 // lines are the painted ones, which stay nearly clean.
 function surface_picture(surface, lines) {
@@ -82,21 +93,28 @@ function surface_picture(surface, lines) {
     pattern.setTransform(new DOMMatrix([size, 0, 0, size, y * 7, y]));
     ctx.fillRect(0, y, SIZE, band);
   }
-  ctx.globalCompositeOperation = 'destination-out';
-  Object.assign(ctx, { strokeStyle: '#000000d0', lineCap: 'round', lineJoin: 'round' });
-  ctx.translate(MARGIN, MARGIN);
-  ctx.scale(1 / 20, 1 / 20); // the converted paths count in twentieths
-  for (const { d, w } of lines) {
-    ctx.lineWidth = w * 20;
-    ctx.stroke(new Path2D(d));
-  }
+  cut_lines(ctx, lines);
   return (pictures[surface] = canvas);
 }
 
-export function paint_surface(ctx, world, { surface = 0, night }, lines) {
+// The same ground when it is wet or icy. Only the last one is kept.
+let tinted = {};
+function tinted_picture(surface, lines, tint) {
+  if (tinted.surface === surface && tinted.tint === tint) return tinted.canvas;
+  const [canvas, ctx] = blank(SIZE * SCALE);
+  ctx.drawImage(surface_picture(surface, lines), 0, 0);
+  ctx.fillStyle = tint;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.scale(SCALE, SCALE);
+  cut_lines(ctx, lines);
+  tinted = { surface, tint, canvas };
+  return canvas;
+}
+
+export function paint_surface(ctx, world, { surface = 0, night }, lines, tint) {
   ctx.setTransform(...world);
   ctx.globalAlpha = 1;
-  ctx.drawImage(surface_picture(surface, lines), -MARGIN, -MARGIN, SIZE, SIZE);
+  ctx.drawImage(tint ? tinted_picture(surface, lines, tint) : surface_picture(surface, lines), -MARGIN, -MARGIN, SIZE, SIZE);
   if (night) return;
   // Sunlight from the upper left.
   const sun = ctx.createLinearGradient(60, 60, 560, 600);

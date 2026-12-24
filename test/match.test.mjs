@@ -817,3 +817,37 @@ test('after a game the last point is shown again, then the charts, and Space goe
     assert.ok(root.rally_cnt >= 1, 'the computer serves');
   }
 });
+
+// The texts drawn over the players.
+const written = ({ root }) => {
+  const texts = new Set();
+  root.mcOver.paint(new Proxy({}, { get: (_, name) => (...args) => { if (name === 'fillText') texts.add(args[0]); return { addColorStop() {} }; }, set: () => true }), [1, 0, 0, 1, 0, 0]);
+  return [...texts].join();
+};
+
+test('it says why a point ended: by how much a ball was out, or what was wrong with your swing', () => {
+  const out = (ball, setup) => {
+    const port = situation({ rally_cnt: 3, ...setup }, { modern: true });
+    Object.assign(port.root.mcBall, { moving: 1, side: 0, bound: 0, vx: 0, vy: -300, vh: 0, ax: 0, ay: 0, up: 0, down: 5, ...ball });
+    port.step();
+    return written(port);
+  };
+  assert.equal(out({ vy: -370 }), 'LONG 33 CM');
+  assert.equal(out({ vx: 190 }), 'WIDE 23 CM');
+  assert.equal(out({ vx: 280, vy: -365 }), 'WIDE 2.3 M');
+  assert.equal(out({ vy: 40 }), 'NET');
+  assert.equal(out({ vy: 370, side: 1 }), 'LONG 33 CM');
+  assert.equal(out({}), '');
+  assert.equal(out({ vx: 0, vy: -230 }, { rally_cnt: 1, serve_pos: 1 }), 'LONG 99 CM');
+
+  const swing = (vy, vx = 20, vh = 40) => {
+    const port = situation({ rally_cnt: 4 }, { modern: true });
+    Object.assign(port.root.mcPlayer0, { stat: 3, cnt: 2, stroke_type: 1, hit_x1: -10, hit_x2: 60, hit_y1: -120, hit_y2: 80, vx: 0, vy: 340 });
+    Object.assign(port.root.mcBall, { moving: 1, side: 1, bound: 1, vx, vy, vh, ax: 0, ay: 0, up: 0, down: 0 });
+    port.step();
+    Object.assign(port.root.mcBall, { vh: 0, up: 0, down: 5 });
+    port.step();
+    return written(port);
+  };
+  assert.deepEqual([swing(100), swing(440), swing(320, 150), swing(320, 20, 200)], ['TOO EARLY', 'TOO LATE', 'TOO FAR', 'TOO HIGH']);
+});
