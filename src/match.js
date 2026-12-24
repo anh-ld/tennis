@@ -2,7 +2,7 @@
 // Ported function by function from the original (reference/scripts/282-frame_1.as), quirks included.
 // State lives on the clip `t`, as it did in Flash.
 import { call_game, call_score } from './umpire.js';
-import { createBrain, level_of } from './brain.js';
+import { createBrain, STRENGTHS } from './brain.js';
 import { createMarks } from './marks.js';
 import { createFigure, FOOT } from './figures.js';
 import { createMotion } from './motion.js';
@@ -11,6 +11,7 @@ import { COURTS, EVENTS, look_of, turf_of } from './players.js';
 import {
   COURT_H, COURT_W, DOWN, GRAVITY, HEIGHT_PER_SPIN, HIT_X1_BACK, HIT_X1_FORE, HIT_X1_SMASH, HIT_X2_BACK, HIT_X2_FORE, HIT_X2_SMASH, HIT_Y1, HIT_Y2, HIT_Z,
   LEFT, match_over, NEUTRAL, PS_AFTER, PS_FREEZE, PS_SERVE, PS_STROKE, PS_TOSS, PS_WAIT, RIGHT, SERVE_H, SMASH_H, SPACE, SPEED_PER_SPIN, UP,
+  points_text,
 } from './rules.js';
 import { lettering, score_strip, serve_strip } from './boards.js';
 import { paint_ball, paint_ball_shadow, paint_surface } from './court.js';
@@ -23,7 +24,7 @@ const SPREAD_PER_CONTROL = 0.12;
 const REACH_PER_NET = 3, POWER_PER_NET = 0.03;
 const TIRED_PER_SHOT = 0.02, TIRED_FLOOR = 0.7; // running lost per shot once a rally is longer than the stamina
 const NERVES = 1.25; // the server's spread on a break point
-const APPLAUSE_QUIET = 0.3, APPLAUSE_PER_SHOT = 0.05;
+const APPLAUSE_ACE = 0.35, APPLAUSE_PER_SHOT = 0.1;
 
 const SCREEN_OX = 300, SCREEN_OY = 300;
 const NET_H = 40, TOSS_H = 50;
@@ -32,7 +33,7 @@ const WM_WAIT = 1, WM_MOVE = 2; // the computer standing or running
 const RESULT_FAULT = 1, RESULT_OUT = 2, RESULT_MISS = 3, RESULT_VOLLEY = 4;
 // The serve speed shown is the ball's real speed scaled: a typical Serve 1 reads about 130 km/h and Serve 10 about 220.
 const KMH_PER_SPEED = 20 / 3, KMH_OFFSET = -53, KMH_FLOOR = 50, KMH_CEILING = 263;
-const SND_APPLAUSE_MATCH = 1, SND_APPLAUSE_POINT = 2, SND_HIT = 3, SND_BOUNCE = 4;
+const SND_APPLAUSE_MATCH = 1, SND_APPLAUSE_POINT = 2, SND_HIT = 3, SND_BOUNCE = 4, SND_SERVE = 'serve';
 const HOT = recolour(() => '#ffc46b'); // the trail of a serve or smash
 const SPINNING = recolour(() => '#a8ecff'); // the trail of a shot with a lot of spin
 const MUCH_SPIN = 8;
@@ -579,7 +580,9 @@ function match(t, movie) {
     }
     if (modern) {
       const power = Math.min(1, Math.max(0, (speed - 18) / 34));
-      play(SND_HIT, 0.65 + 0.35 * power, { pan: pan_of(mcBall.vx), rate: 1.12 - 0.24 * power });
+      const hard_hit = t.rally_cnt === 1 || mc.stroke_type === ST_SMASH;
+      // A bigger pitch change makes the recordings sound fake.
+      play(hard_hit ? SND_SERVE : SND_HIT, 0.75 + 0.25 * power, { pan: pan_of(mcBall.vx), rate: 1.03 - 0.06 * power });
     } else play(SND_HIT);
     burst(t.mcSpark, mc.stroke_type === ST_SMASH ? 1.6 : 1);
     t.mcTrail.colour = mc.stroke_type === ST_SMASH ? HOT : mc.spin >= MUCH_SPIN ? SPINNING : null;
@@ -852,7 +855,7 @@ function match(t, movie) {
         mcMes.gotoAndStop('mes');
         break;
       case RESULT_MISS:
-        if (t._parent.match_mode === 1) play(SND_APPLAUSE_POINT, Math.min(1, APPLAUSE_QUIET + APPLAUSE_PER_SHOT * t.rally_cnt));
+        if (modern || t._parent.match_mode === 1) applaud();
         t.play_winner = mcBall.side;
         // A second bounce right after the serve: it was never touched.
         stats[mcBall.side][t.rally_cnt === 1 ? 'aces' : 'winners']++;
@@ -864,11 +867,18 @@ function match(t, movie) {
     }
   }
 
-  // Gasps for a near miss, and a roar for a long rally.
+  // An ordinary short point gets no applause, or a few faint claps. The original claps for every point.
+  function applaud(share = 1) {
+    const loud = t.rally_cnt === 1 ? APPLAUSE_ACE : Math.min(1, APPLAUSE_PER_SHOT * (t.rally_cnt - 2));
+    if (loud > 0 || !modern) play(SND_APPLAUSE_POINT, share * loud);
+  }
+
+  // Gasps for a near miss, polite applause for another ball that ends a rally outside, and a roar for a long rally.
   function crowd_reacts(res) {
     if (res === RESULT_OUT) {
       const over = Math.max(Math.abs(mcBall.vx) - COURT_W, Math.abs(mcBall.vy) - COURT_H);
       if (over < NEAR_MISS) movie.onCrowd('gasp');
+      else if (modern) applaud(0.5);
     } else if (res === RESULT_FAULT && t.fault_cnt === 1) movie.onCrowd('gasp');
     else if (res === RESULT_MISS && t.rally_cnt >= ROAR_AFTER) movie.onCrowd('roar');
   }
@@ -938,7 +948,7 @@ function match(t, movie) {
   function after_game_winner() {
     const { gpoint } = t;
     if (match_over(gpoint)) {
-      if (t._parent.match_mode === 1) play(SND_APPLAUSE_MATCH);
+      if (modern || t._parent.match_mode === 1) play(SND_APPLAUSE_MATCH);
       t.score_txt = '';
       if (gpoint[0] > gpoint[1]) {
         t.match_winner = 0;
@@ -980,26 +990,33 @@ function match(t, movie) {
   mcNet._y = SCREEN_OY;
   t.pname = [...t._parent.pname];
   const { ground } = court;
-  const score = { old: '', now: '', since: FLIP };
+  const score = { old: null, now: null, since: FLIP };
+  function read_score() {
+    if (!t.score_txt) return null; // the match is over
+    const order = [t.server, t.receiver], of = (list) => order.map((pn) => list[pn]);
+    return { names: of(t.pname), games: of(t.gpoint), points: points_text(...of(t.point)) };
+  }
   function flip_score() {
     score.since++;
-    if (t.score_txt === score.now) return;
-    Object.assign(score, { old: score.now, now: t.score_txt, since: score.now && effects ? 0 : FLIP });
+    const now = read_score();
+    if (JSON.stringify(now) === JSON.stringify(score.now)) return;
+    Object.assign(score, { old: score.now, now, since: score.now && effects ? 0 : FLIP });
   }
   t.mcScore.paint = (ctx, world, part) => {
     const turn = (score.since + part - 1) / FLIP;
     if (!tv?.on()) sky?.badge(ctx, world);
     if (movie.settings.serve_board) serve_strip(ctx, world, t.serve_txt, t.rally_txt);
-    score_strip(ctx, world, turn < 0.5 ? score.old : t.score_txt, turn);
+    score_strip(ctx, world, turn < 0.5 ? score.old : score.now, turn);
   };
   const dust = recolour(() => court.dust);
   const chalk = recolour(() => '#ffffff');
   t.mcStep0.colour = t.mcStep1.colour = dust;
-  // An exhibition is played in the city known for the court.
+  // Outside a season the match is played in the city known for the court.
   const stadium = createStadium({
-    t, court, effects, sun, city: event?.city, signs: signs_of(event ?? EVENTS.find((it) => COURTS[it.court] === t._parent.court)),
+    t, court, effects, sun, day: movie.date(), city: event?.city, signs: signs_of(event ?? EVENTS.find((it) => COURTS[it.court] === t._parent.court)),
     kits: t._parent.players.map((player, i) => look_of(player, i).outfit),
   });
+  t.all_for_vietnam = stadium.all_for_vietnam;
   t.mcStadium.paint = (ctx, world) => {
     if (effects) paint_surface(ctx, world, court, lines, weather && WEATHER[weather.kind].tint);
     marks.paint(ctx, world);
@@ -1058,9 +1075,10 @@ function match(t, movie) {
     mc.spin = spin;
     mc.stamina = stamina + strength;
   });
-  const level = level_of(movie.settings);
-  if (modern && level) {
-    brain = createBrain({ level, style: t._parent.players[1].style, court, random });
+  const { opponent } = movie.settings;
+  // Without one of these strengths it is the original computer, which plays behind the title.
+  if (modern && STRENGTHS[opponent]) {
+    brain = createBrain({ opponent, style: t._parent.players[1].style, court, random });
   }
   t.server = 0;
   t.receiver = 1;

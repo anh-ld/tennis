@@ -81,18 +81,35 @@ export function heading(ctx, text, x, y, size, align = 'center') {
   write(ctx, text, x, y, { size, align, color: sunrise(ctx, y, size) });
 }
 
-// The score at the top of the match.
-// turn goes from 0 to 1 while the text flips over.
-export function score_strip(ctx, world, text, turn = 1) {
-  if (!text) return;
+// The score at the top of the match: the server's name, games and points, then the receiver's points, games and name.
+// turn goes from 0 to 1 while the board flips over.
+export function score_strip(ctx, world, score, turn = 1) {
+  if (!score) return;
+  const { names, games, points } = score;
   start(ctx, world);
-  ctx.font = '18px f258';
-  const width = Math.min(290, ctx.measureText(text).width + 16); // it stays clear of the boards on both sides
+  ctx.font = `18px ${DOTS}`;
+  const wide = (text, most) => Math.min(most, ctx.measureText(text.toUpperCase()).width);
+  const [left, right] = names.map((name) => wide(name, 92)); // so that it stays clear of the boards on both sides
+  const middle = wide(points, 84), GAME = 18, GAP = 7;
+  const width = left + right + middle + 2 * GAME + 6 * GAP;
   board(ctx, 316 - width / 2, 10, width + 8, 24);
   cell(ctx, 320 - width / 2, 14, width, 16);
-  ctx.translate(320, 22);
+  ctx.translate(320 - width / 2, 22);
   ctx.scale(1, Math.max(0.05, Math.abs(1 - 2 * Math.min(1, turn))));
-  dots(ctx, text, 0, 6, { size: 18, align: 'center', width: width - 10 });
+  let x = GAP;
+  const text = (it, w) => {
+    dots(ctx, it, x, 6, { size: 18, width: w });
+    x += w + GAP;
+  };
+  const won = (count) => {
+    choice(ctx, count, x, -8, GAME, 16, YELLOW, 18);
+    x += GAME + GAP;
+  };
+  text(names[0], left);
+  won(games[0]);
+  text(points, middle);
+  won(games[1]);
+  text(names[1], right);
 }
 
 export function serve_strip(ctx, world, speed, rally) {

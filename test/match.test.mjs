@@ -6,7 +6,7 @@ import { flight } from '../src/brain.js';
 import { matchScripts } from '../src/match.js';
 import { Movie } from '../src/player.js';
 import { COURTS, ROSTER } from '../src/players.js';
-import { PS_SERVE } from '../src/rules.js';
+import { points_text, PS_SERVE } from '../src/rules.js';
 import { scripts as screens } from '../src/screens.js';
 import { seeded } from '../src/util.js';
 import { in_weather } from '../src/weather.js';
@@ -14,7 +14,7 @@ import { originalMatch } from './oracle.mjs';
 
 const game = JSON.parse(readFileSync(new URL('../assets/game.json', import.meta.url)));
 const LEFT = 37, UP = 38, RIGHT = 39, DOWN = 40, SPACE = 32;
-const SOUND_NAMES = { 1: 'app2.wav', 2: 'app.wav', 3: 'Hit.wav', 4: 'Bound.wav' };
+const SOUND_NAMES = { 1: 'app2.wav', 2: 'app.wav', 3: 'Hit.wav', 4: 'Bound.wav', serve: 'Hit.wav' };
 
 function portedMatch({ pname, players, court = COURTS.hard, modern = false, match_mode, random, settings, weather }) {
   const log = [];
@@ -517,6 +517,20 @@ test('pressing Space swings at once, without waiting for the release', () => {
   assert.equal(port.root.mcPlayer0.stat, 3);
 });
 
+test('the fans applaud an ace and a rally in a quick match too, but not a short ordinary point', () => {
+  const heard = (rally_cnt, vx, bound) => {
+    const port = situation({ rally_cnt }, { modern: true, match_mode: 0 });
+    Object.assign(port.root.mcBall, { moving: 1, side: 0, bound, vx, vy: -100, vh: 0, ax: 0, ay: -5, up: 0, down: 5 });
+    port.step();
+    return port.log.includes('app.wav');
+  };
+  assert.ok(heard(1, 0, 1));
+  assert.ok(!heard(2, 0, 1));
+  assert.ok(heard(5, 0, 1));
+  assert.ok(heard(4, 260, 0));
+  assert.ok(!heard(2, 260, 0));
+});
+
 test('the applause after a long rally is louder than after a short one', () => {
   const volume = (rally_cnt) => {
     const port = situation({ rally_cnt }, { match_mode: 1 });
@@ -938,4 +952,20 @@ test('the computer plays its drop shots softly', () => {
     shot = root.rally_cnt;
   }
   assert.ok(soft > 5, `${soft}`);
+});
+
+test('the score board counts points as in tennis, the server first', () => {
+  assert.deepEqual([[0, 0], [1, 3], [3, 3], [4, 4], [4, 3], [5, 6], [4, 1]].map((points) => points_text(...points)),
+    ['0 - 0', '15 - 40', '40 - 40', 'DEUCE', 'AD - 40', '40 - AD', '40 - 15']);
+});
+
+test('the top row shows the games won, on the side of the player who won them', () => {
+  const port = situation({ gpoint: [2, 1], score_txt: 'x' }, { modern: true });
+  port.step();
+  const drawn = [];
+  const ctx = new Proxy({}, { get: (_, key) => key in _ ? _[key] : key === 'measureText' ? () => ({ width: 50 }) : key === 'fillText' ? (text) => drawn.push(text) : () => ({ addColorStop() {} }), set: (it, key, value) => { it[key] = value; return true; } });
+  port.root.mcScore.paint(ctx, [1, 0, 0, 1, 0, 0], 1);
+  const { server, receiver, pname } = port.root;
+  const text = drawn.join(' ');
+  assert.ok(text.includes([pname[server], [2, 1][server]].join(' ').toUpperCase()) && text.includes([[2, 1][receiver], pname[receiver]].join(' ').toUpperCase()), text);
 });

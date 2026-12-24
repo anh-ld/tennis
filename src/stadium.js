@@ -12,6 +12,7 @@ const SHIRTS = ['#f4f4f4', '#ffd34d', '#7fc4ff', '#ff8f7a', '#c9b6ff', '#9fe08a'
 const SHARP = 1.3, FADE = 0.52; // the stands are painted with this many pixels a unit on every screen, and faded this much, so that the ball stands out
 const FAN_W = 20, FAN_H = 34;
 const CHEER_STEP = 3; // steps between two pictures of a cheering crowd
+const MAKER = 'ANH-LD', FLAG_RED = '#da251d', FLAG_YELLOW = '#ffff00'; // hidden in the stadium: a sign that looks like a sponsor's, a star on a ball kid's cap, and a fan with the star of Vietnam on the shirt, and its flag in the wave
 const ROOM = 70; // the side of a picture of one of the crew
 
 // The foot of the stand on one side (-1 left, 1 right) at height y. It leans like the court's own lines.
@@ -40,14 +41,25 @@ function seat_fans(kits, random, { crowd = SHIRTS, hats = 0, hat }) {
   return fans;
 }
 
-export function createStadium({ t, court, kits, signs, effects, city = {}, sun = () => 0 }) {
+export function createStadium({ t, court, kits, signs, effects, city = {}, sun = () => 0, day = '' }) {
   const random = seeded(77);
   const fans = seat_fans(kits, random, city);
+  const far = (fan) => Math.hypot(fan.x - edge(-1, 215) + 46, fan.y - 215);
+  const for_vietnam = (list) => list.forEach((fan) => Object.assign(fan, { shirt: FLAG_RED, flag: true }));
+  for_vietnam([fans.reduce((best, fan) => (far(fan) < far(best) ? fan : best))]);
+  if (day.endsWith('-09-02')) for_vietnam(fans.filter((_, i) => i % 3 === 0)); // Vietnam's National Day
   const { night } = court;
   const [light, dark] = court.walls;
   const crew = [{ kind: 'umpire', x: 549, y: 292 }, { kind: 'kid', x: 42, y: 300 }, { kind: 'kid', x: 566, y: 336 }];
   let party = 0; // steps since the match was won
+  let fade = FADE;
   let clock = 0, cheer = 0, cheer_for = -1, wave = -1, was = '';
+
+  // The secret of the title: every fan is for Vietnam, and a wave shows the flags.
+  function all_for_vietnam() {
+    for_vietnam(fans);
+    [wave, kept, fade] = [0, '', 0.12]; // a true red, for there is no ball to follow
+  }
 
   function step() {
     clock++;
@@ -99,6 +111,10 @@ export function createStadium({ t, court, kits, signs, effects, city = {}, sun =
     ctx.arc(x, y, r, 0, 7);
     ctx.fill();
   };
+  const star = (ctx, x, y, r) => blob(ctx, FLAG_YELLOW, ...Array.from({ length: 10 }, (_, i) => {
+    const out = i % 2 ? r * 0.4 : r, turn = (i * Math.PI) / 5;
+    return [x + out * Math.sin(turn), y - out * Math.cos(turn)];
+  }));
   // A fan is only a body and a head, lit from above: no face, arms or legs. Each set of colours is painted once.
   const pictures = new Map();
   function fan_picture({ shirt, skin, top }) {
@@ -112,6 +128,7 @@ export function createStadium({ t, court, kits, signs, effects, city = {}, sun =
     own.beginPath();
     own.roundRect(2, 13, 16, 21, [7, 7, 4, 4]);
     own.fill();
+    if (shirt === FLAG_RED) star(own, 10, 22, 4.5);
     disc(own, skin, 10, 8.5, 5.6);
     own.fillStyle = top;
     own.beginPath();
@@ -139,6 +156,7 @@ export function createStadium({ t, court, kits, signs, effects, city = {}, sun =
         ctx.setTransform(scale, 0, 0, scale, px, world[5] + (fan.y + lift) * scale);
         line(ctx, '#e8e8e8', 1.2, [9, -24], [9 + tilt * 0.4, -43]);
         blob(ctx, fan.shirt, [9 + tilt * 0.4, -43], [23 + tilt * 0.4, -41 + tilt * 0.4], [22, -33 + tilt * 0.4], [9 + tilt * 0.2, -34]);
+        if (fan.shirt === FLAG_RED) star(ctx, 15.7 + tilt * 0.35, -37.7 + tilt * 0.2, 3.6);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
       }
       const size = scale * fan.size;
@@ -169,7 +187,7 @@ export function createStadium({ t, court, kits, signs, effects, city = {}, sun =
     draw_fans(ctx, world);
     // Faded towards the colour of the stands, but not where there are none.
     ctx.globalCompositeOperation = 'source-atop';
-    ctx.globalAlpha = FADE;
+    ctx.globalAlpha = fade;
     ctx.fillStyle = dim(light, 0.62);
     ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.globalAlpha = 1;
@@ -241,6 +259,7 @@ export function createStadium({ t, court, kits, signs, effects, city = {}, sun =
         for (const side of [-1, 1]) line(ctx, dim(dark, 1.4), 2.6, [side * 10, -44], [side * 11, -36]);
       }
       ctx.drawImage(crew_picture(i, m.a), -ROOM / 2, -ROOM * 0.86 - (kind === 'umpire' ? 26 : 0), ROOM, ROOM);
+      if (i === 2) star(ctx, -3.7, -25.1, 1.9);
       ctx.setTransform(m);
     }
   }
@@ -280,7 +299,7 @@ export function createStadium({ t, court, kits, signs, effects, city = {}, sun =
         for (let y = -34; y < 660; y += 11) disc(ctx, flower, x(y, -3 + ((y * 7) % 5) / 2), y, 1.9);
       }
       // The city in the middle. The end wall stays bare, for the score is in front of it.
-      for (const [y, name] of [[120, signs[side < 0 ? 2 : 3]], [300, signs[0]], [480, signs[side < 0 ? 3 : 1]]]) {
+      for (const [y, name] of [[120, side < 0 ? signs[2] : MAKER], [300, signs[0]], [480, signs[side < 0 ? 3 : 1]]]) {
         ctx.setTransform(...world);
         ctx.translate(x(y, 6.5), y);
         ctx.rotate(side * (Math.PI / 2 - 0.075));
@@ -363,5 +382,5 @@ export function createStadium({ t, court, kits, signs, effects, city = {}, sun =
     }
   }
 
-  return { step, paint, paint_over, match_point, rise, fans };
+  return { all_for_vietnam, step, paint, paint_over, match_point, rise, fans };
 }

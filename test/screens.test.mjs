@@ -6,13 +6,13 @@ import { Movie } from '../src/player.js';
 import { COURTS, draw_form, EVENTS, FORMS, ROSTER } from '../src/players.js';
 import { ROOT, buttons, scripts } from '../src/screens.js';
 import { NAVY } from '../src/boards.js';
-import { weather_text } from '../src/weather.js';
 import { seeded } from '../src/util.js';
 
 const game = JSON.parse(readFileSync(new URL('../assets/game.json', import.meta.url)));
 const SPACE = 32;
 const EIGHT = [0, 1, 2, 3, 4, 5, 6, 7];
 const [HARD, CLAY, GRASS] = [425, 426, 427]; // the court cards
+const QUICK = 629; // the title's quick match
 const without_form = ({ skills, ...player }) => player;
 
 function start(seed = 1, options) {
@@ -45,6 +45,7 @@ function start(seed = 1, options) {
     enter: (item, court = HARD) => {
       g.click(31, item);
       if (item === 400) return;
+      if (item === QUICK) for (const pn of [0, 1]) g.click(316, 283 + pn);
       g.click(420, court);
     },
     press_space: () => { movie.keyDown(SPACE); movie.keyUp(SPACE); run(13); },
@@ -67,31 +68,54 @@ function start(seed = 1, options) {
   return g;
 }
 
-test('exhibition: title, setup, match, title again', () => {
+test('quick match: you, an opponent, the weather and the court, then the match and the same again', () => {
   const g = start();
-  assert.equal(g.screen(), 'title');
   assert.deepEqual(g.cues, [13]);
-  g.enter(23);
-  assert.equal(g.screen(), 'edit');
+  g.click(31, QUICK);
+  assert.equal(g.screen(), 'tournament_init');
+  const select = g.child(316);
+  assert.equal(select.logo608, 'SELECT YOUR PLAYER');
+  assert.equal(select.mcTabs._visible, true);
+  g.click(316, 283 + 6);
+  assert.equal(select.logo608, 'SELECT OPPONENT');
+  g.click(316, 283 + 6); // nobody plays themselves
+  assert.equal(g.screen(), 'tournament_init');
+  g.click(316, 283 + 1);
+  assert.equal(g.screen(), 'court');
   g.run(1);
-  const setup = g.child(51);
-  const chosen = [0, 1].map((i) => EIGHT.map((j) => setup[`mcNum${i}${j}`].num));
+  const { mcSky, heading } = g.child(420);
+  assert.equal(heading, 'COURT AND WEATHER');
+  g.press(mcSky, 5 * 75 + 20);
+  g.click(420, CLAY);
+  assert.equal(g.screen(), 'versus');
+  assert.deepEqual(g.root.players.map(without_form), [ROSTER[6], ROSTER[1]]);
+  assert.deepEqual([g.root.court, g.root.weather.kind], [COURTS.clay, 'rain']);
+  g.run(1);
   g.space();
   assert.equal(g.screen(), 'play');
-  assert.equal(g.root.match_mode, 0);
-  assert.deepEqual(g.root.players.map((p) => p.skills), chosen.map((nums) => nums.map((num) => num + 1)));
-  assert.deepEqual(g.root.players.map(without_form), [{ name: 'YOU' }, { name: 'COM' }]);
-  assert.equal(g.root.court, COURTS.hard);
-  assert.equal(g.root.modern, true);
+  assert.deepEqual([g.root.match_mode, g.root.modern], [0, true]);
   const { players, weather } = g.root;
   g.finish(0);
   assert.equal(g.screen(), 'play');
   assert.equal(g.root.players, players);
   assert.notEqual(g.root.weather, weather);
+  assert.equal(g.root.weather.kind, 'rain');
   g.leave();
   g.run(1);
   assert.equal(g.screen(), 'title');
-  assert.deepEqual(g.cues.filter((c) => ![3, 4, 49].includes(c)), [13, 'stop 13', 14, 'stop 14', 13]);
+  assert.deepEqual(g.cues.filter((c) => [13, 14, 'stop 13', 'stop 14'].includes(c)), [13, 'stop 13', 14, 'stop 14', 13]);
+  g.enter(24); // a tournament after it is a tournament again
+  assert.deepEqual([g.screen(), g.root.match_mode, g.child(316).mcTabs._visible], ['tournament_init', 1, false]);
+});
+
+test('without a choice the weather of a quick match is any', () => {
+  const kinds = new Set();
+  for (let seed = 1; seed < 20; seed++) {
+    const g = start(seed * 1e8);
+    g.enter(QUICK);
+    kinds.add(g.root.weather.kind);
+  }
+  assert.ok(kinds.size > 2, [...kinds].join());
 });
 
 test('tournament: four wins lead to the ending with four results', () => {
@@ -141,7 +165,7 @@ test('tournament: four wins lead to the ending with four results', () => {
   assert.deepEqual(g.cues.slice(-2), ['stop 345', 13]);
 });
 
-test('losing a semi-final returns to the title, and the next exhibition takes net play and control from its bars', () => {
+test('losing a semi-final returns to the title, and the next quick match takes net play and control from its players', () => {
   const g = start(3);
   g.enter(24);
   g.run(1);
@@ -153,14 +177,13 @@ test('losing a semi-final returns to the title, and the next exhibition takes ne
   }
   assert.equal(g.screen(), 'title');
   g.run(1);
-  g.enter(23);
+  g.enter(QUICK);
   g.run(1);
-  const setup = g.child(51);
-  const chosen = [setup.mcNum04.num, setup.mcNum05.num, setup.mcNum14.num, setup.mcNum15.num];
   g.space();
   const { mcPlayer0, mcPlayer1, pname } = g.child(282);
-  assert.deepEqual([mcPlayer0.netplay, mcPlayer0.tech, mcPlayer1.netplay, mcPlayer1.tech], chosen);
-  assert.deepEqual(pname, ['YOU', 'COM']);
+  const wanted = g.root.players.flatMap(({ skills }) => [skills[4] - 1, skills[5] - 1]);
+  assert.deepEqual([mcPlayer0.netplay, mcPlayer0.tech, mcPlayer1.netplay, mcPlayer1.tech], wanted);
+  assert.deepEqual(pname, ['FEDERER', 'NADAL']);
 });
 
 test('the draw keeps all 16 players once each, with the chosen one first', () => {
@@ -193,24 +216,14 @@ test('the roster has 16 players with three sets of eight skills, stability, rati
   assert.deepEqual(['NADAL', 'FEDERER', 'DJOKOVIC', 'SWIATEK'].map((n) => ratings[n]), [[8, 10, 8], [9, 7, 10], [10, 9, 9], [8, 10, 7]]);
 });
 
-test('clicking a bar on setup changes that skill in the match, for all eight skills on both sides', () => {
-  const g = start();
-  g.enter(23);
-  g.run(1);
-  const setup = g.child(51);
-  const wanted = [[1, 2, 3, 4, 5, 6, 7, 8], [10, 9, 8, 7, 6, 5, 4, 3]];
-  wanted.forEach((skills, i) => skills.forEach((skill, j) => g.press(setup[`mcNum${i}${j}`], (skill - 1) * 20 + 10, 10)));
-  g.space();
-  assert.deepEqual(g.root.players.map((p) => p.skills), wanted);
-});
-
-test('each title item leads to its screens: the court step comes before Exhibition and Tournament only', () => {
-  for (const [item, next] of [[23, 'edit'], [24, 'tournament_init']]) {
+test('each title item leads to its screens, and the court step of a Tournament has no weather', () => {
+  {
     const g = start();
-    g.click(31, item);
+    g.click(31, 24);
     assert.equal(g.screen(), 'court');
     g.run(1);
     const court = g.child(420);
+    assert.equal(court.mcSky._visible, false);
     assert.deepEqual([0, 1, 2].map((i) => [court[`court${i}`], court[`note${i}`]]), [
       ['Hard', 'Medium, even bounce'], ['Clay', 'Slow, high bounce'], ['Grass', 'Fast, low bounce'],
     ]);
@@ -221,7 +234,7 @@ test('each title item leads to its screens: the court step comes before Exhibiti
     });
     assert.deepEqual(grounds, [COURTS.hard.ground['#5f9700'], COURTS.clay.ground['#5f9700'], '#5f9700']);
     g.click(420, GRASS);
-    assert.equal(g.screen(), next);
+    assert.equal(g.screen(), 'tournament_init');
     assert.equal(g.root.court, COURTS.grass);
   }
   const g = start();
@@ -241,50 +254,16 @@ test('the match behind the title is there from the first picture, also after com
   };
   assert.equal(g.screen(), 'title');
   assert.ok(drawn());
-  g.enter(23);
+  g.enter(QUICK);
   g.run(1);
   g.space();
   g.leave();
   assert.ok(drawn());
 });
 
-test('Auto makes the next opponent harder after a win, says so and remembers it', () => {
-  const g = start();
-  let saves = 0;
-  Object.assign(g.movie.settings, { opponent: 'auto', level: 4 });
-  g.movie.onSettings = () => { saves++; };
-  g.click(31, 629);
-  g.run(1);
-  g.press_space();
-  const match = g.child(282);
-  Object.assign(match, { gpoint: [2, 1], point: [3, 0], play_winner: 0 });
-  match.start_score();
-  g.run(1);
-  g.press_space();
-  g.run(1);
-  g.press_space();
-  assert.equal(g.screen(), 'news');
-  assert.deepEqual([g.movie.settings.level, g.root.report.level, saves], [5, 5, 1]);
-});
-
-test('a quick match is two presses away, against someone else, in some weather', () => {
-  for (let seed = 1; seed < 20; seed++) {
-    const g = start(seed);
-    g.click(31, 629);
-    assert.equal(g.screen(), 'versus');
-    const [you, them] = g.root.pname;
-    assert.notEqual(you, them);
-    g.run(1);
-    g.press_space();
-    assert.equal(g.screen(), 'play');
-    assert.ok(g.root.weather.kind);
-    assert.equal(g.root.match_mode, 0);
-  }
-});
-
 test('rain is heard from the start of the match until you leave it, and starts again with the next', () => {
   const g = start();
-  g.click(31, 629);
+  g.enter(QUICK);
   g.root.weather = { kind: 'rain', kmh: 5, angle: 0 };
   g.run(1);
   g.press_space();
@@ -294,12 +273,11 @@ test('rain is heard from the start of the match until you leave it, and starts a
   assert.deepEqual(rain(), [632, 'stop 632']);
 });
 
-test('every court card sets its court, and the court reaches the setup screen and the match', () => {
+test('every court card sets the court of the match', () => {
   for (const [card, court] of [[HARD, COURTS.hard], [CLAY, COURTS.clay], [GRASS, COURTS.grass]]) {
     const g = start();
-    g.enter(23, card);
+    g.enter(QUICK, card);
     g.run(1);
-    assert.equal(g.child(51).court_txt, `${court.name.toUpperCase()} COURT - ${weather_text(g.root.weather)}`);
     g.space();
     assert.equal(g.screen(), 'play');
     assert.equal(g.root.court, court);
@@ -638,20 +616,6 @@ test('the match plays with the formed set of the court being played', () => {
   assert.ok(you.skills.every((n, j) => n >= you.sets[1][j]));
 });
 
-test('a skill bar goes from 1 at its left end to 10 at its right end', () => {
-  const g = start();
-  g.enter(23);
-  g.run(1);
-  const bar = g.child(51).mcNum00;
-  const press = (x) => {
-    g.movie.mouseMove(bar._x + x * 0.8, bar._y + 5); // drawn at 80%
-    g.movie.mouseDown();
-    g.movie.mouseUp();
-    return bar.num_txt;
-  };
-  assert.deepEqual([press(-3), press(1), press(99), press(199), press(205)], [1, 1, 5, 10, 10]);
-});
-
 test('the settings screen changes and shows each setting, keeps the music on, and goes back with Space', () => {
   const g = start();
   let saves = 0;
@@ -668,13 +632,13 @@ test('the settings screen changes and shows each setting, keeps the music on, an
   g.press(screen.mcServe);
   g.press(screen.mcUmpire);
   assert.equal(settings.opponent, 'normal');
-  const levels = [16, 90, 150, 220, 280, 150].map((x) => {
+  const levels = [8, 100, 125, 215, 230, 320].map((x) => {
     g.press(screen.mcOpponent, x);
     return settings.opponent;
   });
-  assert.deepEqual(levels, ['easy', 'normal', 'hard', 'legend', 'auto', 'hard']);
+  assert.deepEqual(levels, ['easy', 'easy', 'normal', 'normal', 'hard', 'hard']);
   assert.deepEqual([0, 1, 2].map((i) => !!screen.mcOpponent[`mcLevel${i}`].colour), [true, true, false]);
-  assert.deepEqual(settings, { music: 5, sound: 0, umpire: false, effects: false, serve_board: false, opponent: 'hard', level: 4, smooth: false });
+  assert.deepEqual(settings, { music: 5, sound: 0, umpire: false, effects: false, serve_board: false, opponent: 'hard', smooth: false });
   assert.deepEqual([screen.mcMusic.num_txt, screen.mcSound.num_txt, saves], [5, 0, 11]);
   g.press(screen.mcEffects);
   assert.equal(settings.effects, true);
@@ -682,13 +646,13 @@ test('the settings screen changes and shows each setting, keeps the music on, an
   assert.equal(g.cues.filter((id) => id === 13).length, 1); // the title music never restarts
   g.space();
   assert.equal(g.screen(), 'title');
-  g.enter(23, CLAY);
+  g.enter(QUICK, CLAY);
   g.run(1);
   g.space();
   const texts = [];
   const ctx = new Proxy({}, { get: (_, name) => (...args) => { if (name === 'fillText') texts.push(args[0]); return { width: 0, addColorStop() {} }; }, set: () => true });
   g.child(282).mcScore.paint(ctx, [1, 0, 0, 1, 0, 0], 1);
-  assert.ok(!texts.includes('KM/H') && texts.some((text) => String(text).startsWith('YOU')), texts.join());
+  assert.ok(!texts.includes('KM/H') && texts.some((text) => String(text).startsWith('FEDERER')), texts.join());
 });
 
 test('scoreboards stand out on every court: none has the colours of a court or its stadium', () => {
@@ -752,9 +716,9 @@ test('the umpire calls the score, and the music follows the match', () => {
   assert.equal(moods.at(-1), 'groove');
 });
 
-test('an exhibition gets a report but no VS card, and does not count', () => {
+test('a quick match gets a report, and does not count', () => {
   const g = start();
-  g.enter(23);
+  g.enter(QUICK);
   g.run(1);
   g.press_space();
   assert.equal(g.screen(), 'play');
@@ -802,7 +766,7 @@ test('a match plays behind the title, except with effects off', () => {
   assert.equal(g.child(31)._children.get(16)._visible, false);
   assert.equal(typeof g.child(31).onEnterFrame, 'function');
   g.movie.settings.effects = false;
-  g.enter(23);
+  g.enter(QUICK);
   g.run(1);
   g.press_space();
   g.leave();
@@ -824,9 +788,15 @@ test('every screen before and after a match has a way back', () => {
   assert.equal(back(g, 570), 'title');
   g.click(31, 599);
   assert.equal(back(g, 603), 'title');
-  g.enter(23, CLAY);
-  assert.equal(back(g, 51), 'court');
-  assert.equal(back(g, 420), 'title');
+  g.enter(QUICK, CLAY);
+  assert.equal(back(g, 601), 'title');
+  g.click(31, QUICK);
+  for (const pn of [4, 5]) g.click(316, 283 + pn);
+  assert.equal(back(g, 420), 'tournament_init');
+  assert.deepEqual([g.child(316).logo608, g.root.picks], ['SELECT OPPONENT', [ROSTER[4]]]);
+  assert.equal(back(g, 316), 'tournament_init');
+  assert.deepEqual([g.child(316).logo608, g.root.picks], ['SELECT YOUR PLAYER', []]);
+  assert.equal(back(g, 316), 'title');
   g.enter(24, CLAY);
   assert.equal(back(g, 316), 'court');
   g.click(420, GRASS);
@@ -838,7 +808,7 @@ test('every screen before and after a match has a way back', () => {
   g.enter(400);
   assert.equal(back(g, 316), 'title');
   assert.equal(back(versus(), 601), 'title');
-  g.enter(23);
+  g.enter(QUICK);
   g.run(1);
   g.press_space();
   Object.assign(g.child(282), { gpoint: [2, 0], point: [3, 0], play_winner: 0 });
@@ -906,15 +876,12 @@ test('music stops when its screen is left', () => {
   const playing = new Set();
   let mood = '';
   const g = start(1, { onSound: (id, { loops, stop }) => (stop ? playing.delete(id) : loops > 1 && playing.add(id)), onMood: (name) => { if (name !== 'fanfare') mood = name; } });
-  g.enter(23);
+  g.click(31, QUICK);
+  assert.deepEqual([...playing], []);
+  for (const pn of [0, 1]) g.click(316, 283 + pn);
   assert.deepEqual([...playing], [14]);
-  g.run(1);
-  g.click(51, 620);
-  assert.deepEqual([...playing], [13]);
-  g.click(420, HARD);
-  g.run(1);
-  g.click(51, 620);
-  g.click(420, 620);
+  for (const id of [420, 316, 316]) g.click(id, 620);
+  assert.deepEqual([g.screen(), ...playing], ['title', 13]);
   g.enter(24);
   g.run(1);
   g.click(316, 283);

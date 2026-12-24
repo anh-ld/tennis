@@ -13,8 +13,10 @@ const KEYS = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Space:
 const FN_ARROWS = { Home: 37, PageUp: 38, End: 39, PageDown: 40 };
 
 const canvas = document.querySelector('canvas');
-const [leave, fullscreen] = document.querySelectorAll('button');
-const problem = document.querySelector('p');
+const buttons_of_page = [...document.querySelectorAll('button')];
+const [leave, fullscreen, info] = buttons_of_page;
+const about = document.querySelector('#about');
+const problem = document.querySelector('[role=alert]');
 
 async function load(file) {
   const response = await fetch(`assets/${file}`);
@@ -70,11 +72,21 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
+const child_with = (name) => [...movie.root._children.values()].find((clip) => clip[name]);
+const match = () => child_with('end_match_quit');
+
 const held = new Set();
+const SECRET = 'anhld';
+let typed = '';
+let reading = false; // the window about the game is open, and the game waits
 addEventListener('keydown', (event) => {
   if (event.metaKey) release_all();
+  if (!reading && /^[a-z]$/i.test(event.key)) {
+    typed = (typed + event.key.toLowerCase()).slice(-SECRET.length);
+    if (typed === SECRET) movie.act(() => child_with('secret')?.secret());
+  }
   const code = KEYS[event.code];
-  if (!code || event.target === leave || event.target === fullscreen || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (!code || reading || [leave, fullscreen, info].includes(event.target) || event.metaKey || event.ctrlKey || event.altKey) return;
   event.preventDefault(); // no page scrolling
   unlock();
   held.add(code);
@@ -95,6 +107,7 @@ const pointer = (event) => {
 };
 addEventListener('pointermove', pointer);
 canvas.addEventListener('pointerdown', (event) => {
+  if (reading) return; // this click only closes the window
   if (event.button || event.ctrlKey) return; // opens the browser's menu, not a click in the game
   unlock();
   pointer(event);
@@ -108,23 +121,34 @@ fullscreen.addEventListener('click', () => {
   fullscreen.blur(); // so that Space plays tennis again
 });
 
-// A press that slides off a button must not leave it focused, or the next Space would click it.
-for (const button of [leave, fullscreen]) button.addEventListener('mousedown', (event) => event.preventDefault());
+about.addEventListener('toggle', (event) => {
+  reading = event.newState === 'open';
+  if (reading) release_all();
+  else info.blur(); // so that Space plays tennis again
+});
 
-const match = () => [...movie.root._children.values()].find((clip) => clip.end_match_quit);
+// A press that slides off a button must not leave it focused, or the next Space would click it.
+for (const button of buttons_of_page) button.addEventListener('mousedown', (event) => event.preventDefault());
+
 leave.addEventListener('click', () => {
   movie.act(() => match()?.end_match_quit());
   leave.blur();
 });
 
+console.info(`   .-""-.
+  /  \\   \\    Tennis Game
+ |    |   |   made by anh-ld, from Vietnam 🇻🇳
+  \\  /   /    https://github.com/anh-ld
+   \`-..-'`);
+
 movie.step(); // the original's first frame is empty
 const clock = createClock();
 function frame(now) {
   requestAnimationFrame(frame); // first, so that one bad picture does not end the game
-  const steps = clock(now);
+  const due = clock(now), steps = reading ? 0 : due;
   for (let i = 0; i < steps; i++) movie.step();
   if (steps) leave.hidden = !match();
-  if (steps || resized || settings.smooth) {
+  if (steps || resized || (settings.smooth && !reading)) {
     resized = false;
     try {
       movie.draw(ctx, stage.scale, stage.x, stage.y, settings.smooth ? clock.part() : 1);

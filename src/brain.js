@@ -10,31 +10,11 @@ const ARM = 50; // how far to the side a player reaches
 // serve_blur: the same for serves, which would otherwise all be aces. edge: how near the side lines it aims.
 // reads: how much it uses your habits. errors: how much being stretched, rushed or tired costs its aim.
 // guess: the reaction it expects of you, in steps. A lower one makes it look for better shots.
-const LADDER = {
-  1: { react: 16, blur: 0.45, serve_blur: 2, edge: 0.3, reads: 0.3, errors: 1.5, guess: 9 },
-  3: { react: 11, blur: 0.19, serve_blur: 1.4, edge: 0.24, reads: 0.7, errors: 1.05, guess: 8 },
-  4: { react: 9, blur: 0.13, serve_blur: 1.2, edge: 0.22, reads: 0.85, errors: 0.9, guess: 7 },
-  6: { react: 8, blur: 0.12, serve_blur: 1, edge: 0.21, reads: 1, errors: 0.9, guess: 7 },
-  8: { react: 6, blur: 0.07, serve_blur: 0.7, edge: 0.18, reads: 1, errors: 0.7, guess: 7 },
-  10: { react: 4, blur: 0.04, serve_blur: 0.4, edge: 0.15, reads: 1, errors: 0.5, guess: 7 },
+export const STRENGTHS = {
+  easy: { react: 9.5, blur: 0.16, serve_blur: 1.3, edge: 0.23, reads: 0.78, errors: 0.98, guess: 7.5 },
+  normal: { react: 8.25, blur: 0.12, serve_blur: 1.05, edge: 0.21, reads: 0.96, errors: 0.9, guess: 7 },
+  hard: { react: 6, blur: 0.07, serve_blur: 0.7, edge: 0.18, reads: 1, errors: 0.7, guess: 7 },
 };
-// The strengths with a name. Auto moves over all ten, and Easy is the original computer, which makes no use of this file.
-const LEVELS = { normal: 4, hard: 6, legend: 8 };
-export const level_of = ({ opponent, level }) => (opponent === 'auto' ? level : LEVELS[opponent]);
-
-// How the computer plays at a level from 1 to 10. Between two steps of the ladder it is a mix of both.
-export function strength(level) {
-  const low = Math.max(...Object.keys(LADDER).filter((n) => n <= level));
-  const high = Math.min(...Object.keys(LADDER).filter((n) => n >= level));
-  const part = high > low ? (level - low) / (high - low) : 0;
-  return Object.fromEntries(Object.entries(LADDER[low]).map(([key, value]) => [key, value + (LADDER[high][key] - value) * part]));
-}
-
-// The next level on Auto. A clear result counts double.
-export function next_level(level, [you, them]) {
-  const step = Math.sign(you - them) * (Math.min(you, them) === 0 ? 2 : 1);
-  return Math.min(10, Math.max(1, level + step));
-}
 
 // Where the ball will be after each of the next steps, as move_ball in src/match.js moves it, up to its second bounce.
 export function flight(ball, court, steps = 70) {
@@ -89,8 +69,8 @@ const sigmoid = (x) => 1 / (1 + Math.exp(-x));
 // The share of an even spread of +-half around x that lies between low and high.
 const share_in = (x, half, low, high) => clamp((Math.min(high, x + half) - Math.max(low, x - half)) / (2 * half), 0, 1);
 
-export function createBrain({ level, style = {}, court, random }) {
-  const { react, blur, serve_blur, edge, reads, errors, guess } = strength(level);
+export function createBrain({ opponent, style = {}, court, random }) {
+  const { react, blur, serve_blur, edge, reads, errors, guess } = STRENGTHS[opponent];
   const { net = 0, backhand = 0, risk = 0, drop = 0, deep = 0 } = style;
   // How often you hit left, middle or right: from each third of the court, and on serve from each side.
   const habits = Array.from({ length: 5 }, () => [1, 1, 1]);

@@ -1,17 +1,15 @@
-// The screens around the match: title, skill setup, player select, bracket and ending.
+// The screens around the match: title, player select, court, bracket and ending.
 // Ported from the original frame scripts; the numbers are its sprite and frame IDs (400 and up are new).
 import { challenge_of, dressed, match_words, OUTFITS, record_match, record_title, rivalry } from './career.js';
 import { createDemo } from './demo.js';
 import { path_of, play_round, REVENGE, still_in } from './draw.js';
 import { after, matchScripts, stop } from './match.js';
-import { bracket_page, ending_page, names_page, OUTFIT_STEP, report_page, resume_page, title_page, trophies_page, versus_page } from './pages.js';
+import { bracket_page, ending_page, names_page, OUTFIT_STEP, report_page, resume_page, skies_page, SKIES, SKY_STEP, title_page, trophies_page, versus_page } from './pages.js';
 import { paint_backdrop } from './backdrop.js';
-import { paint_hero } from './hero.js';
 import { ENTER, recolour } from './player.js';
-import { COURTS, draw_form, EVENTS, HOME, look_of, ROSTER, tip_against, VISITOR } from './players.js';
+import { COURTS, draw_form, EVENTS, look_of, ROSTER, tip_against } from './players.js';
 import { SPACE } from './rules.js';
-import { clamp, pick } from './util.js';
-import { level_of, next_level } from './brain.js';
+import { clamp } from './util.js';
 import { OPPONENTS } from './settings.js';
 import { draw_weather, weather_text } from './weather.js';
 
@@ -22,7 +20,7 @@ const ROUNDS = ['1st MATCH', '2nd MATCH', 'SEMI FINAL', 'FINAL MATCH'];
 const PICKABLE = [COURTS.hard, COURTS.clay, COURTS.grass];
 const TAB_STEP = 74; // from one court on the ratings board to the next, as placed in game.json
 const MARK_X = 17; // the ball that marks the chosen court
-const LEVEL_STEP = 64; // from one strength of the computer to the next on the settings
+const LEVEL_STEP = 106.7; // from one strength of the computer to the next on the settings
 // The scoreboard's letters are yellow. What went down is orange, and what is not chosen is unlit.
 const DOWN = recolour(() => '#ff6600'), UNLIT = recolour(() => '#5a5a00');
 const SETTLE = 10; // steps before a menu takes a click, so a double-click does not pick on the next screen too
@@ -46,6 +44,8 @@ const main = {
     t.modern = true;
     t.weather = null;
     t.quick = false;
+    t.picks = []; // the players picked for a quick match, you first
+    t.sky = null; // its kind of weather, or null for any
     t.tdat = [...ROSTER];
     t.rounds = []; // the results of this event, as in src/draw.js
     // Plays the next round of the others. In a season your rival does better, to meet you again.
@@ -60,8 +60,8 @@ const main = {
       t.gotoAndStop('tournament');
     };
     t.quick_match = () => {
-      const you = pick(ROSTER, random), them = pick(ROSTER.filter((player) => player !== you), random);
-      Object.assign(t, { quick: true, season: null, match_mode: 0, court: pick(PICKABLE, random), weather: draw_weather(random) });
+      const [you, them] = t.picks;
+      t.weather = draw_weather(random, t.sky);
       const drawn = [you, them].map((player) => draw_form(player, t.court, random));
       t.forms = drawn.map(({ form }) => form);
       t.players = [dressed(you, career), them].map((player, i) => ({ ...player, skills: drawn[i].skills }));
@@ -116,21 +116,15 @@ const main = {
         movie.onCareer();
       } else {
         then = () => {
-          t.weather = draw_weather(random);
+          t.weather = draw_weather(random, t.sky);
           movie.onMood('');
           t.gotoAndStop('play');
         };
       }
       const place = season ? EVENTS[season.event].name : court_name(t.court);
-      const { settings } = movie;
-      const auto = settings.opponent === 'auto';
-      if (auto) {
-        settings.level = next_level(settings.level, match.score);
-        movie.onSettings();
-      }
       const words = match_words(match);
       t.report = {
-        ...match, ...words, quip: quip ?? words.quip, news, others, again: t.match_mode !== 1, level: auto && settings.level,
+        ...match, ...words, quip: quip ?? words.quip, news, others, again: t.match_mode !== 1,
         place: `${place} - ${weather_text(t.weather)}`, court: t.court, winner: t.players[match.won ? 0 : 1], side: match.won ? 0 : 1,
       };
       t.go_on = then;
@@ -146,15 +140,11 @@ const main = {
       t.gotoAndStop(t.season.titles.length ? 'ending' : 'title');
     };
   },
-  7: (t) => {
-    t.stop();
-    t.match_mode = 0;
-  },
   12: stop,
   20: (t) => {
     t.stop();
     t.kaisen = 0; // tournament round
-    t.match_mode = 1;
+    t.match_mode = t.quick ? 0 : 1;
     t.result_txt = [];
   },
   24: (t) => {
@@ -216,6 +206,7 @@ const title = {
     const demo = createDemo(movie, scripts);
     demo.step(); // so that the first picture has it, and not the menu on white
     for (const depth of [16, 17]) t._children.get(depth)._visible = false;
+    t.secret = demo.all_for_vietnam;
     t.mcDemo.paint = (...canvas) => {
       demo.paint(...canvas);
       page.paint(...canvas);
@@ -242,11 +233,11 @@ const title = {
     t._parent.season = null;
     if (t.select === 5) {
       music(t, 'title_end');
-      t._parent.quick_match();
+      t._parent.quick = true;
+      t._parent.gotoAndStop('tournament_init');
     } else if (t.select === 2) new_season(t._parent, t);
     else {
       // The court step comes first, and the title music plays on until a court is chosen.
-      t._parent.after_court = t.select === 0 ? 'edit' : 'tournament_init';
       t._parent.gotoAndStop('court');
     }
   },
@@ -260,12 +251,6 @@ const skill_bar = {
     };
     t.stop();
     t.update();
-    if (t._parent.edit_ok) {
-      t.onPress = () => {
-        t.num = clamp(Math.floor(t._xmouse / 20), 0, 9);
-        t.update();
-      };
-    }
   },
 };
 
@@ -303,9 +288,21 @@ const settings_screen = {
 };
 
 const court_select = {
-  1: (t) => {
+  1: (t, movie) => {
     const main = t._parent;
+    const { quick } = main;
     t.stop();
+    t.mcSky._visible = quick;
+    if (quick) {
+      music(t, 'start');
+      t.heading = 'COURT AND WEATHER';
+      const under = () => SKIES[clamp(Math.floor(t.mcSky._xmouse / SKY_STEP), 0, SKIES.length - 1)];
+      t.mcPage.paint = (...canvas) => skies_page(main.sky, movie.hovered === t.mcSky ? under() : undefined)(...canvas);
+      t.mcSky.onPress = () => {
+        main.sky = under();
+        movie.onSound(BOUNCE, { loops: 1, stop: false });
+      };
+    }
     PICKABLE.forEach((court, i) => {
       t[`court${i}`] = court.name;
       t[`note${i}`] = court.note;
@@ -321,8 +318,9 @@ const court_select = {
     t.on_court = (court) => {
       if (age() < SETTLE) return;
       main.court = court;
-      music(t, 'title_end');
-      main.gotoAndStop(main.after_court);
+      music(t, quick ? 'start_end' : 'title_end');
+      if (quick) main.quick_match();
+      else main.gotoAndStop('tournament_init');
     };
   },
 };
@@ -342,39 +340,13 @@ const space_prompt = {
   },
 };
 
-const exhibition_setup = {
-  1: (t, { random }) => {
-    const main = t._parent;
-    const bars = [0, 1].map((i) => EIGHT.map((j) => t[`mcNum${i}${j}`]));
-    t.edit_ok = true;
-    t.court_txt = court_name(main.court);
-    const time = ticks(t);
-    t.paint = (ctx, world, part = 0) => {
-      ctx.setTransform(...world);
-      paint_hero(ctx, 292, 140, 92, HOME, { time: time() + part });
-      paint_hero(ctx, 500, 140, 92, VISITOR, { time: time() + part + 40 });
-    };
-    for (const row of bars) {
-      for (const bar of row) bar.num = Math.floor((random() * 10 + random() * 10 + random() * 10) / 3);
-    }
-    main.weather = draw_weather(random);
-    t.court_txt += ` - ${weather_text(main.weather)}`;
-    t.after_space = () => {
-      main.pname = ['YOU', 'COM'];
-      main.players = bars.map((row, i) => ({ name: main.pname[i], skills: row.map((bar) => bar.num + 1) }));
-      music(t, 'start_end');
-      main.gotoAndStop('play');
-    };
-    music(t, 'start');
-  },
-};
-
 const player_select = {
   1: (t, movie) => {
     const main = t._parent;
     const bars = [...EIGHT, 8].map((i) => t[`mcBar${i}`]); // the last is stability
     const { mcBoard, mcTabs } = t;
-    // In a season the ratings board also switches the surface; that changes nothing but what is shown.
+    const { quick, picks } = main;
+    // When the court is not chosen yet, the ratings board also switches the surface; that changes nothing but what is shown.
     let surface = main.court.surface;
     let shown = null;
     t.figure = { player: null, time: 0 };
@@ -392,6 +364,16 @@ const player_select = {
       t.trait_txt = trait.text;
     };
     let age = 0;
+    // A quick match picks you and then your opponent on this same screen.
+    t.pick = (player) => {
+      if (player) picks.push(player);
+      else picks.pop();
+      begin();
+    };
+    const begin = () => {
+      t.logo608 = picks.length ? 'SELECT OPPONENT' : 'SELECT YOUR PLAYER';
+      age = 0;
+    };
     let rested = 0;
     let over = null;
     t.on_over = (pn) => {
@@ -412,7 +394,12 @@ const player_select = {
       show();
     };
     t.on_click = (pn) => {
-      if (age < SETTLE) return;
+      if (age < SETTLE || picks.includes(main.tdat[pn])) return;
+      if (quick) {
+        t.pick(main.tdat[pn]);
+        if (picks.length === 2) main.gotoAndStop('court');
+        return;
+      }
       music(t, 'select_end');
       if (main.season) main.start_event(pn);
       else {
@@ -428,8 +415,9 @@ const player_select = {
     t.mcPage.paint = names_page(main.tdat.map(({ name }) => name), main.court, () => {
       const under = movie.hovered?._id - PLAYER_BUTTON;
       return under >= 0 && under < ROSTER.length ? under : shown;
-    }, () => t.figure, () => (movie.settings.effects ? age : Infinity));
-    mcTabs._visible = !!main.season;
+    }, () => t.figure, () => (movie.settings.effects ? age : Infinity), () => main.tdat.indexOf(picks[0]));
+    mcTabs._visible = quick || !!main.season;
+    begin();
     show();
     music(t, 'select');
   },
@@ -491,13 +479,13 @@ const versus = {
     const main = t._parent;
     const { court, season, players, kaisen, forms, quick, weather } = main;
     const { career, settings } = movie;
-    const where = quick ? `You are ${players[0].name} - ${court_name(court)}` : season ? EVENTS[season.event].name : court_name(court);
+    const where = season ? EVENTS[season.event].name : court_name(court);
     const day = movie.date();
     t.stop();
     const time = ticks(t.mcPage);
     t.mcPage.paint = versus_page({
       round: quick ? 'QUICK MATCH' : ROUNDS[kaisen], place: `${where}${season?.rival === players[1].name ? ' - REMATCH' : ''} - ${weather_text(weather)}`, court, players, forms,
-      past: rivalry(career, players[1].name), challenge: !quick && challenge_of(day).text, done: career.last_challenge === day, level: settings.opponent === 'auto' ? `Level ${settings.level}` : settings.opponent, tip: level_of(settings) && tip_against(players[1]), time, effects: settings.effects,
+      past: rivalry(career, players[1].name), challenge: !quick && challenge_of(day).text, done: career.last_challenge === day, level: settings.opponent, tip: tip_against(players[1]), time, effects: settings.effects,
     });
     t.after_space = () => {
       movie.onMood('');
@@ -652,7 +640,6 @@ export const scripts = {
   31: title,
   37: skill_bar,
   50: space_prompt,
-  51: rising(exhibition_setup),
   54: blinking,
   316: rising(player_select),
   337: rising(bracket),
@@ -676,14 +663,18 @@ const choose = (select) => ({
 // One step back while you choose. From a tournament it leaves to the title, as the match's own back button does.
 function go_back(t) {
   const main = t._parent;
-  const choosing = t._id === 51 || (t._id === 316 && !main.season);
-  if (t._id === 51) music(t, 'start_end');
+  if (main.quick && t._id === 316 && main.picks.length) return t.pick();
+  if (main.quick && t._id === 420) {
+    music(t, 'start_end');
+    main.picks.pop();
+    return main.gotoAndStop('tournament_init');
+  }
+  const choosing = t._id === 316 && !main.season && !main.quick;
   if (choosing) music(t, 'title'); // the court step has no music of its own
   main.gotoAndStop(choosing ? 'court' : 'title');
 }
 
 export const buttons = {
-  23: choose(0),
   24: choose(1),
   400: choose(2),
   576: choose(3),

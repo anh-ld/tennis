@@ -8,10 +8,10 @@ const game = JSON.parse(readFileSync(new URL('../assets/game.json', import.meta.
 // The page, as far as src/main.js needs it. on holds its listeners, and log what reaches the game.
 const on = {}, frames = [], log = [];
 const element = (name) => ({ style: {}, hidden: true, blur() {}, getContext: () => ({}), addEventListener: (event, listener) => { on[`${name} ${event}`] = listener; } });
-const canvas = element('canvas'), problem = element('p'), leave = element('leave'), fullscreen = element('fullscreen');
+const canvas = element('canvas'), problem = element('p'), leave = element('leave'), fullscreen = element('fullscreen'), info = element('info'), about = element('about');
 let broken = false;
 const page = {
-  document: { querySelector: (name) => (name === 'p' ? problem : canvas), querySelectorAll: () => [leave, fullscreen], fonts: { add() {} } },
+  document: { querySelector: (name) => ({ '[role=alert]': problem, '#about': about })[name] ?? canvas, querySelectorAll: () => [leave, fullscreen, info], fonts: { add() {} } },
   FontFace: class { load() { return this; } }, innerWidth: 600, innerHeight: 600, devicePixelRatio: 1, localStorage: { getItem: () => null, setItem() {} },
   fetch: async () => ({ ok: true, json: async () => game, arrayBuffer: async () => new ArrayBuffer(0) }),
   addEventListener: (event, listener) => { on[event] = listener; }, requestAnimationFrame: (frame) => frames.push(frame),
@@ -47,8 +47,20 @@ test('a key let go anywhere is let go in the game, and shortcuts are not for it'
   assert.deepEqual(log, []);
 });
 
+test('while the window about the game is open, held keys are let go and the game ignores keys', () => {
+  log.length = 0;
+  on.keydown(key('ArrowRight'));
+  on['about toggle']({ newState: 'open' });
+  on.keydown(key('Space'));
+  assert.deepEqual(log.splice(0), ['+39', '-39']);
+  on['about toggle']({ newState: 'closed' });
+  on.keydown(key('Space'));
+  on.keyup(key('Space'));
+  assert.deepEqual(log, ['+32', '-32']);
+});
+
 test('pressing a button of the page does not focus it', () => {
-  for (const name of ['leave', 'fullscreen']) {
+  for (const name of ['leave', 'fullscreen', 'info']) {
     let stopped = false;
     on[`${name} mousedown`]({ preventDefault() { stopped = true; } });
     assert.ok(stopped, name);
@@ -70,4 +82,16 @@ test('an error while drawing is shown on the page, and the game goes on', () => 
   frames.at(-1)(100);
   assert.equal(problem.hidden, true);
   console.error = error;
+});
+
+test('the secret word on the title reaches the crowd, and other words do not', () => {
+  let told = 0;
+  const type = (word) => { for (const letter of word) on.keydown(key(`Key${letter.toUpperCase()}`, { key: letter })); };
+  const { act } = Movie.prototype;
+  Movie.prototype.act = () => told++;
+  type('anhle');
+  assert.equal(told, 0);
+  type('xAnhld');
+  Movie.prototype.act = act;
+  assert.equal(told, 1);
 });

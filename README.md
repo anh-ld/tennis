@@ -1,6 +1,6 @@
 # Tennis Game (HTML5)
 
-A private HTML5 port of the Flash tennis game at [freetennis.org](https://freetennis.org/), with 16 recent players, three courts and a Grand Slam season. The rules, the sounds, the ball's physics, the timing and the court's lines are ported from the original by GAMEDESIGN, and it uses the names of real players and brands, so it is for learning only and must not be published. The drawings (but for a few plain shapes) are new, and the fonts are free ones.
+A private HTML5 port of the Flash tennis game at [freetennis.org](https://freetennis.org/), with 16 recent players, three courts and a Grand Slam season. The rules, the music, the ball's physics, the timing and the court's lines are ported from the original by GAMEDESIGN, and it uses the names of real players and brands, so it is for learning only and must not be published. The drawings (but for a few plain shapes) are new, and the fonts are free ones.
 
 ## Play
 
@@ -13,22 +13,24 @@ Needs [Bun](https://bun.sh). Any other static file server works too. Opening `in
 - **Arrow keys**: move, and aim at the moment you hit the ball
 - **Space**: toss, serve and swing
 
-The title offers a Quick match (two random players, court and weather), an Exhibition match with your own skills, a Tournament and a Grand Slam season of four events on four courts. Exhibition and Tournament start by choosing the court: hard, clay or grass. Long rallies get louder applause, and the server is less exact facing a break point.
+The title offers a Quick match (you pick your player, the opponent, the weather and the court), a Tournament and a Grand Slam season of four events on four courts. A Tournament starts by choosing the court: hard, clay or grass. Long rallies get louder applause, and the server is less exact facing a break point.
 
-- **Players**: a set of eight skills for each surface (night plays as hard), a stability from 1 to 10 and one trait. The board at the bottom right of the player select sums the sets up and changes nothing by itself. In a season, clicking a court on it switches which set is shown.
-- **Form**: before every Tournament or season match both players turn up On fire, Good, Normal or on an Off day, for that match only. It raises or lowers a few skills, and the board under the bracket says which. The less stable a player, the more often they stray from Normal. Exhibition has no form.
+- **Players**: a set of eight skills for each surface (night plays as hard), a stability from 1 to 10 and one trait. The board at the bottom right of the player select sums the sets up and changes nothing by itself. In a season or for a Quick match, clicking a court on it switches which set is shown.
+- **Form**: before every match both players turn up On fire, Good, Normal or on an Off day, for that match only. It raises or lowers a few skills, and in a Tournament or season the board under the bracket says which. The less stable a player, the more often they stray from Normal.
 - **Weather**: every match is sunny, hot, cloudy, windy, rainy or icy, and has a wind. The top row shows the weather, the wind's speed in km/h and an arrow for where it blows to. The wind carries the ball, for both players, so aim a little against it. Heat makes the ball bounce higher and tires both players sooner. Rain makes the ball a little slower and lower, and on ice it skids a little lower and faster. Both players run slower in rain and on ice, but nobody slides. Rain and ice are rare. You can hear rain and strong wind. Those sounds are real recordings by Joseph Sardin from [BigSoundBank](https://bigsoundbank.com) (free, CC0), cut into loops.
 - **Why**: when a point ends, a small text at the spot says by how much the ball was long or wide, or whether your swing was too early, too late, too far or too high.
-- **Again**: after a Quick match or an Exhibition, Space on the report plays the same two again in new weather.
-- **Stats**: the top row shows the last serve's speed and the shots in the rally. After each game a board at the bottom gives aces, double faults, winners, fastest serve and the longest rally, counted over the whole match. An ace is a serve that wins the point untouched, and a winner is any other shot that does.
-- **Opponent**: Easy, Normal, Hard, Legend or Auto, on the settings. Easy is the original computer, which aims mostly at random. The others are levels on a scale from 1 to 10 (Normal 4, Hard 6, Legend 8; `LADDER` in `src/brain.js`). Auto changes the level after each match: one up after a win and one down after a loss, or two if the loser won no game. A higher level reacts sooner, chooses better and misses less, but never runs or hits faster than its skills allow. They pick each shot by its chance to win the point: the open court, your weaker stroke, a drop shot when you stand far back, a lob when you are at the net. Each player has a style: Federer comes to the net, Nadal and Medvedev wait far back. The VS card says what to try against them. They also learn where you like to hit and serve, and start afresh every match. A "!" over their head means they saw your shot coming, so change your habits. They run and hit by the same rules as you. To beat them, make them stretch, rush or tire, because then they aim worse.
+- **Again**: after a Quick match, Space on the report plays the same two again. The wind is new, and so is the weather if you chose Any.
+- **Score**: the top row shows the points of the game, with the server first, and in yellow the games each player has won.
+- **Stats**: the top row also shows the last serve's speed and the shots in the rally. After each game a board at the bottom gives aces, double faults, winners, fastest serve and the longest rally, counted over the whole match. An ace is a serve that wins the point untouched, and a winner is any other shot that does.
+- **Opponent**: Easy, Normal or Hard, on the settings (`STRENGTHS` in `src/brain.js`). A stronger opponent reacts sooner, chooses better and misses less, but never runs or hits faster than their skills allow. The original computer, which aims mostly at random, now plays only behind the title. All three strengths pick each shot by its chance to win the point: the open court, your weaker stroke, a drop shot when you stand far back, a lob when you are at the net. Each player has a style: Federer comes to the net, Nadal and Medvedev wait far back. The VS card says what to try against them. They also learn where you like to hit and serve, and start afresh every match. A "!" over their head means they saw your shot coming, so change your habits. They run and hit by the same rules as you. To beat them, make them stretch, rush or tire, because then they aim worse.
 - **Stadium**: simple fans in both players' colours sit still and faded during a point, so that the ball stands out. They jump for a point and make a wave after a game. Wide windows show the side stands. The fans hush for a serve, gasp at a near miss and roar after a long rally. Each Grand Slam city has its own crowd and sponsors on the walls (`boards` under `EVENTS` in `src/players.js`), and New York its floodlights. The crowd gets louder at game point and match point. At match point the edges of the picture go darker and phones light up, and paper falls over the winner.
 - **Court**: clay keeps the ball marks and slides of the match, grass wears out at the baselines, and the shadows grow from game to game.
-- **Television**: a match between two computer players runs behind the title. A VS card introduces a Tournament or season match, with both forms and your past results. After each game the last point plays again in slow motion, and then come a shot map and the momentum. Space goes on at any moment.
+- **Television**: a match between two computer players runs behind the title. A VS card introduces every match, with both forms and your past results. After each game the last point plays again in slow motion, and then come a shot map and the momentum. Space goes on at any moment.
 - **Tournament**: the other matches are played out as well, with their scores on the bracket and in the report. A season is saved before every match and again when it ends, so GRAND SLAM on the title offers to go on with it. Whoever you met last in a season does better in the next draw, to meet you again.
-- **Sound**: the umpire calls the score with a voice of your computer, if it has an English one. Tournament screens, match points and wins have music made in code.
+- **Sound**: the umpire calls the score with a voice of your computer, if it has an English one. Tournament screens, match points and wins have music made in code. The hits, bounces and fans are real recordings, cut, made fuller and louder and, for the murmur, looped: the [hits, serves and bounces](https://freesound.org/people/jamesdrake89/packs/37011/) by jamesdrake89, from one court, the [applause after a point](https://freesound.org/s/114052) by huubjeroen, from an ATP match, and [more applause](https://freesound.org/s/819358) and murmur by treytatum3, from the Cincinnati Open, the [murmur](https://freesound.org/s/171462) by klankbeeld, more [gasps](https://freesound.org/s/324895), a [cheer](https://freesound.org/s/397434) by FoolBoyMedia, and the [applause after a match](https://bigsoundbank.com/applause-600-people-s0021.html) by Joseph Sardin (all CC0). [Two](https://freesound.org/s/237682) [gasps](https://freesound.org/s/237683) and a [roar](https://freesound.org/s/237678) are by Quistard ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), and more [applause](https://freesound.org/s/746442) and [murmur](https://freesound.org/s/746444) by imagefilm.berlin ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 - **Match report**: a headline, the winner and the numbers after every match, with any record, challenge or outfit you just earned.
-- **Trophies**: on the title. Grand Slam titles, records, rivals, the challenge of the day, and outfits to earn and wear. An outfit only changes colours. Exhibitions do not count, because you set the skills yourself. The browser remembers it all under `tennis-career`.
+- **Trophies**: on the title. Grand Slam titles, records, rivals, the challenge of the day, and outfits to earn and wear. An outfit only changes colours. Quick matches do not count. The browser remembers it all under `tennis-career`.
+- **About**: the (i) button at the bottom right tells who made the game and where the idea comes from. The game waits while it is open.
 - **Settings**: on the title. The opponent, music and sound volume, the umpire's voice, effects (moving screens, ball trail, bounce dust, chalk from the lines, clay at the feet, hit spark, moving fans, marks on the court), the serve board, and smooth motion. Effects change only the drawing. Smooth motion draws at the screen's full speed but shows everything up to 1/30 of a second late, so it is off at first. The browser remembers them.
 
 ## Change things
@@ -40,7 +42,7 @@ The title offers a Quick match (two random players, court and weather), an Exhib
 | Forms: names, strength and how often | `FORMS` and the numbers below it in `src/players.js` |
 | Courts and season events | `COURTS` and `EVENTS` in `src/players.js` |
 | Strength of skills, tiredness, nerves and applause; hit zones | the numbers at the top of `src/match.js`, and `src/rules.js` |
-| Computer player's strengths | `LEVELS` in `src/brain.js` |
+| Computer player's strengths | `STRENGTHS` in `src/brain.js` |
 | Computer player's choices | `src/brain.js`. `move_enemy` and `set_ball_dest_brain` in `src/match.js` carry them out |
 | Style of each player | `STYLES` in `src/players.js` |
 | Records, outfits, daily challenges and headlines | `src/career.js` |
@@ -60,7 +62,7 @@ The title offers a Quick match (two random players, court and weather), an Exhib
 | Results of the other matches, a rival's strength and the check of a saved season | `src/draw.js` |
 | Umpire's words and voice | `src/umpire.js` |
 | Music made in code | `src/band.js` |
-| Crowd sounds, made without sound files | `src/crowd.js`, and `crowd_reacts` and `crowd_murmurs` in `src/match.js` |
+| When the crowd gasps, roars and murmurs | `crowd_reacts` and `crowd_murmurs` in `src/match.js` |
 | Stands, fans, umpire and ball kids | `src/stadium.js` |
 | Shot and running speeds | the `players.forEach` block near the end of `src/match.js` |
 | Scoring | `start_score` and `after_game_winner` in `src/match.js` |
@@ -69,7 +71,7 @@ The title offers a Quick match (two random players, court and weather), an Exhib
 | Shared look: navy boards, the logo's letters, cells to pick from | `src/boards.js`. A field in `assets/game.json` with `logo` is drawn in those letters, or flat for a board if it says `plain`. Letters are in Lilita One and the yellow dots in Doto (both free, licences beside them in `assets/`) |
 | Settings and their defaults | `src/settings.js`, and `settings_screen` in `src/screens.js` |
 | Stadium and dust colours of a court | `walls` and `dust` in `COURTS` in `src/players.js` |
-| Sounds | replace the file in `assets/`, and set its `skip` and `length` in seconds under `sounds` in `assets/game.json` (`music` puts it on the music volume) |
+| Sounds | replace the file in `assets/`, and set its `skip` and `length` in seconds under `sounds` in `assets/game.json` (`music` puts it on the music volume, and `takes` is how many takes of that length the file holds in a row) |
 
 `src/player.js` draws the converted Flash timelines, so it should rarely need a change.
 

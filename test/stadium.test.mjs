@@ -51,3 +51,14 @@ test('with effects off nobody moves', () => {
   run(place, 5);
   assert.ok(place.fans.every((fan) => place.rise(fan) === 0 && !fan.flash));
 });
+
+test('one fan is for Vietnam, many are on its National Day, and all are after the secret word', () => {
+  const place = (day) => createStadium({ t: match(), effects: true, court: COURTS.clay, kits: ['#ffffff', '#e8543f'], signs: ['PARIS', 'A', 'B', 'C'], day });
+  const count = ({ fans }) => fans.filter(({ shirt }) => shirt === '#da251d').length;
+  const share = (it) => count(it) / it.fans.length;
+  const usual = place('2026-09-03'), feast = place('2026-09-02');
+  assert.equal(count(usual), 1);
+  assert.ok(share(feast) > 0.3 && share(feast) < 0.4);
+  usual.all_for_vietnam();
+  assert.equal(share(usual), 1);
+});

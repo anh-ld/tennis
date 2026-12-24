@@ -1,7 +1,6 @@
 import { createBand } from './band.js';
-import { createCrowd } from './crowd.js';
 
-// Plays the original sounds. Browsers stay silent until the first key or click,
+// Plays the sound files. Browsers stay silent until the first key or click,
 // so a music cue that comes earlier is remembered and starts then.
 export async function createAudio(sounds, load) {
   const context = new AudioContext();
@@ -21,6 +20,7 @@ export async function createAudio(sounds, load) {
   };
   const [music, effects] = [bus(), bus()];
   const playing = {};
+  const last_take = {};
   let unlocked = false;
   let waiting = null; // the music cue that could not start yet
 
@@ -36,7 +36,11 @@ export async function createAudio(sounds, load) {
       return;
     }
     if (!buffers[id]) return;
-    const { skip, length, music: is_music } = sounds[id];
+    const { length, takes = 1, music: is_music } = sounds[id];
+    // A file can hold several takes of a sound in a row. The same one never plays twice running.
+    const take = takes > 1 ? ((last_take[id] ?? 0) + 1 + Math.floor(Math.random() * (takes - 1))) % takes : 0;
+    last_take[id] = take;
+    const skip = sounds[id].skip + take * length;
     const source = context.createBufferSource();
     source.buffer = buffers[id];
     const main = is_music ? music : effects;
@@ -54,7 +58,7 @@ export async function createAudio(sounds, load) {
     }
     if (rate) source.playbackRate.value = rate;
     source.connect(output);
-    // MP3 adds silence at both ends. The original file says where the sound really starts and how long it is.
+    // MP3 and M4A add silence at both ends, so game.json says where the sound really starts and how long it is.
     if (loops > 1) {
       Object.assign(source, { loop: true, loopStart: skip, loopEnd: skip + length });
       source.start(0, skip);
@@ -65,12 +69,22 @@ export async function createAudio(sounds, load) {
   }
 
   // kind is level (of the murmur, from 0 to 1), gasp or roar.
-  let people = null, murmur = 0;
+  let fans = null, murmur = 0;
   function crowd(kind, value) {
-    if (kind === 'level') murmur = value;
-    if (!unlocked || (!people && !murmur)) return;
-    people ??= createCrowd(context, effects);
-    people[kind](value);
+    if (kind !== 'level') return play(kind, { loops: 1 });
+    murmur = value;
+    if (!unlocked || !buffers.murmur || (!fans && !murmur)) return;
+    if (!fans) {
+      fans = context.createGain();
+      fans.gain.value = 0;
+      fans.connect(effects);
+      const { skip, length } = sounds.murmur;
+      const source = context.createBufferSource();
+      Object.assign(source, { buffer: buffers.murmur, loop: true, loopStart: skip, loopEnd: skip + length });
+      source.connect(fans);
+      source.start(0, skip);
+    }
+    fans.gain.setTargetAtTime(murmur, context.currentTime, 0.35);
   }
 
   // The music made in code: groove, heart, '' for none, or one fanfare over what plays.

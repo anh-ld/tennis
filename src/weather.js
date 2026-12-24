@@ -15,9 +15,9 @@ export const WEATHER = {
 };
 const PUSH = 0.0023; // what a km/h of wind adds to the ball's speed at every step
 
-export function draw_weather(random) {
+export function draw_weather(random, wanted) {
   const kinds = Object.entries(WEATHER).flatMap(([name, { often }]) => Array(often).fill(name));
-  const kind = kinds[Math.floor(random() * kinds.length)];
+  const kind = wanted ?? kinds[Math.floor(random() * kinds.length)];
   const [least, most] = WEATHER[kind].wind;
   return { kind, kmh: Math.round(least + random() * (most - least)), angle: random() * 2 * Math.PI };
 }
@@ -102,7 +102,7 @@ export function createSky(weather, effects) {
 }
 
 // About 22 by 26, around the middle.
-function icon(ctx, kind) {
+export function icon(ctx, kind) {
   const sun = (x, y, r, color) => {
     Object.assign(ctx, { fillStyle: color, strokeStyle: color, lineWidth: 2, lineCap: 'round' });
     ctx.beginPath();

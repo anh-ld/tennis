@@ -93,7 +93,7 @@ test('every screen draws', () => {
   const space = () => { run(1); movie.keyDown(32); movie.keyUp(32); run(13); };
   look();
   for (const [item, screen] of [[576, 570], [599, 603]]) { click(31, item); look(); click(screen, 620); }
-  click(31, 23); look(); click(420, 425); look(); click(51, 620); click(420, 620);
+  click(31, 629); look(); click(316, 283); look(); click(316, 284); look(); for (const screen of [420, 316, 316]) click(screen, 620);
   click(31, 400); look(); click(316, 289); look(); space(); look(); space(); look();
   Object.assign(child(282), { gpoint: [2, 0], point: [3, 0], play_winner: 0 });
   child(282).start_score();

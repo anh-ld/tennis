@@ -52,10 +52,10 @@ test('a title button bounces on hover, hits on press, and only reacts inside its
   let released = 0;
   const movie = new Movie(game, 31, {
     scripts: { 31: stopAt(1) },
-    buttons: { 23: { release: () => released++ } },
+    buttons: { 24: { release: () => released++ } },
     onSound: (id) => sounds.push(id),
   });
-  const place = [...movie.root._children.values()].find((c) => c._id === 23)._m;
+  const place = [...movie.root._children.values()].find((c) => c._id === 24)._m;
   // The hit area is as large as the menu cell: 260 x 38.
   const [left, top] = [place[4], place[5]];
   movie.mouseMove(left + 259 * place[0], top + 37 * place[3]);
@@ -71,8 +71,8 @@ test('a title button bounces on hover, hits on press, and only reacts inside its
 
 test('letting go outside a pressed button does not click it', () => {
   let released = 0;
-  const movie = new Movie(game, 31, { scripts: { 31: stopAt(1) }, buttons: { 23: { release: () => released++ } } });
-  const button = [...movie.root._children.values()].find((c) => c._id === 23);
+  const movie = new Movie(game, 31, { scripts: { 31: stopAt(1) }, buttons: { 24: { release: () => released++ } } });
+  const button = [...movie.root._children.values()].find((c) => c._id === 24);
   movie.mouseMove(button._m[4] + 5, button._m[5] + 5);
   movie.mouseDown();
   movie.mouseMove(1, 1);

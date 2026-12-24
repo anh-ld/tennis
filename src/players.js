@@ -77,7 +77,7 @@ export function tip_against({ style, skills: [forehand, backhand, , , , , , stam
   return 'Learns where you like to hit: mix your shots';
 }
 
-// Who plays in the far half of an Exhibition, so that the two sides differ.
+// How players without a look of their own are drawn, near and far, as in a match between two made-up ones.
 export const VISITOR = { outfit: '#e8543f', racket: '#2b2b2b', shorts: WHITE, look: { hair: BLACK_HAIR, cut: 'swept' } };
 export const HOME = { outfit: '#f6f6ec', racket: '#5e6acf', shorts: NAVY, look: { hair: BROWN_HAIR, cut: 'messy' } }; // as drawn: white, with a blue racket
 
@@ -86,18 +86,18 @@ export const HOME = { outfit: '#f6f6ec', racket: '#5e6acf', shorts: NAVY, look: 
 // walls are the light and the dark of the stadium, and note describes the bounce on the court step.
 // ground replaces the colours that the grass court is drawn in. #6cac00 is its mown stripes, which no other court has.
 const hard = {
-  name: 'Hard', note: 'Medium, even bounce', surface: 0, height: [2, 3], speed: [3, 5], bounce: { rate: 1, volume: 1 },
+  name: 'Hard', note: 'Medium, even bounce', surface: 0, height: [2, 3], speed: [3, 5], bounce: { rate: 1.05, volume: 1 },
   ground: { '#78bf00': '#3f8fd2', '#5f9700': '#2a6aa8', '#6cac00': null, '#3f5300': '#17395c' },
   walls: ['#1f6db5', '#0c2f57'], dust: '#d4e9fb',
 };
 export const COURTS = {
   hard,
   clay: {
-    name: 'Clay', note: 'Slow, high bounce', surface: 1, height: [37, 50], speed: [1, 2], bounce: { rate: 0.8, volume: 0.8 },
+    name: 'Clay', note: 'Slow, high bounce', surface: 1, height: [37, 50], speed: [1, 2], bounce: { rate: 0.95, volume: 0.8 },
     ground: { '#78bf00': '#d9702f', '#5f9700': '#a94f1e', '#6cac00': null, '#3f5300': '#5c2a0e' },
     walls: ['#a5451d', '#54200b'], dust: '#f3b98f',
   },
-  grass: { name: 'Grass', note: 'Fast, low bounce', surface: 2, height: [29, 50], speed: [7, 10], bounce: { rate: 0.9, volume: 0.55 }, walls: ['#018b5a', '#00482f'], dust: '#e2f5a8' },
+  grass: { name: 'Grass', note: 'Fast, low bounce', surface: 2, height: [29, 50], speed: [7, 10], bounce: { rate: 1, volume: 0.65 }, walls: ['#018b5a', '#00482f'], dust: '#e2f5a8' },
   night: { ...hard, name: 'Hard night', night: true, ground: { '#78bf00': '#4a5fd6', '#5f9700': '#0c0722', '#6cac00': null, '#3f5300': '#0b0820' }, walls: ['#4b3fae', '#191445'] },
 };
 
@@ -110,7 +110,6 @@ export const EVENTS = [
   { name: 'NEW YORK', court: 'night', boards: ['WILSON', 'IBM', 'EMIRATES'], city: { crowd: ['#ffd23c', '#ff5fa2', '#46d3ff', '#ffffff', '#8c7bff'], hats: 0.2, hat: '#ffd23c' } },
 ];
 
-// How a player looks in a match. Those of an Exhibition have no look of their own.
 export const look_of = (player, side) => (player.outfit ? player : [HOME, VISITOR][side]);
 // The two greens the court is drawn in, as this one has them.
 export const turf_of = ({ ground }) => ['#78bf00', '#5f9700'].map((color) => ground?.[color] ?? color);

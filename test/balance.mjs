@@ -8,7 +8,7 @@ import { COURTS, draw_form, FORMS, ROSTER } from '../src/players.js';
 import { scripts as screens } from '../src/screens.js';
 import { OPPONENTS } from '../src/settings.js';
 
-const NAMED = OPPONENTS.filter((name) => name !== 'auto');
+const NAMED = ['original', ...OPPONENTS];
 const game = JSON.parse(readFileSync(new URL('../assets/game.json', import.meta.url)));
 const SURFACES = ['hard', 'clay', 'grass'];
 const NADAL = ROSTER.findIndex((p) => p.name === 'NADAL');
@@ -105,8 +105,8 @@ function report(results) {
   const nadal = table.find((p) => p.name === 'NADAL');
   const [rival] = table.filter((p) => p !== nadal).sort((a, b) => rate(b.clay) - rate(a.clay));
   const checks = [
-    ['the bot is as strong as the easy computer (35-65%)', near_wins.easy >= 0.35 * BASELINE && near_wins.easy <= 0.65 * BASELINE],
-    ['legend at least matches hard, hard beats normal, and normal beats easy', near_wins.legend <= near_wins.hard && near_wins.hard < near_wins.normal && near_wins.normal < near_wins.easy],
+    ['the bot is as strong as the original computer (35-65%)', near_wins.original >= 0.35 * BASELINE && near_wins.original <= 0.65 * BASELINE],
+    ['hard beats normal, normal beats easy, and easy beats the original', near_wins.hard < near_wins.normal && near_wins.normal < near_wins.easy && near_wins.easy < near_wins.original],
     [`Nadal best on clay (next: ${rival.name} ${percent(rival.clay.wins, rival.clay.games)})`, rate(rival.clay) < rate(nadal.clay)],
     ['Nadal loses at least 10% on clay', rate(nadal.clay) <= 0.9],
     ['everyone between 15% and 85% overall', table.every((p) => rate(p.all) >= 0.15 && rate(p.all) <= 0.85)],
@@ -137,7 +137,8 @@ function fixtures(rounds) {
   return list;
 }
 
-function run({ i, j, surface, seed, extra, opponent = 'normal' }) {
+// The players meet at Easy: a stronger computer wins nearly every match, whoever plays.
+function run({ i, j, surface, seed, extra, opponent = 'easy' }) {
   const rallies = [];
   const court = COURTS[surface];
   // Both players draw a form before the match, as the bracket has them do.

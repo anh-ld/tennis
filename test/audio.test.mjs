@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { createAudio } from '../src/audio.js';
 
-const MUSIC = 13, HIT = 3;
+const MUSIC = 13, HIT = 3, BOUNCE = 4;
 
 after(() => { delete globalThis.document; });
 
@@ -10,6 +10,7 @@ after(() => { delete globalThis.document; });
 async function silentPage(broken) {
   const started = [];
   const heard = [];
+  const places = [];
   let context;
   const page = {};
   globalThis.document = { hidden: false, addEventListener: (name, listener) => { page[name] = listener; } };
@@ -21,16 +22,16 @@ async function silentPage(broken) {
     constructor() { context = this; }
     decodeAudioData = async (data) => data;
     resume = async () => { this.state = 'running'; this.onstatechange?.(); };
-    createGain = () => ({ gain: {}, connect() {} });
-    createBufferSource = () => ({ connect(node) { heard.push(node?.gain.value ?? 1); }, start() { started.push(this.buffer); }, stop() { started.push(`stop ${this.buffer}`); } });
+    createGain = () => ({ gain: { setTargetAtTime(value) { this.value = value; } }, connect() {} });
+    createBufferSource = () => ({ connect(node) { heard.push(node?.gain.value ?? 1); }, start(when, skip) { started.push(this.buffer); places.push(skip); }, stop() { started.push(`stop ${this.buffer}`); } });
   };
-  const sounds = { [MUSIC]: { file: 'music', music: true, skip: 0, length: 1 }, [HIT]: { file: 'hit', skip: 0, length: 1 } };
+  const sounds = { [MUSIC]: { file: 'music', music: true, skip: 0, length: 1 }, [HIT]: { file: 'hit', skip: 0, length: 1 }, [BOUNCE]: { file: 'bounce', skip: 0.5, length: 1, takes: 3 }, gasp: { file: 'gasp', skip: 0, length: 1 }, murmur: { file: 'murmur', skip: 0, length: 1 } };
   const audio = await createAudio(sounds, async (file) => {
     if (file === broken) throw new Error('missing');
     return { arrayBuffer: async () => file };
   });
   const show = (shown) => { document.hidden = !shown; page.visibilitychange(); };
-  return { audio, started, context, heard, show };
+  return { audio, started, context, heard, places, show };
 }
 const loop = { loops: 99, stop: false }, once = { loops: 1, stop: false }, stop = { loops: 0, stop: true };
 
@@ -101,4 +102,23 @@ test('a hidden tab is silent, and one that was never clicked stays so', async ()
   assert.equal(context.state, 'suspended');
   show(true);
   assert.equal(context.state, 'running');
+});
+
+test('a sound with several takes plays them all, and never the same one twice running', async () => {
+  const { audio, places } = await silentPage();
+  audio.unlock();
+  for (let i = 0; i < 60; i++) audio.play(BOUNCE, once);
+  assert.deepEqual([...new Set(places)].sort(), [0.5, 1.5, 2.5]);
+  assert.ok(places.every((place, i) => place !== places[i - 1]));
+});
+
+test('the fans murmur from the first click on, in one loop, and gasp over it', async () => {
+  const { audio, started } = await silentPage();
+  audio.crowd('level', 0.2);
+  audio.crowd('gasp');
+  assert.deepEqual(started, []);
+  audio.unlock();
+  audio.crowd('level', 0.4);
+  audio.crowd('gasp');
+  assert.deepEqual(started, ['murmur', 'gasp']);
 });

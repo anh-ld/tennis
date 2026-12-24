@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tennis Game</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href='data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"%3E%3Ccircle cx="16" cy="16" r="15" fill="%23b6f04a" stroke="%230c1240" stroke-width="2"/%3E%3Cpath d="M5 6q7 10 0 20M27 6q-7 10 0 20" fill="none" stroke="%23fff" stroke-width="2.4"/%3E%3Cpath fill="%23da251d" d="M16 8.5l1.8 5.5h5.8l-4.7 3.4 1.8 5.6-4.7-3.5-4.7 3.5 1.8-5.6L8.4 14h5.8z"/%3E%3C/svg%3E'>
 <style>
   html, body { height: 100%; margin: 0; overflow: hidden; background: #1f2d84; }
   canvas { display: block; width: 100%; height: 100%; }
@@ -12,12 +12,25 @@
     position: fixed; right: 12px; bottom: 12px; width: 36px; height: 36px; padding: 8px;
     border: 0; border-radius: 6px; background: #fff; box-shadow: 0 3px #8d93b8; color: #0c1240; cursor: pointer;
   }
-  p {
+  [role=alert] {
     position: fixed; inset: 40% 10% auto; margin: 0; padding: 16px; border: 2px solid #fff; border-radius: 8px;
     background: #121a55; color: #fff; font: 18px f1, sans-serif; text-align: center;
   }
-  #leave { right: 60px; }
+  #fullscreen { right: 60px; }
+  #leave { right: 108px; }
   button:hover { background: #ff0; }
+  #about {
+    box-sizing: border-box; width: min(380px, 100% - 24px); padding: 24px; border: 3px solid #fff; border-radius: 14px;
+    background: radial-gradient(#2b3fa8, #121a55); box-shadow: 0 6px #0006; color: #fff; font: 18px/1.4 f1, sans-serif;
+  }
+  #about h2 { margin: 0 0 16px; color: #ffd21f; font-size: 28px; font-weight: 400; line-height: 1; }
+  #about dl { margin: 0; }
+  #about dt { color: #c9dcff; font-size: 14px; }
+  #about dd { margin: 0 0 12px; }
+  #about dd:last-child { margin: 0; }
+  #about dd svg { width: 24px; vertical-align: -2px; }
+  #about a { color: #ff0; }
+  #about button { position: absolute; top: 16px; right: 16px; }
 </style>
 </head>
 <body>
@@ -29,6 +42,23 @@
 <button type="button" id="fullscreen" aria-label="Full screen" title="Full screen">
   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg>
 </button>
+<button type="button" id="info" popovertarget="about" aria-label="About the game" title="About the game">
+  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="10" cy="10" r="8.5" stroke-width="2"/><path d="M10 9v6M10 5v2.4"/></svg>
+</button>
+<div id="about" popover role="dialog" aria-labelledby="about-title">
+  <h2 id="about-title">About</h2>
+  <button type="button" popovertarget="about" popovertargetaction="hide" aria-label="Close" title="Close">
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="3"><path d="M4 4l12 12M16 4L4 16"/></svg>
+  </button>
+  <dl>
+    <dt>Creator</dt>
+    <dd>anh-ld, from Vietnam <svg viewBox="0 0 30 20" aria-hidden="true"><path fill="#da251d" d="M0 0h30v20H0z"/><path fill="#ff0" d="M15 4l1.35 4.15h4.36l-3.53 2.56 1.35 4.15L15 12.29l-3.53 2.57 1.35-4.15-3.53-2.56h4.36z"/></svg></dd>
+    <dt>GitHub</dt>
+    <dd><a href="https://github.com/anh-ld" target="_blank" rel="noopener">github.com/anh-ld</a></dd>
+    <dt>Original idea</dt>
+    <dd>The tennis game at <a href="https://freetennis.org/" target="_blank" rel="noopener">freetennis.org</a></dd>
+  </dl>
+</div>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

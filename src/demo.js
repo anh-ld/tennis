@@ -7,15 +7,20 @@ const FIRST_BOARD = 60; // from this depth up there are only boards, messages an
 const DAY = Object.values(COURTS).filter(({ night }) => !night);
 
 export function createDemo({ game, settings }, scripts) {
-  let movie, step;
+  let movie, step, vietnam = false;
   function begin() {
     const court = pick(DAY, Math.random);
     const near = pick(ROSTER, Math.random);
     const far = pick(ROSTER.filter((player) => player !== near), Math.random);
     const players = [near, far].map((player) => ({ ...player, skills: player.sets[court.surface] }));
-    ({ movie, step } = bot_match(game, scripts, { players, court, random: Math.random, slowness: 12, options: { settings: { ...settings, opponent: 'easy', serve_board: false } } }));
+    ({ movie, step } = bot_match(game, scripts, { players, court, random: Math.random, slowness: 12, options: { settings: { ...settings, opponent: 'original', serve_board: false } } }));
+    if (vietnam) movie.root.all_for_vietnam();
   }
   return {
+    all_for_vietnam() {
+      vietnam = true;
+      movie.root.all_for_vietnam();
+    },
     step() {
       if (!movie || movie.root.match_winner !== undefined) begin();
       step();
