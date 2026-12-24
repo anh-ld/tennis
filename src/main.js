@@ -6,6 +6,9 @@ import { ROOT, buttons, scripts } from './screens.js';
 const STAGE = 600;
 const KEYS = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Space: 32 };
 
+// With fn held, a Mac reports letting go of an arrow as one of these.
+const FN_ARROWS = { Home: 37, PageUp: 38, End: 39, PageDown: 40 };
+
 const canvas = document.querySelector('canvas');
 const fullscreen = document.querySelector('button');
 const ctx = canvas.getContext('2d', { alpha: false });
@@ -42,6 +45,7 @@ resize();
 
 const held = new Set();
 addEventListener('keydown', (event) => {
+  if (event.metaKey) release_all();
   const code = KEYS[event.code];
   if (!code || event.target === fullscreen || event.metaKey || event.ctrlKey || event.altKey) return;
   event.preventDefault(); // no page scrolling
@@ -52,9 +56,11 @@ addEventListener('keydown', (event) => {
 function release(code) {
   if (held.delete(code)) movie.keyUp(code);
 }
-addEventListener('keyup', (event) => release(KEYS[event.code]));
-// Keys let go in another window never report it.
-addEventListener('blur', () => held.forEach(release));
+addEventListener('keyup', (event) => release(KEYS[event.code] ?? FN_ARROWS[event.code]));
+// Keys let go in another window, in the browser's menu or while a Mac's Cmd is down never report it.
+function release_all() { held.forEach(release); }
+addEventListener('blur', release_all);
+addEventListener('contextmenu', release_all);
 
 const pointer = (event) => {
   const pixels = canvas.width / innerWidth;

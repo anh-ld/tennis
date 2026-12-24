@@ -1,24 +1,30 @@
 // The screens around the match: title, skill setup, player select, bracket and ending.
-// Ported from the original frame scripts; the numbers are its sprite and frame IDs.
+// Ported from the original frame scripts; the numbers are its sprite and frame IDs (400 and up are new).
 import { after, matchScripts, stop } from './match.js';
+import { recolour } from './player.js';
+import { COURTS, draw_form, EVENTS, FORMS, ROSTER } from './players.js';
 
 const SPACE = 32;
-// Each player is six skill digits (forehand, backhand, serve, footwork, net play, technique) and a name.
-const ROSTER = [
-  '787765SELES', '989520VENUS', '567420DOKICI', '687789CHRIS', '346430ANNA', '768524CLIJSTER', '979746GRAF', '887657SABATINI',
-  '465999SANCHEZ', '364735DATEKIMI', '878620DAVENPO', '677999NAVRATIL', '786879HINGIS', '467338PIERCE', '567350SHARAPO', '466698NOVOTNA',
-];
-const skills = (data) => [...data.slice(0, 6)].map(Number);
-const name = (data) => data.slice(6);
+const EIGHT = [0, 1, 2, 3, 4, 5, 6, 7];
+const ROUNDS = ['1st MATCH', '2nd MATCH', 'SEMI FINAL', 'FINAL MATCH'];
+const PICKABLE = [COURTS.hard, COURTS.clay, COURTS.grass];
+const TAB_STEP = 72; // from one season tab to the next, as placed in game.json
+const SKILL_NAMES = ['Forehand', 'Backhand', 'Serve', 'Speed', 'Net', 'Control', 'Spin', 'Stamina'];
+// The bracket's form lines: white when nothing changed, else coloured for up or down.
+const FORM_COLOURS = { [FORMS.fire.name]: '#8cff3c', [FORMS.good.name]: '#8cff3c', [FORMS.off.name]: '#ff7a6b' };
+const SETTLE = 10; // steps before a menu takes a click, so a double-click does not pick on the next screen too
+const REST = 4; // steps the mouse rests on a player before their skills show
+const court_name = (court) => `Court: ${court.name}`;
 const music = (t, cue) => t._parent.mcBGM.gotoAndStop(cue);
 const next_after = (count) => (t) => after(t, count, () => t.nextFrame());
 
-// Main timeline. Every return to the title resets the skills, names and roster.
+// Main timeline. Every return to the title resets the names, court and roster.
 const main = {
   2: (t, { random }) => {
     t.stop();
     t.pname = ['YOU', 'COM'];
-    t.player_data = [[5, 3, 6, 4, 0, 0], [4, 5, 4, 5, 5, 0]];
+    t.court = COURTS.hard;
+    t.modern = true;
     t.tdat = [...ROSTER];
     // Puts the chosen player first, then shuffles the rest.
     t.tdat_shuffle = (pn) => {
@@ -28,6 +34,17 @@ const main = {
         const r = 1 + Math.floor(random() * 15);
         [tdat[i], tdat[r]] = [tdat[r], tdat[i]];
       }
+    };
+    t.start_event = (pn) => {
+      t.tdat_shuffle(pn);
+      t.court = COURTS[EVENTS[t.season.event].court];
+      t.kaisen = 0;
+      t.gotoAndStop('tournament');
+    };
+    // The event is over, won or lost.
+    t.next_event = () => {
+      if (++t.season.event < EVENTS.length) t.start_event(0);
+      else t.gotoAndStop(t.season.titles.length ? 'ending' : 'title');
     };
   },
   7: (t) => {
@@ -43,12 +60,16 @@ const main = {
   },
   24: (t) => {
     t.after_match = () => {
-      t.kaisen++;
-      t.gotoAndStop(t.kaisen > 3 ? 'ending' : 'tournament');
+      if (++t.kaisen < 4) t.gotoAndStop('tournament');
+      else if (t.season) {
+        t.season.titles.push(t.season.event);
+        t.next_event();
+      } else t.gotoAndStop('ending');
     };
     t.stop();
   },
   34: stop,
+  41: stop,
 };
 
 const title = {
@@ -58,8 +79,16 @@ const title = {
   },
   2: (t) => {
     t.stop();
-    music(t, 'title_end');
-    t._parent.gotoAndStop(t.select === 0 ? 'edit' : 'tournament_init');
+    // titles lists the events won.
+    t._parent.season = t.select === 2 ? { event: 0, titles: [] } : null;
+    if (t.select === 2) {
+      music(t, 'title_end');
+      t._parent.gotoAndStop('tournament_init');
+    } else {
+      // The court step comes first, and the title music plays on until a court is chosen.
+      t._parent.after_court = t.select === 0 ? 'edit' : 'tournament_init';
+      t._parent.gotoAndStop('court');
+    }
   },
 };
 
@@ -78,6 +107,28 @@ const skill_bar = {
         t.update();
       };
     }
+  },
+};
+
+const court_select = {
+  1: (t) => {
+    const main = t._parent;
+    t.stop();
+    PICKABLE.forEach((court, i) => {
+      t[`court${i}`] = court.name;
+      t[`note${i}`] = court.note;
+      const { mcGround, mcNet } = t[`mcPic${i}`];
+      const { ground } = court;
+      if (ground) mcGround.colour = mcNet.colour = recolour((color) => ground[color] ?? color);
+    });
+    let age = 0;
+    t.onEnterFrame = () => { age++; };
+    t.on_court = (court) => {
+      if (age < SETTLE) return;
+      main.court = court;
+      music(t, 'title_end');
+      main.gotoAndStop(main.after_court);
+    };
   },
 };
 
@@ -100,14 +151,15 @@ const space_prompt = {
 const exhibition_setup = {
   1: (t, { random }) => {
     const main = t._parent;
-    const bars = [0, 1].map((i) => [0, 1, 2, 3].map((j) => t[`mcNum${i}${j}`]));
+    const bars = [0, 1].map((i) => EIGHT.map((j) => t[`mcNum${i}${j}`]));
     t.edit_ok = true;
+    t.court_txt = court_name(main.court);
     for (const row of bars) {
       for (const bar of row) bar.num = Math.floor((random() * 10 + random() * 10 + random() * 10) / 3);
     }
     t.after_space = () => {
       main.pname = ['YOU', 'COM'];
-      bars.forEach((row, i) => row.forEach((bar, j) => { main.player_data[i][j] = bar.num; }));
+      main.players = bars.map((row, i) => ({ name: main.pname[i], skills: row.map((bar) => bar.num + 1) }));
       music(t, 'start_end');
       main.gotoAndStop('play');
     };
@@ -116,25 +168,61 @@ const exhibition_setup = {
 };
 
 const player_select = {
-  1: (t) => {
+  1: (t, movie) => {
     const main = t._parent;
-    const bars = [t.mcBar0, t.mcBar1, t.mcBar2, t.mcBar3];
-    t.on_over = (pn) => bars.forEach((bar, i) => {
-      bar.num = skills(main.tdat[pn])[i];
-      bar.update();
-      bar._visible = true;
-    });
+    const bars = [...SKILL_NAMES, 'Stability'].map((_, i) => t[`mcBar${i}`]);
+    const { mcTabs } = t;
+    // A season has tabs to look at each surface; they change nothing but what is shown.
+    let surface = main.court.surface;
+    let shown = null;
+    const show = () => {
+      mcTabs.mcMark._x = surface * TAB_STEP;
+      if (shown === null) return;
+      const { sets, stability, ratings, trait } = main.tdat[shown];
+      [...sets[surface], stability].forEach((value, i) => {
+        bars[i].num = value - 1;
+        bars[i].update();
+        bars[i]._visible = true;
+      });
+      t.rating_txt = PICKABLE.map((court) => `${court.name} ${ratings[court.surface]}`).join('  ');
+      t.trait_txt = trait.text;
+    };
+    let age = 0;
+    let rested = 0;
+    let over = null;
+    t.on_over = (pn) => {
+      over = pn;
+      rested = 0;
+    };
+    // Only a player the mouse rests on shows, so that those crossed on the way to the tabs do not.
+    t.onEnterFrame = () => {
+      age++;
+      if (++rested !== REST || movie.hovered?._id !== 283 + over) return;
+      shown = over;
+      show();
+    };
+    t.on_tab = (tab) => {
+      surface = tab;
+      show();
+    };
     t.on_click = (pn) => {
+      if (age < SETTLE) return;
       music(t, 'select_end');
-      main.tdat_shuffle(pn);
-      main.gotoAndStop('tournament');
+      if (main.season) main.start_event(pn);
+      else {
+        main.tdat_shuffle(pn);
+        main.gotoAndStop('tournament');
+      }
     };
     t.stop();
     for (const bar of bars) {
       bar.num = 0;
       bar._visible = false;
     }
-    main.tdat.forEach((data, i) => { t[`pname${i}`] = name(data); });
+    main.tdat.forEach((player, i) => { t[`pname${i}`] = player.name; });
+    mcTabs._visible = !!main.season;
+    t.court_txt = main.season ? '' : court_name(main.court);
+    show();
     music(t, 'select');
   },
 };
@@ -142,17 +230,21 @@ const player_select = {
 const bracket = {
   1: (t, { random }) => {
     const main = t._parent;
-    const { kaisen, tdat } = main;
+    const { kaisen, tdat, court, season } = main;
     t.stop();
-    tdat.forEach((data, i) => { t[`tname${i}`] = name(data); });
-    t.match_txt = ['1st MATCH', '2nd MATCH', 'SEMI FINAL', 'FINAL MATCH'][kaisen];
+    tdat.forEach((player, i) => { t[`tname${i}`] = player.name; });
+    t.match_txt = ROUNDS[kaisen];
+
+    t.event_txt = season
+      ? `${EVENTS[season.event].name} - ${court.name.toUpperCase()}  ${season.event + 1}/${EVENTS.length}     TITLES ${season.titles.length}`
+      : '';
 
     // The opponent is the strongest, with some luck, of those who could have reached this round.
     const first = 2 ** kaisen;
     let oppo = 1;
     let max = -1;
     for (let n = first; n < first * 2; n++) {
-      const v = skills(tdat[n]).reduce((sum, skill, j) => (j === 4 ? sum : sum + skill), 0) + random() * 20;
+      const v = tdat[n].sets[court.surface].reduce((sum, skill) => sum + skill) + random() * 20;
       if (v > max) {
         max = v;
         oppo = n;
@@ -160,11 +252,25 @@ const bracket = {
     }
     make_line(t.mcLine, 0, kaisen);
     make_line(t.mcLine, oppo, kaisen);
-    t.vs_txt = `${name(tdat[0])} vs ${name(tdat[oppo])}`;
+    t.vs_txt = `${tdat[0].name} vs ${tdat[oppo].name}`;
+    // Both draw their form now, for this match only. The match gets copies.
+    const players = [tdat[0], tdat[oppo]].map((player, i) => {
+      const { form, skills } = draw_form(player, court, random);
+      const line = t[`mcForm${i}`];
+      // Skills that moved by the same amount share it, so the line stays short: "Serve, Spin +3  Net +2".
+      const changes = [3, 2, 1, -1, -2, -3].flatMap((by) => {
+        const names = SKILL_NAMES.filter((_, j) => skills[j] - player.sets[court.surface][j] === by);
+        return names.length ? [`${names.join(', ')} ${by > 0 ? '+' : ''}${by}`] : [];
+      });
+      line.line_txt = `${player.name}  ${form}${changes.length ? `: ${changes.join('  ')}` : ''}`;
+      const colour = FORM_COLOURS[form];
+      if (colour) line.colour = recolour(() => colour);
+      return { ...player, skills };
+    });
     t.after_space = () => {
       music(t, 'start_end');
-      main.pname = [name(tdat[0]), name(tdat[oppo])];
-      main.player_data = [skills(tdat[0]), skills(tdat[oppo])];
+      main.players = players;
+      main.pname = main.players.map((player) => player.name);
       main.gotoAndStop('play');
     };
     music(t, 'start');
@@ -203,7 +309,14 @@ const blinking = {
 };
 
 const ending = {
-  1: next_after(30),
+  1: (t) => {
+    const { season } = t._parent;
+    if (season) {
+      const won = season.titles.length;
+      t.end_txt = won === EVENTS.length ? 'GRAND SLAM! All four titles' : `You won ${won} of ${EVENTS.length} titles`;
+    }
+    next_after(30)(t);
+  },
   2: (t) => {
     t.stop();
     t.mcCongra._alpha = 100;
@@ -227,17 +340,14 @@ const ending = {
   },
   6: next_after(30),
   7: next_after(30),
-  // The credits: five pairs of lines scroll up the middle.
+  // The credits: five pairs of lines scroll up the middle. A season lists its events instead of the rounds.
   8: (t) => {
-    const { result_txt } = t._parent;
+    const { result_txt, season } = t._parent;
     const { mcMes } = t;
-    const credits = [
-      ['1st MATCH', result_txt[0]],
-      ['2nd MATCH', result_txt[1]],
-      ['SEMI FINAL', result_txt[2]],
-      ['FINAL MATCH', result_txt[3]],
-      ['Thank you', 'for playing!'],
-    ];
+    const results = season
+      ? EVENTS.map(({ name }, i) => [name, season.titles.includes(i) ? 'WON' : 'LOST'])
+      : ROUNDS.map((round, i) => [round, result_txt[i]]);
+    const credits = [...results, ['Thank you', 'for playing!']];
     let lap = 0;
     let moving = false;
     t.stop();
@@ -284,6 +394,7 @@ export const scripts = {
   316: player_select,
   337: bracket,
   351: ending,
+  420: court_select,
 };
 
 const choose = (select) => ({
@@ -296,7 +407,13 @@ const choose = (select) => ({
 export const buttons = {
   23: choose(0),
   24: choose(1),
+  400: choose(2),
   281: { release: (t) => t.end_match_quit() },
+  // Buttons 425 to 427 are the court cards, and 433 to 435 the season's tabs.
+  ...Object.fromEntries(PICKABLE.flatMap((court, i) => [
+    [425 + i, { release: (t) => t.on_court(court) }],
+    [433 + i, { release: (t) => t._parent.on_tab(i) }],
+  ])),
   // Buttons 283 to 298 are the 16 players.
   ...Object.fromEntries(ROSTER.map((_, pn) => [283 + pn, { rollOver: (t) => t.on_over(pn), release: (t) => t.on_click(pn) }])),
 };

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { Movie } from '../src/player.js';
+import { Movie, recolour } from '../src/player.js';
+import { kit_colours } from '../src/players.js';
 
 const game = JSON.parse(readFileSync(new URL('../assets/game.json', import.meta.url)));
 const stopAt = (...frames) => Object.fromEntries(frames.map((f) => [f, (clip) => clip.stop()]));
@@ -79,4 +80,65 @@ test('letting go outside a pressed button does not click it', () => {
   movie.mouseUp();
   assert.equal(released, 0);
   assert.equal(button.state, 'up');
+});
+
+// Stands in for the canvas, which the tests do not have, and records what gets filled.
+function painted(movie) {
+  globalThis.Path2D ??= class { addPath() {} };
+  globalThis.DOMMatrix ??= class { inverse() { return this; } multiply() { return this; } };
+  const fills = [];
+  const gradient = () => ({ stops: [], addColorStop(_, color) { this.stops.push(color); } });
+  const ctx = {
+    canvas: { width: 600, height: 600 }, setTransform() {}, fillRect() {}, createRadialGradient: gradient,
+    fill() { fills.push(this.fillStyle.stops?.join(' ') ?? this.fillStyle); },
+  };
+  movie.draw(ctx, 1);
+  return fills;
+}
+
+test('two copies of a shape take their own colours, and skin and hair stay as they are', () => {
+  const m = [1, 0, 0, 1, 0, 0];
+  // Near-white, shade, racket blue, skin, hair, outline, and a gradient.
+  const fills = ['#f6f6ec', '#a9abbb', '#535ebc', '#daa54e', '#ffe26c', '#0c0d19'];
+  const paths = [...fills.map((fill) => ({ d: '', fill })), { d: '', grad: { type: 'radial', m, stops: [[0, '#f6f6ec', 1]] } }];
+  const game = {
+    sprites: { 1: { labels: {}, frames: [[{ depth: 1, id: 3, m, name: 'red' }, { depth: 2, id: 3, m, name: 'green' }]] }, 3: { labels: {}, frames: [[{ depth: 1, id: 2, m }]] } },
+    shapes: { 2: { paths } }, buttons: {}, fields: {}, texts: {},
+  };
+  const movie = new Movie(game, 1);
+  movie.root.red.colour = recolour(kit_colours({ outfit: '#f80000', racket: '#00be00' }));
+  movie.root.green.colour = recolour(kit_colours({ outfit: '#00f800', racket: '#be0000' }));
+  const kept = ['#daa54e', '#ffe26c', '#0c0d19'];
+  const drawn = [
+    '#f60000', '#bb0000', '#00bc00', ...kept, '#f60000ff',
+    '#00f600', '#00bb00', '#bc0000', ...kept, '#00f600ff',
+  ];
+  assert.deepEqual(painted(movie), drawn);
+  assert.deepEqual(painted(movie), drawn);
+});
+
+test('only a man is drawn with the shorts and short hair, in every pose', () => {
+  const NAMED = ['shorts', 'shade', 'hair'];
+  const poses = Object.values(game.shapes).filter(({ paths }) => paths.some((p) => NAMED.includes(p.fill)));
+  assert.equal(poses.length, 180);
+  for (const { paths } of poses) assert.ok(paths.some((p) => p.fill === 'shorts') && paths.some((p) => p.fill === 'hair'));
+  const drawn = (kit) => {
+    const movie = new Movie(game, 253, { scripts: { 253: stopAt(1) } });
+    if (kit) [...movie.root._children.values()][0].colour = recolour(kit_colours(kit));
+    return painted(movie);
+  };
+  const kit = { outfit: '#f80000', racket: '#00be00' };
+  const [man, woman, original] = [drawn({ ...kit, shorts: '#ffffff' }), drawn(kit), drawn()];
+  assert.equal(woman.length, original.length);
+  assert.deepEqual(man.slice(0, woman.length), woman);
+  assert.deepEqual(man.slice(woman.length), ['#ffffff', '#d1d1d1', '#3a2616']);
+  assert.ok([...woman, ...original].every((c) => c.startsWith('#')));
+});
+
+test('a colour is worked out only once', () => {
+  let calls = 0;
+  const colour = recolour((c) => (calls++, c));
+  colour('#000000');
+  colour('#000000');
+  assert.equal(calls, 1);
 });

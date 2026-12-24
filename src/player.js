@@ -26,6 +26,16 @@ function displayList(sprite, frame) {
   return (sprite.lists[frame] = new Map([...list].sort((a, b) => a[0] - b[0])));
 }
 
+// A colour map for a clip or shape and everything inside it (set it as `colour`). Each colour is worked out once.
+// A fill the map gives null is not drawn.
+export function recolour(map) {
+  const done = new Map();
+  return (color) => {
+    if (!done.has(color)) done.set(color, map(color));
+    return done.get(color);
+  };
+}
+
 class Node {
   constructor(parent, place) {
     this._parent = parent;
@@ -256,13 +266,15 @@ export class Movie {
     ctx.globalAlpha = 1;
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    drawClip(this.game, ctx, this.root, base, 1);
+    drawClip(this.game, ctx, this.root, base, 1, as_drawn);
   }
 }
 
 const TWIP = [0.05, 0, 0, 0.05, 0, 0];
+// The men's clothes and hair have named fills, which only a man's colour map knows.
+const as_drawn = (color) => (color.startsWith('#') ? color : null);
 
-function drawClip(game, ctx, clip, world, alpha) {
+function drawClip(game, ctx, clip, world, alpha, colour) {
   let maskEnd = 0;
   for (const [depth, child] of clip._children) {
     if (maskEnd && depth > maskEnd) {
@@ -279,19 +291,20 @@ function drawClip(game, ctx, clip, world, alpha) {
     }
     if (!child._visible || child._alpha256 <= 0) continue;
     const a = (alpha * child._alpha256) / 256;
-    if (child instanceof Clip) drawClip(game, ctx, child, m, a);
+    const c = child.colour ?? colour;
+    if (child instanceof Clip) drawClip(game, ctx, child, m, a, c);
     else if (child instanceof Button) {
-      for (const r of game.buttons[child._id][child.state]) drawStill(game, ctx, r.id, multiply(m, r.m), a);
-    } else if (child._id in game.fields) drawField(game, ctx, game.fields[child._id], String(clip[game.fields[child._id].v]), m, a);
-    else drawStill(game, ctx, child._id, m, a);
+      for (const r of game.buttons[child._id][child.state]) drawStill(game, ctx, r.id, multiply(m, r.m), a, c);
+    } else if (child._id in game.fields) drawField(game, ctx, game.fields[child._id], String(clip[game.fields[child._id].v]), m, a, c);
+    else drawStill(game, ctx, child._id, m, a, c);
   }
   if (maskEnd) ctx.restore();
   if (clip._lines.length) drawLines(ctx, clip._lines, world, alpha);
 }
 
 // A character with no state of its own: a shape, fixed text, or (in buttons) a one-frame sprite.
-function drawStill(game, ctx, id, m, alpha) {
-  if (id in game.shapes) drawShape(ctx, shapePaths(game, id), m, alpha);
+function drawStill(game, ctx, id, m, alpha, colour) {
+  if (id in game.shapes) drawShape(ctx, shapePaths(game, id), m, alpha, colour);
   else if (id in game.texts) {
     const text = game.texts[id];
     ctx.setTransform(...multiply(m, text.m));
@@ -299,11 +312,11 @@ function drawStill(game, ctx, id, m, alpha) {
     ctx.textAlign = 'left';
     for (const g of text.glyphs) {
       ctx.font = `${g.size}px f${g.font}`;
-      ctx.fillStyle = g.color;
+      ctx.fillStyle = colour(g.color);
       ctx.fillText(g.c, g.x, g.y);
     }
   } else for (const place of displayList(game.sprites[id], 1).values()) {
-    drawStill(game, ctx, place.id, multiply(m, place.m), (alpha * place.alpha) / 256);
+    drawStill(game, ctx, place.id, multiply(m, place.m), (alpha * place.alpha) / 256, colour);
   }
 }
 
@@ -319,17 +332,19 @@ function shapePaths(game, id) {
   }));
 }
 
-function drawShape(ctx, paths, m, alpha) {
+function drawShape(ctx, paths, m, alpha, colour) {
   for (const p of paths) {
     ctx.setTransform(...multiply(m, p.grad ? p.grad.m : TWIP));
     if (p.fill || p.grad) {
+      const paint = p.grad ? gradient(ctx, p, colour) : colour(p.fill);
+      if (!paint) continue;
       ctx.globalAlpha = alpha * (p.fa ?? 1);
-      ctx.fillStyle = p.grad ? gradient(ctx, p) : p.fill;
+      ctx.fillStyle = paint;
       ctx.fill(p.path, 'evenodd');
     }
     if (p.stroke) {
       ctx.globalAlpha = alpha * (p.sa ?? 1);
-      ctx.strokeStyle = p.stroke;
+      ctx.strokeStyle = colour(p.stroke);
       ctx.lineWidth = p.w * 20;
       ctx.lineCap = ctx.lineJoin = 'round';
       ctx.stroke(p.path);
@@ -337,21 +352,24 @@ function drawShape(ctx, paths, m, alpha) {
   }
 }
 
-function gradient(ctx, p) {
-  if (p.paint) return p.paint;
+function gradient(ctx, p, colour) {
+  const paints = (p.paints ??= new WeakMap());
+  let paint = paints.get(colour);
+  if (paint) return paint;
   // Flash gradients always span the same square, 819.2 px each way from the centre.
-  p.paint = p.grad.type === 'radial' ? ctx.createRadialGradient(0, 0, 0, 0, 0, 819.2) : ctx.createLinearGradient(-819.2, 0, 819.2, 0);
+  paint = p.grad.type === 'radial' ? ctx.createRadialGradient(0, 0, 0, 0, 0, 819.2) : ctx.createLinearGradient(-819.2, 0, 819.2, 0);
   for (const [offset, color, opacity] of p.grad.stops) {
-    p.paint.addColorStop(offset, color + Math.round(opacity * 255).toString(16).padStart(2, '0'));
+    paint.addColorStop(offset, colour(color) + Math.round(opacity * 255).toString(16).padStart(2, '0'));
   }
-  return p.paint;
+  paints.set(colour, paint);
+  return paint;
 }
 
-function drawField(game, ctx, f, text, m, alpha) {
+function drawField(game, ctx, f, text, m, alpha, colour) {
   ctx.setTransform(...m);
   ctx.globalAlpha = alpha;
   ctx.font = `${f.size}px f${f.font}`;
-  ctx.fillStyle = f.color;
+  ctx.fillStyle = colour(f.color);
   ctx.textAlign = f.align;
   const x = { left: f.x0, right: f.x1, center: (f.x0 + f.x1) / 2 }[f.align];
   ctx.fillText(text, x, f.y + game.fonts[f.font].ascent * f.size);

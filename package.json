@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "bun serve.js",
-    "test": "bun test"
+    "test": "bun test",
+    "balance": "bun test/balance.mjs"
   }
 }
