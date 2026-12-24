@@ -464,7 +464,7 @@ test('the opponent in the bracket is the one whose set for this court is stronge
     const g = start();
     g.enter(24, card);
     g.run(1);
-    const even = (name, sets) => ({ name, stability: 10, ratings: [1, 1, 1], sets: sets.map((n) => EIGHT.map(() => n)) });
+    const even = (name, sets) => ({ name, stability: 10, ratings: [1, 1, 1], trait: { text: '' }, sets: sets.map((n) => EIGHT.map(() => n)) });
     g.root.tdat.splice(2, 2, even('HARD ONE', [9, 2, 2]), even('CLAY ONE', [2, 9, 2]));
     g.root.tdat_shuffle = () => {};
     g.root.kaisen = 1; // the second round draws from numbers 2 and 3
@@ -605,9 +605,9 @@ test('the settings screen changes and shows each setting, keeps the music on, an
     g.press(screen.mcOpponent, x);
     return settings.opponent;
   });
-  assert.deepEqual(levels, ['normal', 'hard', 'classic']);
+  assert.deepEqual(levels, ['easy', 'normal', 'hard']);
   assert.deepEqual([0, 1, 2].map((i) => !!screen.mcOpponent[`mcLevel${i}`].colour), [true, true, false]);
-  assert.deepEqual(settings, { music: 5, sound: 0, effects: false, serve_board: false, opponent: 'classic', smooth: false });
+  assert.deepEqual(settings, { music: 5, sound: 0, effects: false, serve_board: false, opponent: 'hard', smooth: false });
   assert.deepEqual([screen.mcMusic.num_txt, screen.mcSound.num_txt, saves], [5, 0, 7]);
   g.press(screen.mcEffects);
   assert.equal(settings.effects, true);
@@ -621,24 +621,12 @@ test('the settings screen changes and shows each setting, keeps the music on, an
   assert.equal(g.child(282).mcHud0._visible, false);
 });
 
-test('scoreboards take the colour of their court, and grass keeps the original green', () => {
-  const GREEN = '#018b5a';
-  const seen = [HARD, CLAY, GRASS].map((card) => {
-    const g = start();
-    g.enter(24, card);
-    g.run(1);
-    const colours = [g.child(316).mcBoard.colour(GREEN)];
-    g.click(316, 283);
-    colours.push(g.child(337).mcBoard.colour(GREEN));
-    g.run(1);
-    g.space();
-    const { mcHud0, mcMes, mcStats } = g.child(282);
-    colours.push(...[mcHud0, mcMes, mcStats].map((clip) => clip.colour(GREEN)));
-    assert.equal(new Set(colours).size, 1, colours.join());
-    return colours[0];
-  });
-  assert.equal(seen[2], GREEN);
-  assert.equal(new Set(seen).size, 3);
+test('scoreboards stand out on every court: none has the colours of a court or its stadium', () => {
+  const boards = JSON.stringify([257, 511, 521, 541, 563, 581, 592].map((id) => game.shapes[id]));
+  for (const { ground = {}, walls } of Object.values(COURTS)) {
+    for (const colour of [...Object.values(ground), ...walls]) assert.ok(!boards.includes(colour), colour);
+  }
+  assert.ok(boards.includes('#2b3fa8'));
 });
 
 // Into the first match of a tournament as Alcaraz, stopping at the VS card.
@@ -723,13 +711,55 @@ test('a match plays behind the title, except with effects off', () => {
   const g = start();
   g.run(200);
   assert.equal(g.screen(), 'title');
-  assert.equal(typeof g.child(31).mcDemo.paint, 'function');
+  assert.equal(g.child(31)._children.get(16)._visible, false);
+  assert.equal(typeof g.child(31).onEnterFrame, 'function');
   g.movie.settings.effects = false;
   g.enter(23);
   g.run(1);
   g.press_space();
   g.click(282, 281);
   g.run(1);
-  assert.equal(g.child(31).mcDemo.paint, undefined);
+  assert.equal(g.child(31).onEnterFrame, undefined);
   assert.equal(g.child(31)._children.get(16)._visible, true);
+});
+
+test('every screen before and after a match has a way back', () => {
+  const BACK = 620;
+  const back = (g, id) => {
+    g.run(1);
+    g.click(id, BACK);
+    g.run(1);
+    return g.screen();
+  };
+  const g = start();
+  g.click(31, 576);
+  assert.equal(back(g, 570), 'title');
+  g.click(31, 599);
+  assert.equal(back(g, 603), 'title');
+  g.enter(23, CLAY);
+  assert.equal(back(g, 51), 'court');
+  assert.equal(back(g, 420), 'title');
+  // Choosing another court on the way counts.
+  g.enter(24, CLAY);
+  assert.equal(back(g, 316), 'court');
+  g.click(420, GRASS);
+  assert.equal(g.screen(), 'tournament_init');
+  assert.equal(g.root.court, COURTS.grass);
+  g.run(1);
+  g.click(316, 283 + 6);
+  assert.equal(back(g, 337), 'title');
+  g.enter(400);
+  assert.equal(back(g, 316), 'title');
+  assert.equal(back(versus(), 601), 'title');
+  g.enter(23);
+  g.run(1);
+  g.press_space();
+  Object.assign(g.child(282), { gpoint: [2, 0], point: [3, 0], play_winner: 0 });
+  g.child(282).start_score();
+  g.run(1);
+  g.press_space();
+  g.run(1);
+  g.press_space();
+  assert.equal(g.screen(), 'news');
+  assert.equal(back(g, 602), 'title');
 });

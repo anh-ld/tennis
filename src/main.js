@@ -13,7 +13,6 @@ const FN_ARROWS = { Home: 37, PageUp: 38, End: 39, PageDown: 40 };
 
 const canvas = document.querySelector('canvas');
 const fullscreen = document.querySelector('button');
-const ctx = canvas.getContext('2d', { alpha: false });
 
 async function load(file) {
   const response = await fetch(`assets/${file}`);
@@ -41,6 +40,7 @@ const movie = new Movie(game, ROOT, {
 });
 
 // The canvas fills the window. The stage is the largest square that fits, in the middle.
+const ctx = canvas.getContext('2d', { alpha: false }); // black from here on, so not while loading
 const stage = { scale: 1, x: 0, y: 0 };
 let resized = true;
 function resize() {

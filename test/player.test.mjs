@@ -57,14 +57,14 @@ test('a title button bounces on hover, hits on press, and only reacts inside its
     onSound: (id) => sounds.push(id),
   });
   const place = [...movie.root._children.values()].find((c) => c._id === 23)._m;
-  // The hit area is shape 5 (600 x 160 from y 220) scaled to 230 x 30 and placed at the button's top left.
+  // The hit area is as large as the menu cell: 260 x 38.
   const [left, top] = [place[4], place[5]];
-  movie.mouseMove(left + 229 * place[0], top + 29 * place[3]);
+  movie.mouseMove(left + 259 * place[0], top + 37 * place[3]);
   movie.mouseDown();
   assert.deepEqual(sounds, [4, 3]);
   movie.mouseUp();
   assert.equal(released, 1);
-  movie.mouseMove(left + 231 * place[0], top + 29 * place[3]);
+  movie.mouseMove(left + 261 * place[0], top + 37 * place[3]);
   movie.mouseDown();
   movie.mouseUp();
   assert.equal(released, 1);

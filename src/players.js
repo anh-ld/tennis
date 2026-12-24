@@ -101,21 +101,21 @@ export const kit_colours = ({ outfit, racket, shorts, look = {} }) => (color) =>
 
 // surface picks the set of skills. height and speed are what the ball keeps at its first bounce, as [numerator, denominator].
 // bounce is how the ball sounds on it: rate changes the pitch.
-// ground recolours the court and its surrounds, and note describes the bounce on the court step.
+// ground recolours the court and its surrounds, walls are the light and the dark of the stadium, and note describes the bounce on the court step.
 const hard = {
   name: 'Hard', note: 'Medium, even bounce', surface: 0, height: [2, 3], speed: [3, 5], bounce: { rate: 1, volume: 1 },
   ground: { '#78bf00': '#3f8fd2', '#5f9700': '#2a6aa8', '#6cac00': '#3880c0', '#3f5300': '#17395c' },
-  board: { '#018b5a': '#1f6db5', '#00482f': '#0c2f57' }, dust: '#d4e9fb',
+  walls: ['#1f6db5', '#0c2f57'], dust: '#d4e9fb',
 };
 export const COURTS = {
   hard,
   clay: {
     name: 'Clay', note: 'Slow, high bounce', surface: 1, height: [37, 50], speed: [1, 2], bounce: { rate: 0.8, volume: 0.8 },
     ground: { '#78bf00': '#d9702f', '#5f9700': '#a94f1e', '#6cac00': '#c46228', '#3f5300': '#5c2a0e' },
-    board: { '#018b5a': '#a5451d', '#00482f': '#54200b' }, dust: '#f3b98f',
+    walls: ['#a5451d', '#54200b'], dust: '#f3b98f',
   },
-  grass: { name: 'Grass', note: 'Fast, low bounce', surface: 2, height: [29, 50], speed: [7, 10], bounce: { rate: 0.9, volume: 0.55 }, dust: '#e2f5a8' },
-  night: { ...hard, name: 'Hard night', night: true, ground: { '#78bf00': '#4a5fd6', '#5f9700': '#0c0722', '#6cac00': '#2b2f7a', '#3f5300': '#0b0820' }, board: { '#018b5a': '#4b3fae', '#00482f': '#191445' } },
+  grass: { name: 'Grass', note: 'Fast, low bounce', surface: 2, height: [29, 50], speed: [7, 10], bounce: { rate: 0.9, volume: 0.55 }, walls: ['#018b5a', '#00482f'], dust: '#e2f5a8' },
+  night: { ...hard, name: 'Hard night', night: true, ground: { '#78bf00': '#4a5fd6', '#5f9700': '#0c0722', '#6cac00': '#2b2f7a', '#3f5300': '#0b0820' }, walls: ['#4b3fae', '#191445'] },
 };
 
 // crowd is what the fans of neither player wear, hats how many of them have one, and wall what grows along the walls.

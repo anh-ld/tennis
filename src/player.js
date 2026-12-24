@@ -1,5 +1,6 @@
 // A small Flash-like movie player: just the features this game's file uses.
 // Clip properties and methods keep their Flash names (_x, gotoAndStop, ...) so the ported scripts read like the originals.
+import { heading, lettering, write } from './boards.js';
 import { new_career, today } from './career.js';
 import { DEFAULTS } from './settings.js';
 
@@ -329,8 +330,8 @@ function drawStill(game, ctx, id, m, alpha, colour) {
     const text = game.texts[id];
     ctx.setTransform(...multiply(m, text.m));
     ctx.globalAlpha = alpha;
-    ctx.textAlign = 'left';
     for (const g of text.glyphs) {
+      ctx.textAlign = g.align ?? 'left';
       ctx.font = `${g.size}px f${g.font}`;
       ctx.fillStyle = colour(g.color);
       ctx.fillText(g.c, g.x, g.y);
@@ -392,7 +393,10 @@ function drawField(game, ctx, f, text, m, alpha, colour) {
   ctx.fillStyle = colour(f.color);
   ctx.textAlign = f.align;
   const x = { left: f.x0, right: f.x1, center: (f.x0 + f.x1) / 2 }[f.align];
-  ctx.fillText(text, x, f.y + game.fonts[f.font].ascent * f.size);
+  const y = f.y + game.fonts[f.font].ascent * f.size;
+  if (f.logo === 'plain') heading(ctx, text, x, y, f.size, f.align);
+  else if (f.logo) lettering(ctx, [{ c: text, x, y }], f.size, { align: f.align, kind: f.logo });
+  else write(ctx, text, x, y, { size: f.size, color: colour(f.color), align: f.align, font: `f${f.font}` });
 }
 
 function drawLines(ctx, lines, m, alpha) {

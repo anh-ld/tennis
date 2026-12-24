@@ -85,7 +85,7 @@ export function createTv({ t, players, shadows, court, winner }) {
       }
       // On the loser's side of the court, so that the winner's celebration stays in view.
       const top = winner() === 0 ? 65 : 410;
-      board(ctx, 45, top, 510, 76, court);
+      board(ctx, 45, top, 510, 76);
       draw_shots(ctx, 57, top + 18);
       draw_momentum(ctx, 262, top + 18);
     },
@@ -94,9 +94,9 @@ export function createTv({ t, players, shadows, court, winner }) {
   // The court lying on its side, you on the left.
   function draw_shots(ctx, x, y) {
     const [w, h] = [190, 50];
-    write(ctx, 'SHOT MAP', x, y - 6, { size: 10 });
-    write(ctx, 'YOU', x + 118, y - 6, { size: 10, color: YELLOW });
-    write(ctx, 'THEM', x + 152, y - 6, { size: 10, color: ORANGE });
+    write(ctx, 'SHOT MAP', x, y - 6, { size: 10.5 });
+    write(ctx, 'YOU', x + 118, y - 6, { size: 10.5, color: YELLOW });
+    write(ctx, 'THEM', x + 152, y - 6, { size: 10.5, color: ORANGE });
     cell(ctx, x, y, w, h);
     const place = (vx, vy) => [x + w / 2 - (vy / COURT_H) * (w / 2 - 14), y + h / 2 + (vx / COURT_W) * (h / 2 - 7)];
     Object.assign(ctx, { strokeStyle: '#ffffff88', lineWidth: 1 });
@@ -117,7 +117,7 @@ export function createTv({ t, players, shadows, court, winner }) {
 
   function draw_momentum(ctx, x, y) {
     const [w, h] = [281, 50];
-    write(ctx, 'MOMENTUM', x, y - 6, { size: 10 });
+    write(ctx, 'MOMENTUM', x, y - 6, { size: 10.5 });
     cell(ctx, x, y, w, h);
     dots(ctx, t.pname[0], x + 6, y + 13, { size: 12 });
     dots(ctx, t.pname[1], x + 6, y + h - 5, { size: 12, color: ORANGE });

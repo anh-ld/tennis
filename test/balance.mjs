@@ -114,8 +114,8 @@ function report(results) {
   const nadal = table.find((p) => p.name === 'NADAL');
   const [rival] = table.filter((p) => p !== nadal).sort((a, b) => rate(b.clay) - rate(a.clay));
   const checks = [
-    ['the bot is as strong as the classic computer (35-65%)', near_wins.classic >= 0.35 * BASELINE && near_wins.classic <= 0.65 * BASELINE],
-    ['hard beats normal, and normal beats classic', near_wins.hard < near_wins.normal && near_wins.normal < near_wins.classic],
+    ['the bot is as strong as the easy computer (35-65%)', near_wins.easy >= 0.35 * BASELINE && near_wins.easy <= 0.65 * BASELINE],
+    ['hard beats normal, and normal beats easy', near_wins.hard < near_wins.normal && near_wins.normal < near_wins.easy],
     [`Nadal best on clay (next: ${rival.name} ${percent(rival.clay.wins, rival.clay.games)})`, rate(rival.clay) < rate(nadal.clay)],
     ['Nadal loses at least 10% on clay', rate(nadal.clay) <= 0.9],
     ['everyone between 15% and 85% overall', table.every((p) => rate(p.all) >= 0.15 && rate(p.all) <= 0.85)],

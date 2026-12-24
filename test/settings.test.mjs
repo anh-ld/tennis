@@ -16,5 +16,5 @@ test('missing, broken or blocked storage gives the defaults, value by value', ()
   save_settings(blocked, DEFAULTS); // must not throw
   for (const place of [storage(), storage('{'), storage('null'), blocked]) assert.deepEqual(load_settings(place), DEFAULTS);
   assert.deepEqual(load_settings(storage('{"music":3,"sound":99,"effects":"no","opponent":"god"}')), { ...DEFAULTS, music: 3 });
-  assert.equal(load_settings(storage('{"opponent":"easy"}')).opponent, 'normal'); // a level that is gone
+  assert.equal(load_settings(storage('{"opponent":"classic"}')).opponent, 'easy'); // its old name
 });

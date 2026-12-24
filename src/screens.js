@@ -2,8 +2,8 @@
 // Ported from the original frame scripts; the numbers are its sprite and frame IDs (400 and up are new).
 import { challenge_of, dressed, front_page, OUTFITS, record_match, record_title, rivalry } from './career.js';
 import { createDemo } from './demo.js';
-import { after, board_paint, matchScripts, stop } from './match.js';
-import { news_page, OUTFIT_STEP, trophies_page, versus_page } from './pages.js';
+import { after, matchScripts, stop } from './match.js';
+import { bracket_page, ending_page, names_page, news_page, OUTFIT_STEP, title_page, trophies_page, versus_page } from './pages.js';
 import { recolour } from './player.js';
 import { COURTS, draw_form, EVENTS, HOME, kit_colours, ROSTER, VISITOR } from './players.js';
 import { OPPONENTS } from './settings.js';
@@ -106,12 +106,21 @@ const title = {
   1: (t, movie) => {
     t.stop();
     music(t, 'title');
+    const buttons = [...t._children.values()].filter((child) => child._id in movie.game.buttons);
+    const page = title_page(() => buttons.indexOf(movie.hovered));
+    t.mcDemo.paint = page.paint;
     if (!movie.settings.effects) return;
     // A live match takes the place of the still scenery.
     const demo = createDemo(movie, scripts);
     for (const depth of [16, 17]) t._children.get(depth)._visible = false;
-    t.mcDemo.paint = demo.paint;
-    t.onEnterFrame = demo.step;
+    t.mcDemo.paint = (...canvas) => {
+      demo.paint(...canvas);
+      page.paint(...canvas);
+    };
+    t.onEnterFrame = () => {
+      demo.step();
+      page.step();
+    };
   },
   2: (t) => {
     t.stop();
@@ -198,10 +207,10 @@ const court_select = {
       const { mcGround, mcNet } = t[`mcPic${i}`];
       const { ground } = court;
       if (ground) mcGround.colour = mcNet.colour = recolour((color) => ground[color] ?? color);
-      // The bars stretch the small real differences between the courts, so that they can be seen.
+      // The bars stretch the small real differences between the courts, so that they can be seen, to whole lights.
       const [speed, height] = [court.speed, court.height].map(([n, d]) => n / d);
-      t[`mcSpeed${i}`].mcBar._xscale = (speed - 0.3) * 200;
-      t[`mcBounce${i}`].mcBar._xscale = (height - 0.42) * 250;
+      t[`mcSpeed${i}`].mcBar._xscale = Math.round((speed - 0.3) * 20) * 10;
+      t[`mcBounce${i}`].mcBar._xscale = Math.round((height - 0.42) * 25) * 10;
     });
     let age = 0;
     t.onEnterFrame = () => { age++; };
@@ -260,7 +269,6 @@ const player_select = {
     let surface = main.court.surface;
     let shown = null;
     const show = () => {
-      mcBoard.colour = board_paint(PICKABLE.find((court) => court.surface === surface));
       mcBoard.mcMark._x = MARK_X + surface * TAB_STEP;
       PICKABLE.forEach((court) => { mcBoard[`mcRating${court.surface}`].colour = court.surface === surface ? null : UNLIT; });
       if (shown === null) return;
@@ -310,7 +318,10 @@ const player_select = {
       bar.num = 0;
       bar._visible = false;
     }
-    main.tdat.forEach((player, i) => { t[`pname${i}`] = player.name; });
+    t.mcPage.paint = names_page(main.tdat.map(({ name }) => name), () => {
+      const under = movie.hovered?._id - 283;
+      return under >= 0 && under < 16 ? under : shown;
+    });
     mcTabs._visible = !!main.season;
     mcFigure._visible = false;
     show();
@@ -323,7 +334,6 @@ const bracket = {
     const main = t._parent;
     const { kaisen, tdat, court, season } = main;
     t.stop();
-    tdat.forEach((player, i) => { t[`tname${i}`] = player.name; });
     t.match_txt = ROUNDS[kaisen];
 
     t.event_txt = season
@@ -344,7 +354,7 @@ const bracket = {
     make_line(t.mcLine, 0, kaisen);
     make_line(t.mcLine, oppo, kaisen);
     t.vs_txt = `${tdat[0].name} vs ${tdat[oppo].name}`;
-    t.mcBoard.colour = board_paint(court);
+    t.mcPage.paint = bracket_page(tdat.map(({ name }) => name), oppo);
     // Both draw their form now, for this match only. The match gets copies.
     main.forms = [];
     const players = [tdat[0], tdat[oppo]].map((player, i) => {
@@ -466,15 +476,24 @@ const blinking = {
 const ending = {
   1: (t) => {
     const { season } = t._parent;
+    t.end_txt = 'You win the championship';
     if (season) {
       const won = season.titles.length;
       t.end_txt = won === EVENTS.length ? 'GRAND SLAM! All four titles' : `You won ${won} of ${EVENTS.length} titles`;
     }
     next_after(30)(t);
   },
-  2: (t) => {
+  2: (t, { settings }) => {
+    const [champion] = t._parent.players;
+    let time = 0;
     t.stop();
     t.mcCongra._alpha = 100;
+    t.rows = [];
+    t.mcMes._visible = false; // it only holds the pair of lines
+    t.mcFigure.colour = recolour(kit_colours(champion.outfit ? champion : HOME));
+    pose(t.mcFigure, champion, 'win');
+    t.mcPage.onEnterFrame = () => { time++; };
+    t.mcPage.paint = (...canvas) => ending_page({ name: champion.name, title: t.end_txt, rows: t.rows, time, effects: settings.effects })(...canvas);
     t.onEnterFrame = () => {
       t.mcCongra._alpha -= 1;
       if (t.mcCongra._alpha > 0) return;
@@ -495,7 +514,7 @@ const ending = {
   },
   6: next_after(30),
   7: next_after(30),
-  // The credits: five pairs of lines scroll up the middle. A season lists its events instead of the rounds.
+  // The credits: five results appear on the podium one by one. A season lists its events instead of the rounds.
   8: (t) => {
     const { result_txt, season } = t._parent;
     const { mcMes } = t;
@@ -510,6 +529,7 @@ const ending = {
     t.onEnterFrame = () => {
       if (!moving) {
         [mcMes.mes0, mcMes.mes1] = credits[lap];
+        t.rows = credits.slice(0, lap + 1);
         mcMes._y = 380;
         moving = true;
         return;
@@ -564,6 +584,14 @@ const choose = (select) => ({
   },
 });
 
+// One step back while you choose. From a tournament it leaves to the title, as the match's own back button does.
+function go_back(t) {
+  const main = t._parent;
+  const choosing = t._id === 51 || (t._id === 316 && !main.season);
+  if (choosing) music(t, 'title'); // the court step has no music of its own
+  main.gotoAndStop(choosing ? 'court' : 'title');
+}
+
 export const buttons = {
   23: choose(0),
   24: choose(1),
@@ -571,6 +599,7 @@ export const buttons = {
   576: choose(3),
   599: choose(4),
   281: { release: (t) => t.end_match_quit() },
+  620: { release: go_back },
   // Buttons 425 to 427 are the court cards, and 433 to 435 the season's tabs.
   ...Object.fromEntries(PICKABLE.flatMap((court, i) => [
     [425 + i, { release: (t) => t.on_court(court) }],

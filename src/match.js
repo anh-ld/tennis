@@ -5,6 +5,7 @@ import { createBrain, LEVELS } from './brain.js';
 import { createMarks } from './marks.js';
 import { recolour } from './player.js';
 import { COURTS, EVENTS, HOME, kit_colours, VISITOR } from './players.js';
+import { score_strip } from './pages.js';
 import { createStadium } from './stadium.js';
 import { createTv } from './tv.js';
 
@@ -46,9 +47,6 @@ const CHEERS = {
 };
 const NEAR_MISS = 25, ROAR_AFTER = 7; // court units, shots
 const LEFT = 37, UP = 38, RIGHT = 39, DOWN = 40, SPACE = 32;
-
-// Paints a scoreboard in its court's colours. Grass keeps the original's green.
-export const board_paint = ({ board = {} }) => recolour((color) => board[color] ?? color);
 
 function match(t, movie) {
   const { mcBall, mcBallShadow, mcBound, mcMes, mcNet } = t;
@@ -886,7 +884,7 @@ function match(t, movie) {
   mcNet._y = SCREEN_OY;
   t.pname = [...t._parent.pname];
   const { ground } = t._parent.court;
-  t.mcHud0.colour = mcMes.colour = mcStats.colour = board_paint(t._parent.court);
+  t.mcScore.paint = (ctx, world) => score_strip(ctx, world, t.score_txt);
   const dust = recolour(() => court.dust);
   const chalk = recolour(() => '#ffffff');
   t.mcStep0.colour = t.mcStep1.colour = dust;

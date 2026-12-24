@@ -1,5 +1,3 @@
-import { board_colours } from './boards.js';
-
 // The stadium around the court: stands, fans, umpire, judges and ball kids. Drawing only: nothing in the match reads
 // it, and it draws from its own random numbers, so that matches play the same with or without it.
 const ROWS = 17, ROW = 24, SEAT = 21; // rows a side, and the space between rows and seats
@@ -36,7 +34,7 @@ export function createStadium({ t, court, kits, sign, effects, city = {}, sun = 
   const random = seeded(77);
   const fans = seat_fans(kits, random, city);
   const { night } = court;
-  const [light, dark] = board_colours(court);
+  const [light, dark] = court.walls;
   // Standing around the court. Judges stand on the lines and call; kids crouch by the net.
   const crew = [
     { kind: 'judge', x: 72, y: 122 }, { kind: 'judge', x: 528, y: 122 }, { kind: 'judge', x: 22, y: 486 }, { kind: 'judge', x: 578, y: 486 },
@@ -217,7 +215,7 @@ export function createStadium({ t, court, kits, sign, effects, city = {}, sun = 
     // The walls in front of the first row carry the name of the place.
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'center';
-    ctx.font = '11px f9';
+    ctx.font = '11px f1';
     for (const x of [250, 420]) ctx.fillText(sign, x, 24);
     for (const side of [-1, 1]) {
       const x = (y, out) => edge(side, y) + side * out;
