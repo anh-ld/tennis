@@ -49,7 +49,8 @@ The title offers a Quick match (two random players, court and weather), an Exhib
 | The match behind the title, and the bot that plays it | `src/demo.js` and `src/bot.js` |
 | How the players look | `src/hero.js`, with each one's hair, headgear and build under `LOOKS` in `src/players.js` |
 | The 3D shapes, light and shade they are built from | `src/shapes3d.js` |
-| How they stand, run and swing | `src/poses.js` |
+| How they stand, run, swing and reach for the ball | `src/poses.js` |
+| What a figure knows of the match: where it runs and where the ball will be met | `src/motion.js` |
 | Players and their shadows in the match | `src/figures.js` |
 | Court surface, ball and its shadow | `src/court.js` |
 | The stadium behind the menus | `src/backdrop.js` |

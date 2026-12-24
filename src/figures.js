@@ -1,7 +1,7 @@
 // Puts the drawn players (src/hero.js) in the place of the match's two player clips, and lays their shadows on the court.
 // Drawing only: the clips go on through their frames as in the original, and a figure only reads them.
 import { paint_hero } from './hero.js';
-import { blend, pose_at } from './poses.js';
+import { blend, meet, pose_at, prepare, strings } from './poses.js';
 
 const TALL = 90; // how tall a player is, in a clip's own units
 const FOOT = 9; // where their feet stand in it
@@ -10,7 +10,7 @@ const STEP = 1000 / 30;
 const LOOK = 1, LOOK_TIME = 90; // how far a head turns after the ball, and the ms it takes to follow
 const PITCH = 0.42; // how far from above the court is seen
 const STROKES = ['fore', 'back', 'smash'];
-const SETTLE = 70, SWING = 30; // ms a change of animation takes to look smooth
+const SETTLE = 110, SWING = 60; // ms a change of animation takes to look smooth
 
 export function animation({ _currentframe: now, _sprite: { labels } }) {
   let label = 'wait';
@@ -20,8 +20,11 @@ export function animation({ _currentframe: now, _sprite: { labels } }) {
 
 // ground is the colour of the court, which shines up at the player, and ball the clip to look at.
 // A clip's act turns or bows a figure that celebrates, gives it a mood after a point, and says how weary it is, from 0 to 1.
+// Its motion (src/motion.js) says where it runs and where it meets the ball.
 export function createFigure(clip, player, back, ground, ball) {
-  const kit = { ...player, look: { ...player.look, build: [1, 1] } }; // the clip itself is scaled by the build
+  const kit = { ...player, look: { ...player.look, build: [1, 1], head: 0.84 } }; // the clip itself is scaled by the build, and a smaller head makes an athlete
+  const backhand = player.look?.one_hand ? 'back' : 'back2';
+  let swoosh = null;
   let label = null, from = null, since = 0, shown = null;
 
   function pose(way, now) {
@@ -32,7 +35,18 @@ export function createFigure(clip, player, back, ground, ball) {
     const inner = [...clip._children.values()].find((child) => child._sprite);
     // Between the frame before and this one, unless the animation stands still.
     const frame = inner ? Math.max(next === 'left' || next === 'right' ? 0 : 1, inner._currentframe - (inner._playing ? 1 - way : 0)) : 1;
-    const target = pose_at(label, frame, now / STEP);
+    const { motion } = clip;
+    const stroke = STROKES.includes(label), name = label === 'back' ? backhand : label;
+    const at = (frame) => {
+      const plain = pose_at(name, frame, now / STEP, motion && (motion.ux || motion.uz) ? Math.atan2(motion.ux, motion.uz) : null);
+      return motion && stroke && motion.met ? meet(plain, name, frame, motion) : plain;
+    };
+    let target = at(frame);
+    // The way the strings have just gone.
+    swoosh = motion && stroke && frame > 2.4 && frame < 9 ? Array.from({ length: 13 }, (_, i) => strings(at(Math.max(1.6, frame - 2.6 * (1 - i / 12))))) : null;
+    if (motion && (plain === 'left' || plain === 'right' || label === 'wait')) target = prepare(target, motion.ready, backhand);
+    if (motion && label === 'wait') target = settle(target, motion);
+    if (motion && (plain === 'left' || plain === 'right')) target = drive(target, motion);
     const done = (now - since) / (STROKES.includes(label) ? SWING : SETTLE);
     shown = from && done < 1 ? blend(from, target, done) : target;
     const out = { ...shown, effort: STROKES.includes(label) && frame < 7 };
@@ -43,6 +57,23 @@ export function createFigure(clip, player, back, ground, ball) {
       out.nod = 0.35 * weary;
     }
     return out;
+  }
+
+  // The first steps of a run: low, and far over the feet.
+  function drive(pose, { ux, uz, slide_x, slide_z }) {
+    const push = 1 - Math.min(1, Math.hypot(slide_x, slide_z));
+    return { ...pose, hip: [pose.hip[0] + ux * 3 * push, pose.hip[1] + 4 * push], chest: [pose.chest[0] + ux * 10 * push, pose.chest[1] + 7 * push, pose.chest[2] + uz * 10 * push] };
+  }
+
+  // A hop as the opponent hits, with a deep landing, and a hard stop after a run: a foot planted far ahead and the weight held back.
+  function settle(pose, { hop, slide_x: x, slide_z: z }) {
+    const up = hop > 0 ? 8 * hop : 0, stop = Math.hypot(x, z), low = 5 * Math.max(0, -hop) + 7 * stop - up;
+    const foot = ([a, b, c = 0], outer) => [a + (outer ? x * 13 : 0), b - up, c + (outer ? z * 13 : 0)];
+    return {
+      ...pose, hip: [pose.hip[0] + x * 5, pose.hip[1] + low, pose.hip[2]], chest: [pose.chest[0] - x * 2, pose.chest[1] + low, pose.chest[2] - z * 2],
+      r: [pose.r[0], pose.r[1] + low, pose.r[2]], l: [pose.l[0] - x * 5, pose.l[1] + low, pose.l[2]],
+      fr: foot(pose.fr, x > 0), fl: foot(pose.fl, x <= 0),
+    };
   }
 
   let gaze = 0, looked = 0;
@@ -56,6 +87,20 @@ export function createFigure(clip, player, back, ground, ball) {
     gaze += (to - gaze) * (1 - Math.exp(-Math.min(200, now - looked) / LOOK_TIME));
     looked = now;
     return gaze;
+  }
+
+  // A racket at full speed is a blur in the air, thin where it was and bright where it is.
+  function draw_swoosh(ctx, x, foot, wide, size, side) {
+    const place = ([a, b, c]) => [x + a * side * wide, foot + b * size + c * (back ? -1 : 1) * Math.tan(PITCH) * size];
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = '#ffffff';
+    for (let i = 1; i < swoosh.length; i++) {
+      const [[a, b], [c, d]] = [swoosh[i - 1], swoosh[i]].map((ends) => ends.map(place));
+      ctx.globalAlpha = 0.42 * (i / swoosh.length) ** 1.6;
+      ctx.beginPath();
+      for (const [px, py] of [a, b, d, c]) ctx.lineTo(px, py);
+      ctx.fill();
+    }
   }
 
   let picture = null, dark = null, scale = 0, at = [0, 0];
@@ -85,6 +130,7 @@ export function createFigure(clip, player, back, ground, ball) {
       if (bow) held = { ...held, chest: [held.chest[0], held.chest[1] + 9 * bow, 15 * bow], nod: bow };
       held.gaze = label === 'win' || label === 'lose' ? 0 : watch(held.twist ?? 0, a < 0, turn + (back ? Math.PI : 0), now);
       paint_hero(own, 0, 0, size * 100, { ...kit, left: a < 0 }, { time: now / STEP, pose: held, back, yaw: turn, pitch: PITCH, ground });
+      if (swoosh) draw_swoosh(ctx, x, foot, Math.abs(a) * TALL / 100, size, Math.sign(a) * (back ? 1 : -1));
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1;
       ctx.drawImage(picture, left, top);

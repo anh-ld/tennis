@@ -134,7 +134,7 @@ function build({ outfit, racket, shorts, look = {}, left }, pose, time, pitch) {
   const hand_side = left ? 1 : -1;
   const point = ([px, py, pz = 0]) => [px * hand_side, -py, pz];
   const heading = (turn) => [Math.sin(turn) * hand_side, 0, Math.cos(turn)];
-  const { twist = 0, stance = twist * 0.4, gaze = 0, way = 0 } = pose;
+  const { twist = 0, stance = twist * 0.4, gaze = 0, way = 0, stride = 0, both = 0 } = pose;
   const hip = point(pose.hip), chest = point(pose.chest);
   const front = heading(twist), forward = heading(stance);
   const body = frame(add(chest, hip, -1), front);
@@ -144,7 +144,7 @@ function build({ outfit, racket, shorts, look = {}, left }, pose, time, pitch) {
   // Legs, socks and shoes.
   for (const [side, foot, toe] of [[hand_side, pose.fr, pose.toe_r], [-hand_side, pose.fl, pose.toe_l]]) {
     const top = add(hip, across(pelvis, side), 5);
-    const pointing = unit(add(way ? heading(way * 1.35) : heading(stance), [side * (way ? 0 : 0.42), 0, 0]));
+    const pointing = unit(add(heading(stance * (1 + 0.23 * stride)), [side * 0.42 * (1 - stride), 0, 0]));
     const [knee, ankle] = bend(top, point(foot), THIGH, SHIN, add(pointing, [side * (pose.squat ?? 0.25), 0, 0]));
     const mid = mix(top, knee, 0.5);
     limb(top, mid, 5.7, 4.9, shorts ?? outfit, { gloss: 0.04 });
@@ -184,10 +184,13 @@ function build({ outfit, racket, shorts, look = {}, left }, pose, time, pitch) {
   }
 
   // Arms and hands.
+  const shaft = unit([Math.sin(pose.turn) * hand_side, Math.cos(pose.turn), pose.tip ?? 0.18]);
   const hold = {};
   for (const [side, to, key] of [[hand_side, pose.r, 'r'], [-hand_side, pose.l, 'l']]) {
     const shoulder = add(add(chest, across(body, side), woman ? 10.2 : 11.8), body.y, -0.6);
-    const [elbow, hand] = bend(shoulder, point(to), UPPER_ARM, FOREARM, pose.akimbo && key === 'l' ? [side, 0, -0.3] : [side * 0.55, -0.8, -0.45]);
+    // The other hand of a two-handed backhand holds the racket above the first.
+    const goal = key === 'l' && both ? mix(point(to), add(hold.r.hand, shaft, 6.4), both) : point(to);
+    const [elbow, hand] = bend(shoulder, goal, UPPER_ARM, FOREARM, pose.akimbo && key === 'l' ? [side, 0, -0.3] : [side * 0.55, -0.8, -0.45]);
     limb(shoulder, elbow, woman ? 3.9 : 4.4, 3.1, skin);
     limb(elbow, mix(elbow, hand, 0.4), 3.1, 3.3, skin);
     limb(mix(elbow, hand, 0.4), hand, 3.3, 2.2, skin);
@@ -202,13 +205,12 @@ function build({ outfit, racket, shorts, look = {}, left }, pose, time, pitch) {
     if (key === 'r' && racket) continue;
     const palm = frame(along, front), middle = add(hand, along, 1.6);
     oval(middle, [2.5, 3.1, 1.8], skin, {}, palm);
-    for (const k of [-1.7, -0.55, 0.6, 1.7]) limb(add(add(middle, palm.x, k), along, 2), add(add(add(middle, palm.x, k), along, pose.happy ? 2.2 : 4.2), palm.z, pose.happy ? 2.6 : 1), 0.85, 0.75, skin);
+    for (const k of [-1.7, -0.55, 0.6, 1.7]) limb(add(add(middle, palm.x, k), along, 2), add(add(add(middle, palm.x, k), along, pose.happy || both > 0.5 ? 2.2 : 4.2), palm.z, pose.happy || both > 0.5 ? 2.6 : 1), 0.85, 0.75, skin);
     limb(add(middle, palm.x, -side * 1.8), add(add(middle, palm.x, -side * 3), along, 2.4), 0.95, 0.8, skin);
   }
   if (racket) {
     // Held near the end of a long handle, with an open throat and a head larger than the player's own, as this is a game.
     const { hand } = hold.r;
-    const shaft = unit([Math.sin(pose.turn) * hand_side, Math.cos(pose.turn), pose.tip ?? 0.18]);
     const flat = frame(shaft, unit([hand_side * (pose.open ?? 0.3), 0, 1]));
     const at = (up, over = 0) => add(add(hand, shaft, up), flat.x, over);
     const shiny = { gloss: 0.75 };
@@ -307,13 +309,19 @@ function build({ outfit, racket, shorts, look = {}, left }, pose, time, pitch) {
       from = to;
     }
   }
-  for (let i = below; i < shapes.length; i++) shapes[i].head = 1;
+  // A smaller head shrinks towards the neck.
+  const { head: small = 1 } = look, root = add(chest, body.y, 8);
+  const shrunk = (at) => mix(root, at, small);
+  for (const shape of shapes.slice(below)) {
+    Object.assign(shape, { head: 1, at: shrunk(shape.at), axes: shape.size ? shape.axes : shape.axes.map((axis) => times(axis, small)) });
+    if (shape.size) shape.size = shape.size.map((v) => v * small);
+  }
   if (shapes.strings) shapes.push(shapes.strings); // see-through, so last
 
   return {
     shapes, skin,
-    balls: [[skull, 13], [mix(hip, chest, 0.85), 9.5], [mix(hip, chest, 0.45), 8.5], [hip, 9], [hold.r.hand, 3.4], [hold.l.hand, 3.4], [add(hip, UP, -8), woman ? 11 : 6]],
-    dat: add(skull, crown, -1), dx: times(right, 1 / 15), dy: times(crown, 1 / 15),
+    balls: [[shrunk(skull), 13 * small], [mix(hip, chest, 0.85), 9.5], [mix(hip, chest, 0.45), 8.5], [hip, 9], [hold.r.hand, 3.4], [hold.l.hand, 3.4], [add(hip, UP, -8), woman ? 11 : 6]],
+    dat: shrunk(add(skull, crown, -1)), dx: times(right, 1 / 15 / small), dy: times(crown, 1 / 15 / small),
   };
 }
 

@@ -47,19 +47,20 @@ const STYLES = {
   SABALENKA: { net: 0.3, backhand: 0.5, risk: 1, drop: 0.5, deep: -0.2 }, GAUFF: { net: 0.4, backhand: 0.7, risk: 0.2, drop: 0.3, deep: 0.7 },
 };
 // How to know them on court. band, cap and visor are colours to wear, tail and curls are long hair in the hair's colour,
+// one_hand plays the backhand with one hand,
 // cut is how short hair falls, beard how thick one is (0 to 1), skin below 1 is darker, build is width and height, and cheer is what they do after winning (CHEERS in src/match.js).
 const LOOKS = {
-  FEDERER: { hair: DARK_HAIR, band: '#ffffff', cut: 'swept', beard: 0.1, cheer: 'fist' },
+  FEDERER: { one_hand: true, hair: DARK_HAIR, band: '#ffffff', cut: 'swept', beard: 0.1, cheer: 'fist' },
   NADAL: { hair: DARK_HAIR, band: '#ff7a1a', cut: 'messy', beard: 0.14, skin: 0.9, build: [1.08, 1], cheer: 'jump' },
   DJOKOVIC: { hair: BLACK_HAIR, cut: 'quiff', beard: 0.16, build: [0.96, 1.02], cheer: 'bow' },
   MURRAY: { hair: BROWN_HAIR, beard: 0.5, eyes: '#4a7fb0', cap: '#ffffff', build: [1, 1.03], cheer: 'fist' },
-  WAWRINKA: { hair: BROWN_HAIR, cut: 'messy', beard: 0.42, build: [1.1, 0.98], cheer: 'point' },
+  WAWRINKA: { one_hand: true, hair: BROWN_HAIR, cut: 'messy', beard: 0.42, build: [1.1, 0.98], cheer: 'point' },
   MEDVEDEV: { hair: '#7a5430', cut: 'receding', beard: 0.38, eyes: '#5a86a8', build: [0.97, 1.08], cheer: 'still' },
   ALCARAZ: { hair: BLACK_HAIR, cut: 'messy', band: '#ffd100', beard: 0.1, skin: 0.92, build: [1.06, 1], cheer: 'point' },
   SINNER: { hair: RED_HAIR, eyes: '#5c8a4a', cap: '#ffffff', build: [0.93, 1.06], cheer: 'fist' },
   SERENA: { hair: BLACK_HAIR, curls: true, band: '#e6007e', skin: 0.62, build: [1.1, 1], cheer: 'spin' },
   VENUS: { hair: BLACK_HAIR, tail: true, visor: '#ffffff', skin: 0.62, build: [0.94, 1.09], cheer: 'spin' },
-  HENIN: { hair: BLOND_HAIR, eyes: '#4a86c0', tail: true, cap: '#ffffff', build: [0.94, 0.94], cheer: 'fist' },
+  HENIN: { one_hand: true, hair: BLOND_HAIR, eyes: '#4a86c0', tail: true, cap: '#ffffff', build: [0.94, 0.94], cheer: 'fist' },
   SHARAPOVA: { hair: BLOND_HAIR, eyes: '#4f9a6a', tail: true, visor: '#ffffff', build: [0.95, 1.08], cheer: 'bow' },
   OSAKA: { hair: '#8a5a2c', curls: true, visor: '#141414', skin: 0.72, cheer: 'bow' },
   SWIATEK: { hair: BROWN_HAIR, tail: true, cap: '#f7f7f4', build: [0.97, 1.02], cheer: 'jump' },

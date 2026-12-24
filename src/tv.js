@@ -16,7 +16,7 @@ export function createTv({ t, players, shadows, court, winner }) {
 
   const inner = (mc) => [...mc._children.values()].find((child) => child._sprite);
   const shoot = () => ({
-    players: players.map((mc) => ({ frame: mc._currentframe, inner: inner(mc)?._currentframe, m: [...mc._m] })),
+    players: players.map((mc) => ({ frame: mc._currentframe, inner: inner(mc)?._currentframe, m: [...mc._m], motion: mc.motion })),
     clips: clips.map((clip) => ({ m: [...clip._m], seen: clip._visible })),
   });
   const between = (a, b, part) => a.map((v, i) => v + (b[i] - v) * part);
@@ -29,6 +29,8 @@ export function createTv({ t, players, shadows, court, winner }) {
       if (mc._currentframe !== frame) mc.gotoAndStop(frame);
       if (pose) inner(mc)?.gotoAndStop(pose);
       mc._m = between(m, next.players[i].m, part);
+      const [a, b] = [now.players[i].motion, next.players[i].motion];
+      mc.motion = a && Object.fromEntries(Object.keys(a).map((key) => [key, a[key] + (b[key] - a[key]) * part]));
     });
     clips.forEach((clip, i) => {
       clip._m = between(now.clips[i].m, next.clips[i].m, part);

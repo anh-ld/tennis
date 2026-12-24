@@ -5,6 +5,7 @@ import { call_game, call_score } from './umpire.js';
 import { createBrain, level_of } from './brain.js';
 import { createMarks } from './marks.js';
 import { createFigure } from './figures.js';
+import { createMotion } from './motion.js';
 import { multiply, recolour } from './player.js';
 import { COURTS, EVENTS, HOME, VISITOR } from './players.js';
 import { lettering } from './boards.js';
@@ -77,6 +78,7 @@ function match(t, movie) {
   // disc. The sun sinks from game to game. The lamps of a night match make a short shadow.
   const figures = players.map((mc, i) => createFigure(mc, t._parent.players[i].outfit ? t._parent.players[i] : [HOME, VISITOR][i], i === 0, court.ground?.['#78bf00'] ?? '#78bf00', modern && effects ? mcBall : null));
   players.forEach((mc, i) => { mc.instead = figures[i].paint; });
+  const motions = modern && effects ? players.map((mc, i) => createMotion(mc, mcBall, i === 0)) : [];
   if (modern && effects) shadows.forEach((shadow, n) => {
     for (const disc of shadow._children.values()) disc._visible = false;
     shadow.paint = (ctx, world) => {
@@ -1107,6 +1109,7 @@ function match(t, movie) {
     last_x = players[0].vx;
     move_enemy();
     move_ball();
+    for (const motion of motions) motion.step();
     celebrate();
     draw_trail();
     if (modern && effects) shake_net();
