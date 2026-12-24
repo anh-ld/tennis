@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { COURTS } from '../src/players.js';
+import { createStadium } from '../src/stadium.js';
+
+const match = (change) => ({ play_result: 0, play_winner: -1, rally_cnt: 0, gpoint: [0, 0], point: [0, 0], mcMes: { _currentframe: 1 }, ...change });
+const stadium = (t, effects = true) => createStadium({ t, effects, court: COURTS.clay, kits: ['#ffffff', '#e8543f'], sign: 'PARIS' });
+const run = (place, steps) => { for (let i = 0; i < steps; i++) place.step(); };
+const up = (place, fan_of) => Math.max(...place.fans.filter((fan) => fan.fan_of === fan_of).map(place.rise));
+
+test('fans of the player who won the point jump, and the other fans stay down', () => {
+  const t = match();
+  const place = stadium(t);
+  run(place, 5);
+  assert.equal(up(place, 0), 0);
+  Object.assign(t, { play_result: 3, play_winner: 0, rally_cnt: 6 });
+  run(place, 5);
+  assert.ok(up(place, 0) > 0.9);
+  assert.equal(up(place, 1), 0);
+  run(place, 100);
+  assert.equal(up(place, 0), 0);
+});
+
+test('a won game starts a wave that passes and ends', () => {
+  const t = match();
+  const place = stadium(t);
+  run(place, 1);
+  t.mcMes._currentframe = 19;
+  run(place, 30);
+  const standing = place.fans.filter((fan) => place.rise(fan) > 0.4).length;
+  assert.ok(standing > 0 && standing < place.fans.length / 3, `${standing}`);
+  run(place, 80);
+  assert.ok(place.fans.every((fan) => place.rise(fan) === 0));
+});
+
+test('the judges call a fault and an out ball, but not a winner', () => {
+  const calls = [1, 2, 3].map((play_result) => {
+    const t = match();
+    const place = stadium(t);
+    run(place, 1);
+    Object.assign(t, { play_result, play_winner: 0 });
+    run(place, 1);
+    return place.calling();
+  });
+  assert.deepEqual(calls, [true, true, false]);
+});
+
+test('match point is one point from the last game, and not at deuce', () => {
+  const at = (gpoint, point) => stadium(match({ gpoint, point })).match_point();
+  assert.deepEqual([at([2, 0], [3, 1]), at([0, 2], [2, 3]), at([2, 0], [3, 3]), at([1, 0], [3, 0]), at([2, 0], [1, 3])], [true, true, false, false, false]);
+});
+
+test('with effects off nobody moves', () => {
+  const t = match();
+  const place = stadium(t, false);
+  Object.assign(t, { play_result: 3, play_winner: 0, rally_cnt: 9 });
+  run(place, 5);
+  assert.ok(place.fans.every((fan) => place.rise(fan) === 0 && !fan.flash));
+});

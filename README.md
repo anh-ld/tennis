@@ -15,24 +15,43 @@ Needs [Bun](https://bun.sh). Any other static file server works too. Opening `in
 
 The title offers an Exhibition match with your own skills, a Tournament and a Grand Slam season of four events on four courts. Exhibition and Tournament start by choosing the court: hard, clay or grass. Long rallies get louder applause, and the server is less exact facing a break point.
 
-- **Players**: a set of eight skills for each surface (night plays as hard), a stability from 1 to 10 and one trait. The "Hard 8  Clay 10  Grass 8" line sums the sets up and changes nothing by itself. In a season, the HARD, CLAY and GRASS tabs on the player select switch which set is shown.
-- **Form**: before every Tournament or season match both players turn up On fire, Good, Normal or on an Off day, for that match only. It raises or lowers a few skills, and the bracket says which. The less stable a player, the more often they stray from Normal. Exhibition has no form.
-- **Stats**: the top left shows the last serve's speed and the shots in the rally. After each game a table gives aces, double faults, winners, fastest serve and the longest rally, counted over the whole match. An ace is a serve that wins the point untouched, and a winner is any other shot that does.
+- **Players**: a set of eight skills for each surface (night plays as hard), a stability from 1 to 10 and one trait. The green board on the player select sums the sets up and changes nothing by itself. In a season, clicking a court on it switches which set is shown.
+- **Form**: before every Tournament or season match both players turn up On fire, Good, Normal or on an Off day, for that match only. It raises or lowers a few skills, and the board under the bracket says which. The less stable a player, the more often they stray from Normal. Exhibition has no form.
+- **Stats**: the small board at the top left shows the last serve's speed and the shots in the rally. After each game a board at the bottom gives aces, double faults, winners, fastest serve and the longest rally, counted over the whole match. An ace is a serve that wins the point untouched, and a winner is any other shot that does.
+- **Opponent**: Normal, Hard or Classic, on the settings. Classic is the original computer, which aims mostly at random. The others pick each shot by its chance to win the point: the open court, your weaker stroke, a drop shot when you stand far back, a lob when you are at the net. Each player has a style. They also learn where you like to hit and serve, so change your habits. They run and hit by the same rules as you, and aim worse when stretched, rushed or tired, which is how to beat them.
+- **Stadium**: fans in both players' colours follow the ball, jump for a point and make a wave after a game. Line judges call faults and outs. Wide windows show the side stands. They hush for a serve, gasp at a near miss and roar after a long rally. Each Grand Slam city has its own crowd, and New York its floodlights. At match point the edges go darker and cameras flash.
+- **Court**: clay keeps the ball marks and slides of the match, grass wears out at the baselines, and the shadows grow from game to game.
+- **Television**: a match between two computer players runs behind the title. A VS card introduces a Tournament or season match, with both forms and your past results. After each game the last point plays again in slow motion, and then come a shot map and the momentum. Space goes on at any moment.
+- **Newspaper**: a front page after every match, with any record, challenge or outfit you just earned.
+- **Trophies**: on the title. Grand Slam titles, records, rivals, the challenge of the day, and outfits to earn and wear. An outfit only changes colours. Exhibitions do not count, because you set the skills yourself. The browser remembers it all under `tennis-career`.
+- **Settings**: on the title. The opponent, music and sound volume, effects (ball trail, bounce dust, chalk from the lines, clay at the feet, hit spark, moving fans, marks on the court; drawing only) the serve board, and smooth motion. That draws at the screen's full speed but shows everything up to 1/30 of a second late, so it is off at first. The browser remembers them.
 
 ## Change things
 
 | What | Where |
 |---|---|
 | Players (skill sets, stability, ratings, traits, colours) | `ROSTER` in `src/players.js` |
-| Shorts, on the men only: they add the shorts and short hair, drawn as extra shapes named `shorts`, `shade` and `hair` | the last value of a player in `src/players.js` |
+| How each player looks and celebrates (hair, headgear, skin, build) | `LOOKS` in `src/players.js`, `CHEERS` in `src/match.js`. The drawings hold extra shapes for them, named `hair`, `tail`, `curls`, `band`, `cap` and so on; the last value of a player in `ROSTER` is the shorts |
 | Forms: names, strength and how often | `FORMS` and the numbers below it in `src/players.js` |
 | Courts and season events | `COURTS` and `EVENTS` in `src/players.js` |
 | Strength of skills, tiredness, nerves and applause; hit zones | the numbers at the top of `src/match.js` |
-| Computer player | `move_enemy`, `set_ball_dest_com` and `start_wait` in `src/match.js` |
+| Computer player's strengths | `LEVELS` in `src/brain.js` |
+| Computer player's choices | `src/brain.js`. `move_enemy` and `set_ball_dest_brain` in `src/match.js` carry them out |
+| Style of each player | `STYLES` in `src/players.js` |
+| Records, outfits, daily challenges and headlines | `src/career.js` |
+| Pictures of the VS card, newspaper and trophy room | `src/pages.js`, in the scoreboard style of `src/boards.js` |
+| Replay, shot map and momentum | `src/tv.js` |
+| The match behind the title, and the bot that plays it | `src/demo.js` and `src/bot.js` |
+| Ball marks, slides and worn grass | `src/marks.js` |
+| Crowd sounds, made without sound files | `src/crowd.js`, and `crowd_reacts` and `crowd_murmurs` in `src/match.js` |
+| Stands, fans, umpire, judges and ball kids | `src/stadium.js` |
 | Shot and running speeds | the `players.forEach` block near the end of `src/match.js` |
 | Scoring | `start_score` and `after_game_winner` in `src/match.js` |
 | Screens, bracket and ending | `src/screens.js` |
-| Sounds | replace the file in `assets/`, and set its `skip` and `length` in seconds under `sounds` in `assets/game.json` |
+| Look of the added screens | shapes, sprites and fields numbered 400 and up in `assets/game.json`. They reuse the original's parts: scoreboard with yellow dot letters (green, repainted per court), skill bars, white rounded edges, the ball as pointer, orange for highlights |
+| Settings and their defaults | `src/settings.js`, and `settings_screen` in `src/screens.js` |
+| Scoreboard and dust colours of a court | `board` and `dust` in `COURTS` in `src/players.js` |
+| Sounds | replace the file in `assets/`, and set its `skip` and `length` in seconds under `sounds` in `assets/game.json` (`music` puts it on the music volume) |
 
 `src/player.js` draws the converted Flash timelines, so it should rarely need a change.
 
@@ -43,6 +62,6 @@ bun test
 bun run balance
 ```
 
-`test/match.test.mjs` plays full matches next to the original script (`reference/scripts/`) and fails at the first difference. That comparison runs on the hard court with neutral net play, control, spin and stamina, and with the `modern` rules (tiredness, nerves) off, so it guards the original's physics and scoring while the new features stay free to change.
+`test/match.test.mjs` plays full matches next to the original script (`reference/scripts/`) and fails at the first difference. That comparison runs on the hard court with neutral net play, control, spin and stamina, and with the `modern` rules (tiredness, nerves, the new computer player) off, so it guards the original's physics and scoring while the new features stay free to change.
 
-`bun run balance` takes a minute or two. A bot plays thousands of matches between all the players on every surface, each with the set for that court and a freshly drawn form, and prints who wins how often, also when On fire or on an Off day. It fails if Nadal is not the best on clay or loses less than 10% there, or if anyone wins more than 85% or less than 15% overall. Run it after changing players or the numbers in `src/match.js`; `bun run balance 10` plays twice as many. The bot only taps, never volleys, and stands in for a person only roughly. The computer side wins more often than the bot with the real players, so compare players and not sides. A new roster also changes values checked in `test/screens.test.mjs`.
+`bun run balance` takes about two minutes. It first compares the computer's four strengths with neutral players, then a bot plays thousands of matches between all the players on every surface, each with the set for that court and a freshly drawn form, and prints who wins how often, also when On fire or on an Off day. It fails if the strengths are out of order, if Nadal is not the best on clay or loses less than 10% there, or if anyone wins more than 85% or less than 15% overall. Run it after changing players or the numbers in `src/match.js`; `bun run balance 10` plays twice as many, and `bun run balance 0` only compares the strengths, in under a minute. The bot only taps, never volleys, and stands in for a person only roughly. The computer side wins more often than the bot with the real players, so compare players and not sides. A new roster also changes values checked in `test/screens.test.mjs`.

@@ -26,3 +26,15 @@ test('a ten-second pause is dropped, not replayed', () => {
   assert.ok(clock(10_000) <= 1);
   assert.equal(clock(10_034), 1);
 });
+
+test('part() runs from 0 to 1 between two steps and never leaves that range', () => {
+  const clock = createClock();
+  clock(0);
+  const parts = [];
+  for (let now = 8; now < 400; now += 8) {
+    clock(now);
+    parts.push(clock.part());
+  }
+  assert.ok(parts.every((part) => part >= 0 && part <= 1));
+  assert.ok(Math.min(...parts) < 0.1 && Math.max(...parts) > 0.7);
+});

@@ -1,0 +1,143 @@
+// What stays between visits: records, rivals, titles, outfits and the challenge of the day. Exhibitions do not count.
+const KEY = 'tennis-career';
+
+const fresh = () => ({
+  played: 0, won: 0, streak: 0, best_streak: 0, longest: 0, fastest: 0, aces: 0,
+  cups: 0, titles: [0, 0, 0, 0], slams: 0, challenges: 0, last_challenge: '', rivals: {}, outfit: 'own',
+});
+
+// Outfits to win. own is each player's own.
+export const OUTFITS = [
+  { id: 'own', name: 'OWN', need: 'Your player\'s own colours', open: () => true },
+  { id: 'night', name: 'NIGHT', need: 'Win 3 matches', open: (c) => c.won >= 3, outfit: '#23243a', racket: '#7fe7ff', shorts: '#3b3d63' },
+  { id: 'retro', name: 'RETRO', need: 'Play a rally of 15 shots', open: (c) => c.longest >= 15, outfit: '#f4e3c1', racket: '#8a5a2c', shorts: '#8a5a2c' },
+  { id: 'flame', name: 'FLAME', need: 'Win 5 matches in a row', open: (c) => c.best_streak >= 5, outfit: '#ff5a1f', racket: '#ffd23c', shorts: '#7a1500' },
+  { id: 'candy', name: 'CANDY', need: 'Do 3 daily challenges', open: (c) => c.challenges >= 3, outfit: '#ff8fd0', racket: '#8fe3ff', shorts: '#ffffff' },
+  { id: 'royal', name: 'ROYAL', need: 'Win a tournament', open: (c) => c.cups >= 1, outfit: '#5b2bb5', racket: '#ffd23c', shorts: '#2c1263' },
+  { id: 'gold', name: 'GOLD', need: 'Win all four Grand Slam events in one season', open: (c) => c.slams >= 1, outfit: '#ffcf33', racket: '#ffffff', shorts: '#b8860b' },
+];
+
+// The same one all day, for everyone. won is part of most, so that they are about winning.
+export const CHALLENGES = [
+  { text: 'Win a match with 2 aces or more', done: (m) => m.won && m.you.aces >= 2 },
+  { text: 'Win a match without a double fault', done: (m) => m.won && !m.you.faults },
+  { text: 'Win a match without losing a game', done: (m) => m.won && m.score[1] === 0 },
+  { text: 'Play a rally of 12 shots and win the match', done: (m) => m.won && m.longest >= 12 },
+  { text: 'Win a match on clay', done: (m) => m.won && m.surface === 1 },
+  { text: 'Win a match on grass', done: (m) => m.won && m.surface === 2 },
+  { text: 'Hit 10 winners in one match', done: (m) => m.you.winners >= 10 },
+  { text: 'Win a match from a game behind', done: (m) => m.won && m.was_behind },
+  { text: 'Beat a player who is On fire', done: (m) => m.won && m.their_form === 'On fire' },
+];
+export function challenge_of(day) {
+  const number = [...day].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 100003, 7);
+  return CHALLENGES[number % CHALLENGES.length];
+}
+export const today = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+const count = (value) => (Number.isInteger(value) && value >= 0 ? value : 0);
+
+// Anything missing or odd in the browser's storage starts from nothing.
+export function load_career(storage) {
+  let saved;
+  try { saved = JSON.parse(storage().getItem(KEY)); } catch { /* storage blocked or not JSON */ }
+  const career = fresh();
+  if (!saved || typeof saved !== 'object') return career;
+  for (const [key, usual] of Object.entries(career)) if (typeof usual === 'number') career[key] = count(saved[key]);
+  career.titles = career.titles.map((_, i) => count(saved.titles?.[i]));
+  if (typeof saved.last_challenge === 'string') career.last_challenge = saved.last_challenge;
+  for (const [name, rival] of Object.entries(saved.rivals ?? {})) career.rivals[name] = { won: count(rival?.won), lost: count(rival?.lost) };
+  if (OUTFITS.some(({ id, open }) => id === saved.outfit && open(career))) career.outfit = saved.outfit;
+  return career;
+}
+export function save_career(storage, career) {
+  try { storage().setItem(KEY, JSON.stringify(career)); } catch { /* storage blocked: it lasts until the page closes */ }
+}
+
+export const new_career = fresh;
+export const rivalry = (career, name) => career.rivals[name] ?? { won: 0, lost: 0 };
+
+// Runs a change and returns the names of the outfits it opened.
+function opening(career, change) {
+  const shut = OUTFITS.filter(({ open }) => !open(career));
+  change();
+  return shut.filter(({ open }) => open(career)).map(({ name }) => `New outfit: ${name}`);
+}
+
+// Counts a match and returns what is worth telling about it. day is as from today().
+export function record_match(career, match, day) {
+  const news = [];
+  const opened = opening(career, () => {
+    const { won, opponent, longest, you } = match;
+    career.played++;
+    career.won += won ? 1 : 0;
+    career.streak = won ? career.streak + 1 : 0;
+    career.best_streak = Math.max(career.best_streak, career.streak);
+    const rival = (career.rivals[opponent] ??= { won: 0, lost: 0 });
+    rival[won ? 'won' : 'lost']++;
+    for (const [key, value, text] of [['longest', longest, `Longest rally: ${longest} shots`], ['fastest', you.fastest, `Fastest serve: ${you.fastest} km/h`], ['aces', you.aces, `Most aces: ${you.aces}`]]) {
+      if (value <= career[key]) continue;
+      if (career.played > 1) news.push(`Record! ${text}`);
+      career[key] = value;
+    }
+    if (career.last_challenge !== day && challenge_of(day).done(match)) {
+      career.last_challenge = day;
+      career.challenges++;
+      news.push('Challenge of the day done!');
+    }
+  });
+  return [...news, ...opened];
+}
+
+// event is the number of a Grand Slam event, or null for a tournament. slam: it was the fourth of one season.
+export function record_title(career, event, slam) {
+  return opening(career, () => {
+    if (event === null) career.cups++;
+    else career.titles[event]++;
+    if (slam) career.slams++;
+  });
+}
+
+// The player as they walk on court, in the outfit chosen in the trophy room.
+export function dressed(player, career) {
+  const { id, outfit, racket, shorts } = OUTFITS.find((one) => one.id === career.outfit) ?? OUTFITS[0];
+  if (id === 'own') return player;
+  return { ...player, outfit, racket, shorts: player.shorts && shorts };
+}
+
+const FILLER = [
+  ['Shoes squeaked in protest.', 'A hot dog seller called it "good for business".', 'The ball asked for a day off.'],
+  ['Laundry bills are expected to rise.', 'Archaeologists asked to keep the ball marks.', 'One sock is still missing.'],
+  ['The grass has asked for a holiday.', 'Strawberries sold out by the second game.', 'A pigeon watched from the baseline, unmoved.'],
+  ['Moths enjoyed the floodlights.', 'Neighbours heard every grunt.', 'Nobody in the city slept anyway.'],
+];
+
+// The front page. The same match always makes the same page.
+export function front_page({ names, won, score, longest, you, them, points, surface, night }) {
+  const [winner, loser] = won ? names : [...names].reverse();
+  const [best, worst] = won ? [you, them] : [them, you];
+  const [high, low] = [Math.max(...score), Math.min(...score)];
+  const all = [
+    [longest >= 14, `${winner} SURVIVES ${longest}-SHOT RALLY`],
+    [longest >= 14, `${longest} SHOTS, ONE POINT, TWO TIRED PLAYERS`],
+    [best.aces >= 4, `${winner} SERVES ${best.aces} ACES`],
+    [worst.faults >= 3, `${loser} BEATEN BY OWN SERVE`],
+    [low === 0, `${winner} SWEEPS PAST ${loser}`],
+    [low === 0, `${loser} STILL LOOKING FOR A GAME`],
+    [low >= 2, `${winner} WINS A THRILLER`],
+    [low >= 2, `${loser} SO CLOSE, SO SAD`],
+    [best.winners >= 12, `${winner} CANNOT MISS`],
+  ].filter(([fits]) => fits).map(([, text]) => text);
+  const plain = [`${winner} BEATS ${loser}`, `${winner} TOO GOOD FOR ${loser}`, `BACK TO PRACTICE FOR ${loser}`];
+  const choose = (list) => list[points % list.length];
+  return {
+    headline: choose(all.length ? all : plain),
+    lead: `${winner} won ${high} - ${low} after ${points} points.`,
+    lines: [
+      `${winner} hit ${best.winners} winners and ${best.aces} aces.`,
+      worst.faults ? `${loser} gave away ${worst.faults} on double faults.` : `${loser} hit ${worst.winners} winners.`,
+      `The longest rally went on for ${longest} shots.`,
+      choose(FILLER[night ? 3 : surface]),
+    ],
+  };
+}

@@ -13,10 +13,10 @@ const [HARD, CLAY, GRASS] = [425, 426, 427]; // the court cards
 const without_form = ({ skills, ...player }) => player;
 const seeded = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-function start(seed = 1) {
+function start(seed = 1, options) {
   const cues = [];
   const movie = new Movie(game, ROOT, {
-    scripts, buttons, random: seeded(seed), onSound: (id, cue) => cues.push(cue.stop ? `stop ${id}` : id),
+    scripts, buttons, random: seeded(seed), onSound: (id, cue) => cues.push(cue.stop ? `stop ${id}` : id), date: () => '2026-12-24', ...options,
   });
   const { root } = movie;
   const run = (n) => { for (let i = 0; i < n; i++) movie.step(); };
@@ -46,7 +46,14 @@ function start(seed = 1) {
       if (item === 400) return;
       g.click(420, court);
     },
-    space: () => { movie.keyDown(SPACE); movie.keyUp(SPACE); run(13); },
+    press_space: () => { movie.keyDown(SPACE); movie.keyUp(SPACE); run(13); },
+    // Goes on, past the VS card and the front page.
+    space: () => {
+      g.press_space();
+      if (!['versus', 'news'].includes(g.screen())) return;
+      run(1);
+      g.press_space();
+    },
     // Decides the current match at 3-0 or 0-3 on its next point.
     finish: (winner) => {
       const match = g.child(282);
@@ -232,22 +239,29 @@ test('every court card sets its court, and the court reaches the setup screen an
     const g = start();
     g.enter(23, card);
     g.run(1);
-    assert.equal(g.child(51).court_txt, `Court: ${court.name}`);
+    assert.equal(g.child(51).court_txt, `${court.name.toUpperCase()} COURT`);
     g.space();
     assert.equal(g.screen(), 'play');
     assert.equal(g.root.court, court);
   }
 });
 
-test('the tournament court is named on player select and reaches the bracket and match', () => {
+// The court lit on the player select's ratings board, checked against its ball.
+const chosen = ({ mcBoard }) => {
+  const lit = [0, 1, 2].filter((i) => !mcBoard[`mcRating${i}`].colour);
+  assert.deepEqual([lit.length, mcBoard.mcMark._x], [1, 17 + 74 * lit[0]]);
+  return lit[0];
+};
+
+test('the tournament court is marked on player select and reaches the bracket and match', () => {
   const g = start();
   g.enter(24, GRASS);
   g.run(1);
-  assert.equal(g.child(316).court_txt, 'Court: Grass');
+  assert.equal(chosen(g.child(316)), 2);
   assert.equal(g.child(316).mcTabs._visible, false);
   g.click(316, 283);
   assert.equal(g.screen(), 'tournament');
-  assert.equal(g.child(337).event_txt, '');
+  assert.equal(g.child(337).event_txt, 'GRASS COURT');
   g.run(1);
   g.space();
   assert.equal(g.root.court, COURTS.grass);
@@ -375,7 +389,12 @@ test('hovering a player shows their set for the chosen court, stability, ratings
     g.run(4);
     assert.ok([...EIGHT, 8].every((i) => select[`mcBar${i}`]._visible));
     assert.deepEqual(shown(select), [...nadal.sets[surface], nadal.stability]);
-    assert.equal(select.rating_txt, 'Hard 8  Clay 10  Grass 8');
+    assert.deepEqual([0, 1, 2].map((i) => select.mcBoard[`mcRating${i}`].txt), [8, 10, 8]);
+    assert.equal(chosen(select), surface);
+    assert.equal(select.mcFigure._visible, true);
+    assert.ok(select.mcFigure._m[0] < 0); // left-handed
+    g.run(30);
+    assert.equal(select.mcFigure._currentframe, 9); // one swing, then still
     assert.equal(select.trait_txt, 'Left-handed');
   }
 });
@@ -416,7 +435,6 @@ test('the season tabs start at hard and change only what is shown', () => {
   };
   const nadal = ROSTER[NADAL_PN];
   assert.equal(select.mcTabs._visible, true);
-  assert.equal(select.court_txt, '');
   tab(2); // before any player is shown
   assert.equal(select.mcBar0._visible, false);
   tab(0);
@@ -431,9 +449,9 @@ test('the season tabs start at hard and change only what is shown', () => {
   const marks = [1, 2, 0].map((i) => {
     tab(i);
     assert.deepEqual(shown(select), [...nadal.sets[i], nadal.stability], `tab ${i}`);
-    return select.mcTabs.mcMark._x;
+    return chosen(select);
   });
-  assert.deepEqual(marks, [72, 144, 0]);
+  assert.deepEqual(marks, [1, 2, 0]);
   tab(1);
   assert.equal(g.screen(), 'tournament_init');
   assert.equal(g.root.court, COURTS.hard);
@@ -498,10 +516,11 @@ test('a form moves the right number of skills the right way, within 1 to 10', ()
   assert.deepEqual([...steps].sort((a, b) => a - b), [-3, -2, -1, 1, 2, 3]);
 });
 
-// What the bracket says of player i, against what the match is given.
-function form_line(g, i) {
-  const line = g.child(337)[`mcForm${i}`];
-  return { text: line.line_txt, colour: line.colour?.('#ffffffff') };
+// What the bracket's board says of player i, against what the match is given.
+function form_row(g, i) {
+  const board = g.child(337).mcBoard;
+  const read = (clip) => ({ txt: clip.txt, colour: clip.colour?.('#ffff00ff') });
+  return { name: board[`name${i}`], form: read(board[`mcForm${i}`]), cells: EIGHT.map((j) => read(board[`mcCell${i}${j}`])) };
 }
 
 test('each tournament match draws a fresh form for both players, shows it, and gives the match copies', () => {
@@ -511,25 +530,22 @@ test('each tournament match draws a fresh form for both players, shows it, and g
     const g = season(seed);
     for (let round = 0; round < 6; round++) {
       const surface = g.root.court.surface;
-      const lines = [0, 1].map((i) => form_line(g, i));
+      const rows = [0, 1].map((i) => form_row(g, i));
       g.run(1);
       g.space();
       g.root.players.forEach((player, i) => {
         const base = player.sets[surface];
-        const changes = player.skills.map((n, j) => n - base[j]).filter(Boolean);
-        const { text, colour } = lines[i];
-        assert.ok(text.startsWith(`${player.name}  `), text);
-        const form = Object.values(FORMS).find(({ name }) => text.slice(player.name.length + 2).startsWith(name));
+        const changes = player.skills.map((n, j) => n - base[j]);
+        const { name, form: shown_form, cells } = rows[i];
+        assert.equal(name, player.name);
+        const form = Object.values(FORMS).find((f) => f.name.toUpperCase() === shown_form.txt);
         // A skill already at 10 cannot rise.
         const room = base.filter((n) => (form.by[0] > 0 ? n < 10 : n > 1)).length;
-        assert.equal(changes.length, Math.min(form.count, room), text);
-        // Every skill named before an amount moved by that amount.
-        const told = [...text.matchAll(/((?:[A-Z][a-z]+(?:, )?)+) ([+-]\d)/g)].flatMap(([, names, by]) => names.split(', ').map((name) => [name, +by]));
-        const names = ['Forehand', 'Backhand', 'Serve', 'Speed', 'Net', 'Control', 'Spin', 'Stamina'];
-        const moved = names.flatMap((name, j) => (player.skills[j] === base[j] ? [] : [[name, player.skills[j] - base[j]]]));
-        assert.deepEqual(told.sort(), moved.sort(), text);
-        assert.equal(!!colour, changes.length > 0, text);
-        if (colour) assert.equal(colour, form.by[0] > 0 ? '#8cff3c' : '#ff7a6b', text);
+        assert.equal(changes.filter(Boolean).length, Math.min(form.count, room), form.name);
+        assert.deepEqual(cells.map(({ txt }) => txt), changes.map((n) => (n > 0 ? `+${n}` : n || '')));
+        // What went down is orange, the rest stays yellow.
+        assert.deepEqual(cells.map(({ colour }) => colour), changes.map((n) => (n < 0 ? '#ff6600' : undefined)));
+        assert.equal(shown_form.colour, changes.some((n) => n < 0) ? '#ff6600' : undefined);
         seen[i].add(form.name);
         assert.notEqual(player, ROSTER.find((p) => p.name === player.name));
       });
@@ -568,4 +584,152 @@ test('a skill bar goes from 1 at its left end to 10 at its right end', () => {
     return bar.num_txt;
   };
   assert.deepEqual([press(-3), press(1), press(99), press(199), press(205)], [1, 1, 5, 10, 10]);
+});
+
+test('the settings screen changes and shows each setting, keeps the music on, and goes back with Space', () => {
+  const g = start();
+  let saves = 0;
+  g.movie.onSettings = () => { saves++; };
+  g.click(31, 576);
+  g.run(1);
+  assert.equal(g.screen(), 'settings');
+  const screen = g.child(570);
+  const { settings } = g.movie;
+  assert.deepEqual([screen.mcMusic.num_txt, screen.mcSound.num_txt], [10, 10]);
+  g.press(screen.mcMusic, 100);
+  g.press(screen.mcSound, 2);
+  g.press(screen.mcEffects);
+  g.press(screen.mcServe);
+  assert.equal(settings.opponent, 'normal');
+  const levels = [6 + 10, 90, 150].map((x) => {
+    g.press(screen.mcOpponent, x);
+    return settings.opponent;
+  });
+  assert.deepEqual(levels, ['normal', 'hard', 'classic']);
+  assert.deepEqual([0, 1, 2].map((i) => !!screen.mcOpponent[`mcLevel${i}`].colour), [true, true, false]);
+  assert.deepEqual(settings, { music: 5, sound: 0, effects: false, serve_board: false, opponent: 'classic', smooth: false });
+  assert.deepEqual([screen.mcMusic.num_txt, screen.mcSound.num_txt, saves], [5, 0, 7]);
+  g.press(screen.mcEffects);
+  assert.equal(settings.effects, true);
+  assert.ok(!g.cues.includes('stop 13'));
+  assert.equal(g.cues.filter((id) => id === 13).length, 1); // the title music never restarts
+  g.space();
+  assert.equal(g.screen(), 'title');
+  g.enter(23, CLAY);
+  g.run(1);
+  g.space();
+  assert.equal(g.child(282).mcHud0._visible, false);
+});
+
+test('scoreboards take the colour of their court, and grass keeps the original green', () => {
+  const GREEN = '#018b5a';
+  const seen = [HARD, CLAY, GRASS].map((card) => {
+    const g = start();
+    g.enter(24, card);
+    g.run(1);
+    const colours = [g.child(316).mcBoard.colour(GREEN)];
+    g.click(316, 283);
+    colours.push(g.child(337).mcBoard.colour(GREEN));
+    g.run(1);
+    g.space();
+    const { mcHud0, mcMes, mcStats } = g.child(282);
+    colours.push(...[mcHud0, mcMes, mcStats].map((clip) => clip.colour(GREEN)));
+    assert.equal(new Set(colours).size, 1, colours.join());
+    return colours[0];
+  });
+  assert.equal(seen[2], GREEN);
+  assert.equal(new Set(seen).size, 3);
+});
+
+// Into the first match of a tournament as Alcaraz, stopping at the VS card.
+function versus(options) {
+  const g = start(1, options);
+  g.enter(24, CLAY);
+  g.run(1);
+  g.click(316, 283 + 6);
+  g.run(1);
+  g.press_space();
+  g.run(1);
+  return g;
+}
+
+test('the VS card comes between the bracket and the match, and the front page after it, which counts the match', () => {
+  let saves = 0;
+  const g = versus({ onCareer: () => { saves++; } });
+  const { career } = g.movie;
+  assert.equal(g.screen(), 'versus');
+  g.press_space();
+  assert.equal(g.screen(), 'play');
+  const rival = g.child(282).pname[1];
+  Object.assign(g.child(282), { gpoint: [2, 0], point: [3, 0], play_winner: 0 });
+  g.child(282).start_score();
+  g.run(1);
+  g.press_space();
+  g.run(1);
+  g.press_space();
+  assert.equal(g.screen(), 'news');
+  assert.ok(g.root.paper.headline.length > 5);
+  assert.deepEqual([career.played, career.won, career.rivals[rival], saves], [1, 1, { won: 1, lost: 0 }, 1]);
+  g.run(1);
+  g.press_space();
+  assert.equal(g.screen(), 'tournament');
+  assert.equal(g.root.kaisen, 1);
+});
+
+test('an exhibition gets a front page but no VS card, and does not count', () => {
+  const g = start();
+  g.enter(23);
+  g.run(1);
+  g.press_space();
+  assert.equal(g.screen(), 'play');
+  Object.assign(g.child(282), { gpoint: [2, 0], point: [3, 0], play_winner: 0 });
+  g.child(282).start_score();
+  g.run(1);
+  g.press_space();
+  g.run(1);
+  g.press_space();
+  assert.equal(g.screen(), 'news');
+  assert.equal(g.movie.career.played, 0);
+});
+
+test('the trophy room dresses you in an outfit you have opened, and not in one you have not', () => {
+  const g = versus();
+  const { career } = g.movie;
+  career.won = 3;
+  g.press_space();
+  g.click(282, 281);
+  g.run(1);
+  g.click(31, 599);
+  g.run(1);
+  assert.equal(g.screen(), 'trophies');
+  const { mcOutfits } = g.child(603);
+  g.press(mcOutfits, 73 * 6 + 20);
+  assert.equal(career.outfit, 'own');
+  g.press(mcOutfits, 73 + 20);
+  assert.equal(career.outfit, 'night');
+  g.press_space();
+  assert.equal(g.screen(), 'title');
+  g.enter(24, CLAY);
+  g.run(1);
+  g.click(316, 283 + 6);
+  g.run(1);
+  g.press_space();
+  assert.equal(g.root.players[0].outfit, '#23243a');
+  assert.equal(ROSTER[6].outfit, '#e3172a');
+  assert.notEqual(g.root.players[1].outfit, '#23243a');
+});
+
+test('a match plays behind the title, except with effects off', () => {
+  const g = start();
+  g.run(200);
+  assert.equal(g.screen(), 'title');
+  assert.equal(typeof g.child(31).mcDemo.paint, 'function');
+  g.movie.settings.effects = false;
+  g.enter(23);
+  g.run(1);
+  g.press_space();
+  g.click(282, 281);
+  g.run(1);
+  assert.equal(g.child(31).mcDemo.paint, undefined);
+  assert.equal(g.child(31)._children.get(16)._visible, true);
 });

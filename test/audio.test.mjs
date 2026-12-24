@@ -17,7 +17,7 @@ async function silentPage() {
     createGain = () => ({ gain: {}, connect() {} });
     createBufferSource = () => ({ connect(node) { heard.push(node?.gain.value ?? 1); }, start() { started.push(this.buffer); }, stop() { started.push(`stop ${this.buffer}`); } });
   };
-  const sounds = { [MUSIC]: { file: 'music', skip: 0, length: 1 }, [HIT]: { file: 'hit', skip: 0, length: 1 } };
+  const sounds = { [MUSIC]: { file: 'music', music: true, skip: 0, length: 1 }, [HIT]: { file: 'hit', skip: 0, length: 1 } };
   const audio = await createAudio(sounds, async (file) => ({ arrayBuffer: async () => file }));
   return { audio, started, context, heard };
 }
@@ -58,4 +58,13 @@ test('a sound with a volume is played that loud, others at full volume', async (
   audio.play(HIT, { ...once, volume: 0.4 });
   audio.play(HIT, once);
   assert.deepEqual(heard, [0.4, 1]);
+});
+
+test('music and sounds have their own volume, silent at 0', async () => {
+  const { audio, heard } = await silentPage();
+  audio.unlock();
+  audio.set_volumes({ music: 0, sound: 5 });
+  audio.play(MUSIC, loop);
+  audio.play(HIT, once);
+  assert.deepEqual(heard, [0, 0.25]);
 });

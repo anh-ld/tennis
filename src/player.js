@@ -1,5 +1,7 @@
 // A small Flash-like movie player: just the features this game's file uses.
 // Clip properties and methods keep their Flash names (_x, gotoAndStop, ...) so the ported scripts read like the originals.
+import { new_career, today } from './career.js';
+import { DEFAULTS } from './settings.js';
 
 const multiply = (a, b) => [
   a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1],
@@ -49,7 +51,10 @@ class Node {
   _world() {
     return this._parent ? multiply(this._parent._world(), this._m) : this._m;
   }
-  _remove() { this._removed = true; }
+  _remove() {
+    this._removed = true;
+    this.onUnload?.();
+  }
 }
 
 class Button extends Node {
@@ -149,10 +154,10 @@ class Clip extends Node {
 export class Movie {
   /**
    * scripts: { spriteId: { frame(clip, movie) } }, buttons: { buttonId: { release(clip, movie), rollOver(clip, movie) } }
-   * onSound(id, { loops, stop }) reports what the page has to play.
+   * onSound(id, { loops, stop }) reports what the page has to play, onCrowd(kind, level) what the crowd does, and onSettings() and onCareer() that the settings or the career have changed. date() gives the day.
    */
-  constructor(game, rootId, { scripts = {}, buttons = {}, onSound = () => {}, random = Math.random } = {}) {
-    Object.assign(this, { game, scripts, buttons, onSound, random });
+  constructor(game, rootId, { scripts = {}, buttons = {}, onSound = () => {}, onCrowd = () => {}, random = Math.random, settings = { ...DEFAULTS }, onSettings = () => {}, career = new_career(), onCareer = () => {}, date = today } = {}) {
+    Object.assign(this, { game, scripts, buttons, onSound, onCrowd, random, settings, onSettings, career, onCareer, date });
     this.clips = [];
     this.queue = [];
     this.mouse = [-1, -1];
@@ -167,6 +172,9 @@ export class Movie {
   // One 1/30 s frame, in Flash's order: newest clip first, each queueing its handler and then its frame scripts.
   step() {
     this.clips = this.clips.filter((clip) => !clip._removed);
+    if (this.settings.smooth) {
+      for (const clip of this.clips) for (const child of clip._children.values()) child._was = [...child._m];
+    }
     for (const clip of this.clips.toReversed()) {
       if (clip._removed) continue;
       this.queue.push([clip, () => clip.onEnterFrame?.()]);
@@ -260,7 +268,9 @@ export class Movie {
   }
 
   // The 600 x 600 stage starts at (x, y). The scenery goes on around it, to the edges of the canvas.
-  draw(ctx, scale, x = 0, y = 0) {
+  // part below 1 draws clips that far on their way from the step before to this one.
+  draw(ctx, scale, x = 0, y = 0, part = 1) {
+    way = part;
     const base = [scale, 0, 0, scale, x, y];
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
@@ -268,6 +278,15 @@ export class Movie {
     ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     drawClip(this.game, ctx, this.root, base, 1, as_drawn);
   }
+}
+
+let way = 1; // the part of the step being drawn
+const JUMP = 60; // whatever moved further than this in one step was put there, so it does not glide
+function gliding({ _m: to, _was: from }) {
+  if (way === 1 || !from || Math.abs(to[4] - from[4]) + Math.abs(to[5] - from[5]) > JUMP) return to;
+  const m = [...to];
+  for (const i of [4, 5]) m[i] = from[i] + (to[i] - from[i]) * way;
+  return m;
 }
 
 const TWIP = [0.05, 0, 0, 0.05, 0, 0];
@@ -281,7 +300,7 @@ function drawClip(game, ctx, clip, world, alpha, colour) {
       ctx.restore();
       maskEnd = 0;
     }
-    const m = multiply(world, child._m);
+    const m = multiply(world, gliding(child));
     if (child._place.clip) {
       maskEnd = child._place.clip;
       ctx.save();
@@ -299,6 +318,7 @@ function drawClip(game, ctx, clip, world, alpha, colour) {
     else drawStill(game, ctx, child._id, m, a, c);
   }
   if (maskEnd) ctx.restore();
+  clip.paint?.(ctx, world, way); // a script's own drawing
   if (clip._lines.length) drawLines(ctx, clip._lines, world, alpha);
 }
 

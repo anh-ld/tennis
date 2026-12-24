@@ -1,26 +1,35 @@
 // The screens around the match: title, skill setup, player select, bracket and ending.
 // Ported from the original frame scripts; the numbers are its sprite and frame IDs (400 and up are new).
-import { after, matchScripts, stop } from './match.js';
+import { challenge_of, dressed, front_page, OUTFITS, record_match, record_title, rivalry } from './career.js';
+import { createDemo } from './demo.js';
+import { after, board_paint, matchScripts, stop } from './match.js';
+import { news_page, OUTFIT_STEP, trophies_page, versus_page } from './pages.js';
 import { recolour } from './player.js';
-import { COURTS, draw_form, EVENTS, FORMS, ROSTER } from './players.js';
+import { COURTS, draw_form, EVENTS, HOME, kit_colours, ROSTER, VISITOR } from './players.js';
+import { OPPONENTS } from './settings.js';
 
 const SPACE = 32;
+const HIT = 3, BOUNCE = 4; // sounds
 const EIGHT = [0, 1, 2, 3, 4, 5, 6, 7];
 const ROUNDS = ['1st MATCH', '2nd MATCH', 'SEMI FINAL', 'FINAL MATCH'];
 const PICKABLE = [COURTS.hard, COURTS.clay, COURTS.grass];
-const TAB_STEP = 72; // from one season tab to the next, as placed in game.json
-const SKILL_NAMES = ['Forehand', 'Backhand', 'Serve', 'Speed', 'Net', 'Control', 'Spin', 'Stamina'];
-// The bracket's form lines: white when nothing changed, else coloured for up or down.
-const FORM_COLOURS = { [FORMS.fire.name]: '#8cff3c', [FORMS.good.name]: '#8cff3c', [FORMS.off.name]: '#ff7a6b' };
+const TAB_STEP = 74; // from one court on the ratings board to the next, as placed in game.json
+const MARK_X = 17; // the ball that marks the chosen court
+const LEVEL_STEP = 66; // from one strength of the computer to the next on the settings
+const FACING = 175; // the size of the players on the VS card and in the newspaper, in percent
+const FIGURE = 135; // the size of the player drawn on the player select, in percent
+// The scoreboard's letters are yellow. What went down is orange, and what is not chosen is unlit.
+const DOWN = recolour(() => '#ff6600'), UNLIT = recolour(() => '#5a5a00');
 const SETTLE = 10; // steps before a menu takes a click, so a double-click does not pick on the next screen too
 const REST = 4; // steps the mouse rests on a player before their skills show
-const court_name = (court) => `Court: ${court.name}`;
+const court_name = (court) => `${court.name.toUpperCase()} COURT`;
 const music = (t, cue) => t._parent.mcBGM.gotoAndStop(cue);
 const next_after = (count) => (t) => after(t, count, () => t.nextFrame());
 
 // Main timeline. Every return to the title resets the names, court and roster.
 const main = {
-  2: (t, { random }) => {
+  2: (t, movie) => {
+    const { random, career } = movie;
     t.stop();
     t.pname = ['YOU', 'COM'];
     t.court = COURTS.hard;
@@ -40,6 +49,23 @@ const main = {
       t.court = COURTS[EVENTS[t.season.event].court];
       t.kaisen = 0;
       t.gotoAndStop('tournament');
+    };
+    // The front page comes after every match, and then the game goes on as `then` says.
+    t.show_news = (match, then) => {
+      const { season } = t;
+      let news = [];
+      if (t.match_mode === 1) {
+        news = record_match(career, { ...match, opponent: match.names[1], their_form: t.forms[1] }, movie.date());
+        if (match.won && t.kaisen === ROUNDS.length - 1) {
+          const event = season ? season.event : null;
+          news.push(...record_title(career, event, season?.titles.length === EVENTS.length - 1));
+        }
+        movie.onCareer();
+      }
+      const place = season ? EVENTS[season.event].name : court_name(t.court);
+      t.paper = { ...front_page(match), news, place, date: movie.date(), court: t.court, winner: t.players[match.won ? 0 : 1], side: match.won ? 0 : 1 };
+      t.go_on = then;
+      t.gotoAndStop('news');
     };
     // The event is over, won or lost.
     t.next_event = () => {
@@ -70,15 +96,33 @@ const main = {
   },
   34: stop,
   41: stop,
+  42: stop,
+  43: stop,
+  44: stop,
+  45: stop,
 };
 
 const title = {
-  1: (t) => {
+  1: (t, movie) => {
     t.stop();
     music(t, 'title');
+    if (!movie.settings.effects) return;
+    // A live match takes the place of the still scenery.
+    const demo = createDemo(movie, scripts);
+    for (const depth of [16, 17]) t._children.get(depth)._visible = false;
+    t.mcDemo.paint = demo.paint;
+    t.onEnterFrame = demo.step;
   },
   2: (t) => {
     t.stop();
+    if (t.select === 3) {
+      t._parent.gotoAndStop('settings'); // the title music plays on, to set its volume by
+      return;
+    }
+    if (t.select === 4) {
+      t._parent.gotoAndStop('trophies');
+      return;
+    }
     // titles lists the events won.
     t._parent.season = t.select === 2 ? { event: 0, titles: [] } : null;
     if (t.select === 2) {
@@ -110,6 +154,40 @@ const skill_bar = {
   },
 };
 
+const settings_screen = {
+  1: (t, movie) => {
+    const { settings } = movie;
+    t.stop();
+    // Changes a setting, then plays what lets you hear it.
+    const change = (key, value, sound) => {
+      settings[key] = value;
+      show();
+      movie.onSettings();
+      if (sound) movie.onSound(sound, { loops: 1, stop: false });
+    };
+    const bars = { music: t.mcMusic, sound: t.mcSound };
+    const switches = { effects: t.mcEffects, serve_board: t.mcServe, smooth: t.mcSmooth };
+    const show = () => {
+      for (const [key, bar] of Object.entries(bars)) {
+        bar.num_txt = settings[key];
+        bar.mcBar._xscale = settings[key] * 10;
+      }
+      for (const [key, { mcOn, mcOff }] of Object.entries(switches)) {
+        mcOn.colour = settings[key] ? null : UNLIT;
+        mcOff.colour = settings[key] ? UNLIT : null;
+      }
+      OPPONENTS.forEach((level, i) => { t.mcOpponent[`mcLevel${i}`].colour = level === settings.opponent ? null : UNLIT; });
+    };
+    for (const [key, bar] of Object.entries(bars)) {
+      bar.onPress = () => change(key, Math.min(10, Math.max(0, Math.round(bar._xmouse / 20))), key === 'sound' && HIT);
+    }
+    for (const [key, clip] of Object.entries(switches)) clip.onPress = () => change(key, !settings[key], BOUNCE);
+    t.mcOpponent.onPress = () => change('opponent', OPPONENTS[Math.min(OPPONENTS.length - 1, Math.max(0, Math.floor((t.mcOpponent._xmouse - 6) / LEVEL_STEP)))], BOUNCE);
+    t.after_space = () => t._parent.gotoAndStop('title');
+    show();
+  },
+};
+
 const court_select = {
   1: (t) => {
     const main = t._parent;
@@ -120,6 +198,10 @@ const court_select = {
       const { mcGround, mcNet } = t[`mcPic${i}`];
       const { ground } = court;
       if (ground) mcGround.colour = mcNet.colour = recolour((color) => ground[color] ?? color);
+      // The bars stretch the small real differences between the courts, so that they can be seen.
+      const [speed, height] = [court.speed, court.height].map(([n, d]) => n / d);
+      t[`mcSpeed${i}`].mcBar._xscale = (speed - 0.3) * 200;
+      t[`mcBounce${i}`].mcBar._xscale = (height - 0.42) * 250;
     });
     let age = 0;
     t.onEnterFrame = () => { age++; };
@@ -154,6 +236,8 @@ const exhibition_setup = {
     const bars = [0, 1].map((i) => EIGHT.map((j) => t[`mcNum${i}${j}`]));
     t.edit_ok = true;
     t.court_txt = court_name(main.court);
+    t.mcFigure0.colour = recolour(kit_colours(HOME));
+    t.mcFigure1.colour = recolour(kit_colours(VISITOR));
     for (const row of bars) {
       for (const bar of row) bar.num = Math.floor((random() * 10 + random() * 10 + random() * 10) / 3);
     }
@@ -170,13 +254,15 @@ const exhibition_setup = {
 const player_select = {
   1: (t, movie) => {
     const main = t._parent;
-    const bars = [...SKILL_NAMES, 'Stability'].map((_, i) => t[`mcBar${i}`]);
-    const { mcTabs } = t;
-    // A season has tabs to look at each surface; they change nothing but what is shown.
+    const bars = [...EIGHT, 8].map((i) => t[`mcBar${i}`]); // the last is stability
+    const { mcBoard, mcFigure, mcTabs } = t;
+    // In a season the ratings board also switches the surface; that changes nothing but what is shown.
     let surface = main.court.surface;
     let shown = null;
     const show = () => {
-      mcTabs.mcMark._x = surface * TAB_STEP;
+      mcBoard.colour = board_paint(PICKABLE.find((court) => court.surface === surface));
+      mcBoard.mcMark._x = MARK_X + surface * TAB_STEP;
+      PICKABLE.forEach((court) => { mcBoard[`mcRating${court.surface}`].colour = court.surface === surface ? null : UNLIT; });
       if (shown === null) return;
       const { sets, stability, ratings, trait } = main.tdat[shown];
       [...sets[surface], stability].forEach((value, i) => {
@@ -184,7 +270,7 @@ const player_select = {
         bars[i].update();
         bars[i]._visible = true;
       });
-      t.rating_txt = PICKABLE.map((court) => `${court.name} ${ratings[court.surface]}`).join('  ');
+      ratings.forEach((rating, i) => { mcBoard[`mcRating${i}`].txt = rating; });
       t.trait_txt = trait.text;
     };
     let age = 0;
@@ -200,6 +286,11 @@ const player_select = {
       if (++rested !== REST || movie.hovered?._id !== 283 + over) return;
       shown = over;
       show();
+      const player = main.tdat[shown];
+      mcFigure.colour = recolour(kit_colours(player));
+      mcFigure._xscale = player.left ? -FIGURE : FIGURE;
+      mcFigure._visible = true;
+      mcFigure.gotoAndPlay(1);
     };
     t.on_tab = (tab) => {
       surface = tab;
@@ -221,14 +312,14 @@ const player_select = {
     }
     main.tdat.forEach((player, i) => { t[`pname${i}`] = player.name; });
     mcTabs._visible = !!main.season;
-    t.court_txt = main.season ? '' : court_name(main.court);
+    mcFigure._visible = false;
     show();
     music(t, 'select');
   },
 };
 
 const bracket = {
-  1: (t, { random }) => {
+  1: (t, { random, career }) => {
     const main = t._parent;
     const { kaisen, tdat, court, season } = main;
     t.stop();
@@ -237,7 +328,7 @@ const bracket = {
 
     t.event_txt = season
       ? `${EVENTS[season.event].name} - ${court.name.toUpperCase()}  ${season.event + 1}/${EVENTS.length}     TITLES ${season.titles.length}`
-      : '';
+      : court_name(court);
 
     // The opponent is the strongest, with some luck, of those who could have reached this round.
     const first = 2 ** kaisen;
@@ -253,27 +344,91 @@ const bracket = {
     make_line(t.mcLine, 0, kaisen);
     make_line(t.mcLine, oppo, kaisen);
     t.vs_txt = `${tdat[0].name} vs ${tdat[oppo].name}`;
+    t.mcBoard.colour = board_paint(court);
     // Both draw their form now, for this match only. The match gets copies.
+    main.forms = [];
     const players = [tdat[0], tdat[oppo]].map((player, i) => {
       const { form, skills } = draw_form(player, court, random);
-      const line = t[`mcForm${i}`];
-      // Skills that moved by the same amount share it, so the line stays short: "Serve, Spin +3  Net +2".
-      const changes = [3, 2, 1, -1, -2, -3].flatMap((by) => {
-        const names = SKILL_NAMES.filter((_, j) => skills[j] - player.sets[court.surface][j] === by);
-        return names.length ? [`${names.join(', ')} ${by > 0 ? '+' : ''}${by}`] : [];
+      main.forms[i] = form;
+      const { mcBoard } = t;
+      const changes = skills.map((value, j) => value - player.sets[court.surface][j]);
+      mcBoard[`name${i}`] = player.name;
+      mcBoard[`mcForm${i}`].txt = form.toUpperCase();
+      if (changes.some((change) => change < 0)) mcBoard[`mcForm${i}`].colour = DOWN;
+      changes.forEach((change, j) => {
+        const cell = mcBoard[`mcCell${i}${j}`];
+        cell.txt = change > 0 ? `+${change}` : change || '';
+        if (change < 0) cell.colour = DOWN;
       });
-      line.line_txt = `${player.name}  ${form}${changes.length ? `: ${changes.join('  ')}` : ''}`;
-      const colour = FORM_COLOURS[form];
-      if (colour) line.colour = recolour(() => colour);
-      return { ...player, skills };
+      return { ...(i ? player : dressed(player, career)), skills };
+    });
+    t.after_space = () => {
+      main.players = players;
+      main.pname = main.players.map((player) => player.name);
+      main.gotoAndStop('versus');
+    };
+    music(t, 'start');
+  },
+};
+
+// Dresses a figure as the player. They face you, as the far player does in a match.
+function pose(figure, player, label) {
+  const [width, height] = player.look?.build ?? [1, 1];
+  figure.gotoAndStop(label);
+  figure._xscale = FACING * width * (player.left ? -1 : 1);
+  figure._yscale = FACING * height;
+}
+
+const versus = {
+  1: (t, movie) => {
+    const main = t._parent;
+    const { court, season, players, kaisen, forms } = main;
+    const { career } = movie;
+    const day = movie.date();
+    t.stop();
+    players.forEach((player, i) => {
+      const figure = t[`mcFigure${i}`];
+      figure.colour = recolour(kit_colours(player));
+      pose(figure, player, 'win');
+    });
+    t.mcPage.paint = versus_page({
+      round: ROUNDS[kaisen], place: season ? EVENTS[season.event].name : court_name(court), court, players, forms,
+      past: rivalry(career, players[1].name), challenge: challenge_of(day).text, done: career.last_challenge === day,
     });
     t.after_space = () => {
       music(t, 'start_end');
-      main.players = players;
-      main.pname = main.players.map((player) => player.name);
       main.gotoAndStop('play');
     };
-    music(t, 'start');
+  },
+};
+
+const news = {
+  1: (t) => {
+    const main = t._parent;
+    const { winner, side } = main.paper;
+    t.stop();
+    t.mcFigure.colour = recolour(kit_colours(winner.outfit ? winner : [HOME, VISITOR][side]));
+    pose(t.mcFigure, winner, 'win');
+    t.mcPage.paint = news_page(main.paper);
+    t.after_space = () => main.go_on();
+  },
+};
+
+const trophies = {
+  1: (t, movie) => {
+    const { career, onCareer } = movie;
+    const day = movie.date();
+    t.stop();
+    const under = () => (movie.hovered === t.mcOutfits ? Math.min(OUTFITS.length - 1, Math.max(0, Math.floor(t.mcOutfits._xmouse / OUTFIT_STEP))) : -1);
+    t.mcPage.paint = (...canvas) => trophies_page({ career, challenge: challenge_of(day).text, done: career.last_challenge === day, over: under() })(...canvas);
+    t.mcOutfits.onPress = () => {
+      const { id, open } = OUTFITS[under()];
+      if (!open(career)) return;
+      career.outfit = id;
+      onCareer();
+      movie.onSound(BOUNCE, { loops: 1, stop: false });
+    };
+    t.after_space = () => t._parent.gotoAndStop('title');
   },
 };
 
@@ -395,6 +550,11 @@ export const scripts = {
   337: bracket,
   351: ending,
   420: court_select,
+  570: settings_screen,
+  601: versus,
+  602: news,
+  603: trophies,
+  499: { 9: stop }, // the player on the player select holds the end of the swing
 };
 
 const choose = (select) => ({
@@ -408,6 +568,8 @@ export const buttons = {
   23: choose(0),
   24: choose(1),
   400: choose(2),
+  576: choose(3),
+  599: choose(4),
   281: { release: (t) => t.end_match_quit() },
   // Buttons 425 to 427 are the court cards, and 433 to 435 the season's tabs.
   ...Object.fromEntries(PICKABLE.flatMap((court, i) => [

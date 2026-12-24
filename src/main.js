@@ -1,7 +1,9 @@
 import { createAudio } from './audio.js';
+import { load_career, save_career } from './career.js';
 import { createClock } from './clock.js';
 import { Movie } from './player.js';
 import { ROOT, buttons, scripts } from './screens.js';
+import { load_settings, save_settings } from './settings.js';
 
 const STAGE = 600;
 const KEYS = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Space: 32 };
@@ -26,7 +28,17 @@ const [audio] = await Promise.all([
     document.fonts.add(await new FontFace(`f${id}`, await (await load(file)).arrayBuffer()).load());
   }),
 ]);
-const movie = new Movie(game, ROOT, { scripts, buttons, onSound: audio.play });
+const storage = () => localStorage; // reading it can already fail, so it is read where that is caught
+const settings = load_settings(storage);
+audio.set_volumes(settings);
+const career = load_career(storage);
+const movie = new Movie(game, ROOT, {
+  scripts, buttons, settings, career, onCareer: () => save_career(storage, career), onSound: audio.play, onCrowd: audio.crowd,
+  onSettings: () => {
+    audio.set_volumes(settings);
+    save_settings(storage, settings);
+  },
+});
 
 // The canvas fills the window. The stage is the largest square that fits, in the middle.
 const stage = { scale: 1, x: 0, y: 0 };
@@ -85,9 +97,9 @@ const clock = createClock();
 function frame(now) {
   const steps = clock(now);
   for (let i = 0; i < steps; i++) movie.step();
-  if (steps || resized) {
+  if (steps || resized || settings.smooth) {
     resized = false;
-    movie.draw(ctx, stage.scale, stage.x, stage.y);
+    movie.draw(ctx, stage.scale, stage.x, stage.y, settings.smooth ? clock.part() : 1);
     canvas.style.cursor = movie.hovered ? 'pointer' : 'default';
   }
   requestAnimationFrame(frame);

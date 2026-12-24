@@ -16,6 +16,7 @@ const SOUND_NAMES = { 1: 'app2.wav', 2: 'app.wav', 3: 'Hit.wav', 4: 'Bound.wav' 
 function portedMatch({ pname, players, court = COURTS.hard, modern = false, match_mode, random }) {
   const log = [];
   const volumes = [];
+  const crowd = [];
   const parent = {
     pname, players, court, modern, match_mode, kaisen: 0, result_txt: [], _world: () => [1, 0, 0, 1, 0, 0],
     gotoAndStop: (label) => log.push(`goto ${label}`),
@@ -23,12 +24,12 @@ function portedMatch({ pname, players, court = COURTS.hard, modern = false, matc
   };
   const init = matchScripts[282][1];
   const scripts = { ...matchScripts, 282: { 1: (clip, movie) => { clip._parent = parent; init(clip, movie); } }, 50: SPACE_PROMPT };
-  const movie = new Movie(game, 282, { scripts, random, onSound: (id, { volume }) => {
+  const movie = new Movie(game, 282, { scripts, random, onCrowd: (...it) => crowd.push(it), onSound: (id, { volume }) => {
     if (!SOUND_NAMES[id]) return;
     log.push(SOUND_NAMES[id]);
     volumes.push(volume);
   } });
-  return { root: movie.root, log, volumes, step: () => movie.step(), key: (code, down) => (down ? movie.keyDown(code) : movie.keyUp(code)) };
+  return { root: movie.root, log, volumes, crowd, step: () => movie.step(), key: (code, down) => (down ? movie.keyDown(code) : movie.keyUp(code)) };
 }
 const SPACE_PROMPT = {
   1: (t) => { t.stop(); t.onKeyDown = (code) => { if (code === SPACE) { t.onKeyDown = null; t.gotoAndPlay(2); } }; },
@@ -135,6 +136,23 @@ function situation(setup, { you = athlete(), com = athlete(), ...options } = {})
 }
 const run = (port, n) => { for (let i = 0; i < n; i++) port.step(); };
 const pressSpace = (port) => { port.step(); port.key(SPACE, true); port.key(SPACE, false); run(port, 13); };
+
+test('the crowd gasps at a near miss, not at a wild one, and falls silent when the match is left', () => {
+  const heard = (vx, modern = true) => {
+    const port = situation({ rally_cnt: 4 }, { modern });
+    Object.assign(port.root.mcBall, { moving: 1, side: 0, bound: 0, vx, vy: -100, vh: 1, ax: 0, ay: -5, up: 0, down: 3 });
+    port.step();
+    assert.equal(port.root.play_result, 2);
+    return port;
+  };
+  const kinds = ({ crowd }) => crowd.map(([kind]) => kind);
+  assert.ok(kinds(heard(190)).includes('gasp'));
+  assert.ok(!kinds(heard(260)).includes('gasp'));
+  assert.deepEqual(heard(190, false).crowd, []);
+  const port = heard(190);
+  port.root._remove();
+  assert.deepEqual(port.crowd.at(-1), ['level', 0]);
+});
 
 test('at 2-2 in games the next game makes it 3-2 and the match goes on', () => {
   const port = situation({ gpoint: [2, 2], point: [3, 0], play_winner: 0 });
@@ -550,9 +568,9 @@ test('the computer gets nervous on its own serve too', () => {
     port.step();
     return [port.root.mcBall.dx, port.root.mcBall.dy];
   };
-  // 40-30 to you is its break point. A high random number lands further towards its aim's far side.
+  // 40-30 to you is its break point. A high random number lands on the far side of its aim.
   const [nervous, calm] = [landed([3, 2]), landed([0, 0])];
-  assert.ok(nervous[0] < calm[0] && nervous[1] < calm[1], `${nervous} against ${calm}`);
+  assert.ok(nervous[0] > calm[0] && nervous[1] > calm[1], `${nervous} against ${calm}`);
   assert.deepEqual(landed([2, 3]), landed([0, 0]));
 });
 
@@ -694,8 +712,7 @@ test('the table stays on the screen at the end of the match, won or lost', () =>
 test('a serve shows its speed: Serve 1 about 130 km/h, Serve 10 about 220, and traits show', () => {
   const shown = (you) => {
     const { port } = rally_shot(you, serve([0, 0]));
-    assert.match(port.root.serve_txt, /^Serve \d+ km\/h$/);
-    return Number(port.root.serve_txt.split(' ')[1]);
+    return port.root.serve_txt;
   };
   const slow = shown(athlete({ serve: 1 }));
   assert.ok(slow > 80 && slow < 150, `${slow}`);
@@ -720,11 +737,11 @@ test('a slower serve keeps the fastest one, the computer has its own, and a serv
   };
   const { port } = rally_shot(athlete({ serve: 10 }), serve([0, 0]));
   serve_again(port);
-  assert.notEqual(port.root.serve_txt, 'Serve 220 km/h');
-  assert.deepEqual(fastest(port), ['220 km/h', '-']);
+  assert.notEqual(port.root.serve_txt, 220);
+  assert.deepEqual(fastest(port), [220, '-']);
 
   const com = com_shot(athlete(), { setup: { rally_cnt: 0, server: 1, receiver: 0 }, ball: { bound: 0 } });
-  assert.deepEqual(fastest(com.port), ['-', com.port.root.serve_txt.replace('Serve ', '')]);
+  assert.deepEqual(fastest(com.port), ['-', com.port.root.serve_txt]);
 
   const late = situation({});
   serve_again(late, { play_result: 1 });
@@ -735,7 +752,7 @@ test('a slower serve keeps the fastest one, the computer has its own, and a serv
 test('the rally counter counts shots, and the table keeps the fastest serve and the longest rally', () => {
   const { port } = rally_shot(athlete({ serve: 10 }), serve([0, 0]));
   const { root } = port;
-  assert.equal(root.rally_txt, 'Rally 1');
+  assert.equal(root.rally_txt, 1);
   strike(port);
   Object.assign(root, { rally_cnt: 6 });
   strike(port);
@@ -743,20 +760,20 @@ test('the rally counter counts shots, and the table keeps the fastest serve and 
   Object.assign(root.mcPlayer0, { stat: 3, cnt: 2 });
   Object.assign(root.mcBall, { moving: 1, side: 1, bound: 0, vx: 20, vy: 320, vh: 40, ax: 0, ay: 0, up: 0, down: 0 });
   port.step();
-  assert.equal(root.rally_txt, 'Rally 7');
+  assert.equal(root.rally_txt, 7);
   // A shot after the point is decided does not count.
   Object.assign(root, { play_result: 2, rally_cnt: 30 });
   Object.assign(root.mcPlayer0, { stat: 3, cnt: 2 });
   Object.assign(root.mcBall, { moving: 1, side: 1, bound: 0, vx: 20, vy: 320, vh: 40, ax: 0, ay: 0, up: 0, down: 0 });
   port.step();
   assert.equal(root.rally_cnt, 31);
-  assert.equal(root.rally_txt, 'Rally 7');
+  assert.equal(root.rally_txt, 7);
   strike(port); // a shorter rally
-  assert.equal(root.rally_txt, 'Rally 3');
+  assert.equal(root.rally_txt, 3);
   Object.assign(root, { point: [3, 0], play_winner: 0 });
   root.start_score();
-  assert.equal(root.mcStats.longest, 'Longest rally 7');
-  assert.deepEqual(row(root.mcStats, 'fastest'), ['220 km/h', '-']);
+  assert.equal(root.mcStats.longest, 7);
+  assert.deepEqual(row(root.mcStats, 'fastest'), [220, '-']);
   pressSpace(port);
   assert.equal(root.rally_txt, '');
 });
@@ -773,4 +790,48 @@ test('the waits after a point are as they were: the next serve comes by itself, 
   Object.assign(port.root, { point: [3, 0], play_winner: 0 });
   port.root.start_score();
   assert.equal(until_inplay(), 100);
+});
+
+test('the effects follow the ball and stay away when switched off', () => {
+  for (const on of [true, false]) {
+    const port = situation({ rally_cnt: 2 });
+    const { mcBall, mcDust, mcTrail, _movie } = port.root;
+    _movie.settings.effects = on;
+    mcBall._visible = true;
+    Object.assign(mcBall, { moving: 1, side: 1, bound: 0, vx: 0, vy: -200, vh: 30, ax: 0, ay: 20, up: 0, down: 0 });
+    run(port, 3);
+    assert.equal(mcTrail.mcDot0._visible, on);
+    while (!mcBall.bound) port.step();
+    assert.equal(mcDust._currentframe > 1, on);
+    run(port, 12);
+    assert.equal(mcDust._currentframe, 1);
+  }
+});
+
+test('after a game the last point is shown again, then the charts, and Space goes on at any moment', () => {
+  for (const wait of [5, 90, 400]) {
+    const port = situation({}, { modern: true });
+    const { root } = port;
+    port.key(SPACE, true);
+    run(port, 20);
+    port.key(SPACE, false);
+    run(port, 25);
+    assert.ok(root.rally_cnt >= 1);
+    Object.assign(root, { gpoint: [1, 0], point: [3, 0], play_winner: 0, play_result: 3 });
+    root.start_score();
+    const seen = new Set();
+    for (let i = 0; i < wait; i++) {
+      port.step();
+      seen.add(`${root.mcPlayer0._currentframe} ${root.mcBall._x} ${root.mcBall._y}`);
+    }
+    if (wait === 90) assert.ok(seen.size > 20, `the replay moves: ${seen.size}`);
+    if (wait === 400) assert.equal(root.mcPlayer0._currentframe, game.sprites[253].labels.win);
+    assert.deepEqual([root.gpoint, root.point], [[2, 0], [4, 0]]);
+    pressSpace(port);
+    // The next game starts as if nothing had been shown.
+    assert.deepEqual([root.server, root.rally_cnt, root.mcPlayer1.stat, root.mcPlayer0.stat], [1, 0, root.mcPlayer1.stat, 1]);
+    assert.deepEqual([root.mcPlayer0.vy, root.mcPlayer0._y, root.mcPlayer1.vy], [380, 490, -380]);
+    run(port, 60);
+    assert.ok(root.rally_cnt >= 1, 'the computer serves');
+  }
 });

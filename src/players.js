@@ -4,7 +4,8 @@
 // them per surface (hard, clay, grass). Stability, 1 to 10, is how rarely their form strays. Ratings (hard, clay,
 // grass) only sum the sets up for the player select. The men have shorts, the women play in a dress.
 const player = (name, sets, stability, ratings, trait, outfit, racket, shorts) => ({ name, sets, stability, ratings, trait, outfit, racket, shorts });
-const WHITE = '#f7f7f4', NAVY = '#1b2a4a', HAIR = '#3a2616';
+const WHITE = '#f7f7f4', NAVY = '#1b2a4a';
+const BLACK_HAIR = '#1d1512', DARK_HAIR = '#3a2616', BROWN_HAIR = '#6b4424', BLOND_HAIR = '#e8c25a', RED_HAIR = '#c65a22';
 
 // Besides its text, a trait may have speed, spread, bounce and run, each a factor for the situation
 // src/match.js describes, a reach in court units, and calm (no nerves on break points).
@@ -30,19 +31,61 @@ export const ROSTER = [
   player('OSAKA', [[10, 9, 10, 8, 4, 7, 5, 7], [8, 7, 7, 5, 3, 5, 5, 6], [8, 7, 9, 5, 4, 5, 3, 5]], 4, [10, 5, 5], trait('Harder first serve', { speed: when((s) => s.serve && s.first_serve, 1.12) }), '#e6007e', '#101010'),
   player('SWIATEK', [[9, 8, 7, 9, 6, 8, 9, 9], [10, 9, 6, 10, 6, 9, 10, 10], [9, 8, 7, 8, 6, 7, 7, 8]], 8, [8, 10, 7], trait('Forehand kicks up high', { bounce: when((s) => s.fore, 1.15) }), '#d3b8ff', '#c8102e'),
   player('SABALENKA', [[10, 10, 10, 7, 6, 6, 7, 7], [9, 8, 8, 6, 6, 5, 8, 7], [10, 9, 10, 5, 6, 5, 5, 7]], 5, [10, 8, 8], trait('Biggest groundstrokes, less exact', { speed: when(groundstroke, 1.15), spread: when(groundstroke, 1.15) }), '#ff6f61', '#101010'),
-  player('GAUFF', [[6, 9, 9, 9, 7, 7, 6, 9], [7, 9, 7, 10, 7, 6, 7, 9], [5, 8, 8, 9, 6, 6, 4, 8]], 6, [9, 9, 6], trait('Runs faster', { run: () => 1.1 }), '#5cf2c4', '#7d3cb5'),
+  player('GAUFF', [[6, 9, 9, 8, 7, 7, 6, 9], [7, 9, 7, 8, 7, 6, 7, 9], [5, 8, 8, 9, 6, 6, 4, 8]], 6, [9, 9, 6], trait('Runs faster', { run: () => 1.1 }), '#5cf2c4', '#7d3cb5'),
 ];
+
+// How each likes to play when the computer plays them, from 0 to 1: coming to the net, going after your backhand,
+// going for the lines, and drop shots.
+const STYLES = {
+  FEDERER: { net: 0.9, backhand: 0.5, risk: 0.6, drop: 0.7 }, NADAL: { net: 0.3, backhand: 1, risk: 0.2, drop: 0.5 },
+  DJOKOVIC: { net: 0.3, backhand: 0.6, risk: 0.3, drop: 0.8 }, MURRAY: { net: 0.3, backhand: 0.4, risk: 0.1, drop: 1 },
+  WAWRINKA: { net: 0.2, backhand: 0.5, risk: 0.9, drop: 0.2 }, MEDVEDEV: { net: 0, backhand: 0.4, risk: 0, drop: 0.1 },
+  ALCARAZ: { net: 0.8, backhand: 0.5, risk: 0.8, drop: 1 }, SINNER: { net: 0.2, backhand: 0.6, risk: 0.6, drop: 0.3 },
+  SERENA: { net: 0.4, backhand: 0.6, risk: 0.8, drop: 0.1 }, VENUS: { net: 0.8, backhand: 0.3, risk: 0.7, drop: 0.1 },
+  HENIN: { net: 0.8, backhand: 0.5, risk: 0.5, drop: 0.8 }, SHARAPOVA: { net: 0, backhand: 0.6, risk: 0.9, drop: 0.1 },
+  OSAKA: { net: 0, backhand: 0.5, risk: 0.8, drop: 0 }, SWIATEK: { net: 0.1, backhand: 0.9, risk: 0.4, drop: 0.3 },
+  SABALENKA: { net: 0.3, backhand: 0.5, risk: 1, drop: 0.5 }, GAUFF: { net: 0.4, backhand: 0.7, risk: 0.2, drop: 0.3 },
+};
+// How to know them on court. band, cap and visor are colours to wear, tail and curls are long hair in the hair's colour,
+// skin below 1 is darker, build is width and height, and cheer is what they do after winning (CHEERS in src/match.js).
+const LOOKS = {
+  FEDERER: { hair: DARK_HAIR, band: '#ffffff', cheer: 'fist' },
+  NADAL: { hair: DARK_HAIR, band: '#ff7a1a', skin: 0.9, build: [1.08, 1], cheer: 'jump' },
+  DJOKOVIC: { hair: BLACK_HAIR, build: [0.96, 1.02], cheer: 'bow' },
+  MURRAY: { hair: BROWN_HAIR, cap: '#ffffff', build: [1, 1.03], cheer: 'fist' },
+  WAWRINKA: { hair: BROWN_HAIR, build: [1.1, 0.98], cheer: 'point' },
+  MEDVEDEV: { hair: '#8a6238', build: [0.92, 1.09], cheer: 'still' },
+  ALCARAZ: { hair: BLACK_HAIR, band: '#ffd100', skin: 0.92, build: [1.06, 1], cheer: 'point' },
+  SINNER: { hair: RED_HAIR, cap: '#ffffff', build: [0.93, 1.06], cheer: 'fist' },
+  SERENA: { hair: BLACK_HAIR, curls: true, band: '#e6007e', skin: 0.62, build: [1.1, 1], cheer: 'spin' },
+  VENUS: { hair: BLACK_HAIR, tail: true, visor: '#ffffff', skin: 0.62, build: [0.94, 1.09], cheer: 'spin' },
+  HENIN: { hair: BLOND_HAIR, tail: true, cap: '#ffffff', build: [0.94, 0.94], cheer: 'fist' },
+  SHARAPOVA: { hair: BLOND_HAIR, tail: true, visor: '#ffffff', build: [0.95, 1.08], cheer: 'bow' },
+  OSAKA: { hair: '#8a5a2c', curls: true, visor: '#141414', skin: 0.72, cheer: 'bow' },
+  SWIATEK: { hair: BROWN_HAIR, tail: true, cap: '#f7f7f4', build: [0.97, 1.02], cheer: 'jump' },
+  SABALENKA: { hair: BLOND_HAIR, tail: true, band: '#101010', build: [1.05, 1.05], cheer: 'dance' },
+  GAUFF: { hair: BLACK_HAIR, tail: true, band: '#ffffff', skin: 0.66, cheer: 'jump' },
+};
+for (const one of ROSTER) Object.assign(one, { style: STYLES[one.name], look: LOOKS[one.name] });
 
 // Who plays in the far half of an Exhibition, so that the two sides differ.
 export const VISITOR = { outfit: '#e8543f', racket: '#2b2b2b' };
+export const HOME = { outfit: '#f6f6ec', racket: '#5e6acf' }; // as drawn: white, with a blue racket
 
 const channels = (color) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
 const shaded = (color, light) => `#${channels(color).map((c) => Math.min(255, Math.round(c * light)).toString(16).padStart(2, '0')).join('')}`;
 
 // The players are drawn in white with grey-lavender shade and a blue racket. Skin, hair and outlines stay.
-// The men's shorts and short hair are extra paths with named fills, left out for everyone else.
-export const kit_colours = ({ outfit, racket, shorts }) => (color) => {
-  if (!color.startsWith('#')) return shorts ? { shorts, shade: shaded(shorts, 0.82), hair: HAIR }[color] : null;
+// Shorts, hair and headgear are extra paths with named fills, left out for whoever has none.
+export const kit_colours = ({ outfit, racket, shorts, look = {} }) => (color) => {
+  if (!color.startsWith('#')) {
+    const { hair, tail, curls, band, cap, visor } = look;
+    const front = cap ?? visor;
+    return {
+      shorts, shade: shorts && shaded(shorts, 0.82), hair, nape: cap && hair, tail: tail && hair, curls: curls && hair,
+      band: band ?? visor, cap, brim: front && shaded(front, 0.8),
+    }[color] || null;
+  }
   const [r, g, b] = channels(color);
   const max = Math.max(r, g, b);
   const spread = max - Math.min(r, g, b);
@@ -52,30 +95,35 @@ export const kit_colours = ({ outfit, racket, shorts }) => (color) => {
   // White keeps its little differences; the shade stays darker than it.
   const white = max >= 220 && saturation <= 0.14 && r >= b && g >= b;
   if (white || (max >= 140 && saturation <= 0.45 && (blue || saturation < 0.02))) return shaded(outfit, max / 248);
+  if (look.skin && r > g && g > b && saturation > 0.5) return shaded(color, look.skin);
   return color;
 };
 
 // surface picks the set of skills. height and speed are what the ball keeps at its first bounce, as [numerator, denominator].
+// bounce is how the ball sounds on it: rate changes the pitch.
 // ground recolours the court and its surrounds, and note describes the bounce on the court step.
 const hard = {
-  name: 'Hard', note: 'Medium, even bounce', surface: 0, height: [2, 3], speed: [3, 5],
+  name: 'Hard', note: 'Medium, even bounce', surface: 0, height: [2, 3], speed: [3, 5], bounce: { rate: 1, volume: 1 },
   ground: { '#78bf00': '#3f8fd2', '#5f9700': '#2a6aa8', '#6cac00': '#3880c0', '#3f5300': '#17395c' },
+  board: { '#018b5a': '#1f6db5', '#00482f': '#0c2f57' }, dust: '#d4e9fb',
 };
 export const COURTS = {
   hard,
   clay: {
-    name: 'Clay', note: 'Slow, high bounce', surface: 1, height: [37, 50], speed: [1, 2],
+    name: 'Clay', note: 'Slow, high bounce', surface: 1, height: [37, 50], speed: [1, 2], bounce: { rate: 0.8, volume: 0.8 },
     ground: { '#78bf00': '#d9702f', '#5f9700': '#a94f1e', '#6cac00': '#c46228', '#3f5300': '#5c2a0e' },
+    board: { '#018b5a': '#a5451d', '#00482f': '#54200b' }, dust: '#f3b98f',
   },
-  grass: { name: 'Grass', note: 'Fast, low bounce', surface: 2, height: [29, 50], speed: [7, 10] },
-  night: { ...hard, name: 'Hard night', ground: { '#78bf00': '#4a5fd6', '#5f9700': '#0c0722', '#6cac00': '#2b2f7a', '#3f5300': '#0b0820' } },
+  grass: { name: 'Grass', note: 'Fast, low bounce', surface: 2, height: [29, 50], speed: [7, 10], bounce: { rate: 0.9, volume: 0.55 }, dust: '#e2f5a8' },
+  night: { ...hard, name: 'Hard night', night: true, ground: { '#78bf00': '#4a5fd6', '#5f9700': '#0c0722', '#6cac00': '#2b2f7a', '#3f5300': '#0b0820' }, board: { '#018b5a': '#4b3fae', '#00482f': '#191445' } },
 };
 
+// crowd is what the fans of neither player wear, hats how many of them have one, and wall what grows along the walls.
 export const EVENTS = [
-  { name: 'MELBOURNE', court: 'hard' },
-  { name: 'PARIS', court: 'clay' },
-  { name: 'LONDON', court: 'grass' },
-  { name: 'NEW YORK', court: 'night' },
+  { name: 'MELBOURNE', court: 'hard', city: { crowd: ['#ffd34d', '#ffffff', '#46b27a', '#ff9a4d', '#8fd3ff'], hats: 0.4, hat: '#f2d98c' } },
+  { name: 'PARIS', court: 'clay', city: { crowd: ['#f7f1e3', '#e9d9b8', '#ffffff', '#c9d6e8', '#d98c6a'], hats: 0.55, hat: '#fbf6e6', wall: ['#2f6b34', '#e2562f'] } },
+  { name: 'LONDON', court: 'grass', city: { crowd: ['#ffffff', '#f4f4f4', '#e6dcf5', '#cfe3f7', '#f7d9e3'], hats: 0.12, hat: '#ffffff', wall: ['#1f5a2a', '#b48cf0'] } },
+  { name: 'NEW YORK', court: 'night', city: { crowd: ['#ffd23c', '#ff5fa2', '#46d3ff', '#ffffff', '#8c7bff'], hats: 0.2, hat: '#ffd23c' } },
 ];
 
 // The form a player turns up in for one match: how many skills it moves, and by how much.

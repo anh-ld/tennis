@@ -117,11 +117,11 @@ test('two copies of a shape take their own colours, and skin and hair stay as th
   assert.deepEqual(painted(movie), drawn);
 });
 
-test('only a man is drawn with the shorts and short hair, in every pose', () => {
-  const NAMED = ['shorts', 'shade', 'hair'];
+test('shorts, hair and headgear are drawn only for who has them, in every pose', () => {
+  const NAMED = ['shorts', 'shade', 'hair', 'nape', 'curls', 'tail', 'band', 'cap', 'brim'];
   const poses = Object.values(game.shapes).filter(({ paths }) => paths.some((p) => NAMED.includes(p.fill)));
   assert.equal(poses.length, 180);
-  for (const { paths } of poses) assert.ok(paths.some((p) => p.fill === 'shorts') && paths.some((p) => p.fill === 'hair'));
+  for (const { paths } of poses) for (const name of NAMED) assert.ok(paths.some((p) => p.fill === name), name);
   const drawn = (kit) => {
     const movie = new Movie(game, 253, { scripts: { 253: stopAt(1) } });
     if (kit) [...movie.root._children.values()][0].colour = recolour(kit_colours(kit));
@@ -131,7 +131,12 @@ test('only a man is drawn with the shorts and short hair, in every pose', () => 
   const [man, woman, original] = [drawn({ ...kit, shorts: '#ffffff' }), drawn(kit), drawn()];
   assert.equal(woman.length, original.length);
   assert.deepEqual(man.slice(0, woman.length), woman);
-  assert.deepEqual(man.slice(woman.length), ['#ffffff', '#d1d1d1', '#3a2616']);
+  assert.deepEqual(man.slice(woman.length), ['#ffffff', '#d1d1d1']);
+  const look = (it) => drawn({ ...kit, look: it }).slice(woman.length);
+  assert.deepEqual(look({ hair: '#101010', tail: true, band: '#ff0000' }), ['#101010', '#101010', '#ff0000']);
+  assert.deepEqual(look({ hair: '#101010', cap: '#ffffff' }), ['#101010', '#101010', '#ffffff', '#cccccc']);
+  assert.equal(drawn({ ...kit, look: { skin: 0.5 } }).length, woman.length);
+  assert.notDeepEqual(drawn({ ...kit, look: { skin: 0.5 } }), woman);
   assert.ok([...woman, ...original].every((c) => c.startsWith('#')));
 });
 
@@ -141,4 +146,22 @@ test('a colour is worked out only once', () => {
   colour('#000000');
   colour('#000000');
   assert.equal(calls, 1);
+});
+
+test('smooth motion draws a clip on its way, unless it jumped, and is off by default', () => {
+  const at = (smooth, move, part) => {
+    const movie = new Movie(game, 253, { scripts: { 253: stopAt(1) } });
+    movie.settings.smooth = smooth;
+    movie.step();
+    const [child] = movie.root._children.values();
+    const from = child._m[4];
+    child._m = [...child._m];
+    child._m[4] += move;
+    const xs = [];
+    globalThis.Path2D = class { addPath() {} };
+    const ctx = new Proxy({ canvas: { width: 1, height: 1 }, setTransform: (...m) => xs.push(m[4]) }, { get: (o, k) => o[k] ?? (() => {}), set: () => true });
+    movie.draw(ctx, 1, 0, 0, part);
+    return Math.round(xs[1] - from);
+  };
+  assert.deepEqual([at(true, 20, 0), at(true, 20, 0.5), at(true, 20, 1), at(true, 200, 0.5), at(false, 20, 0.5)], [0, 10, 20, 200, 20]);
 });
