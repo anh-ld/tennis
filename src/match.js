@@ -1,11 +1,14 @@
 // The match: rules, ball physics and computer player.
 // Ported function by function from the original (reference/scripts/282-frame_1.as), quirks included.
 // State lives on the clip `t`, as it did in Flash.
+import { call_game, call_score } from './umpire.js';
 import { createBrain, LEVELS } from './brain.js';
 import { createMarks } from './marks.js';
-import { recolour } from './player.js';
-import { COURTS, EVENTS, HOME, kit_colours, VISITOR } from './players.js';
+import { createFigure } from './figures.js';
+import { multiply, recolour } from './player.js';
+import { COURTS, EVENTS, HOME, VISITOR } from './players.js';
 import { score_strip } from './pages.js';
+import { paint_ball, paint_ball_shadow, paint_surface } from './court.js';
 import { createStadium } from './stadium.js';
 import { createTv } from './tv.js';
 
@@ -36,15 +39,19 @@ const SND_APPLAUSE_MATCH = 1, SND_APPLAUSE_POINT = 2, SND_HIT = 3, SND_BOUNCE = 
 const HOT = recolour(() => '#ffc46b'); // the trail of a serve or smash
 const SPINNING = recolour(() => '#a8ecff'); // the trail of a shot with a lot of spin
 const MUCH_SPIN = 8;
-// What each celebration does to the winner's picture, by the steps since it began.
+// What each celebration does to the winner's figure, by the steps since it began.
 const CHEERS = {
   jump: (n) => ({ up: 22 * Math.abs(Math.sin(n * 0.24)) }),
   fist: (n) => (n % 30 < 14 ? { up: 7 * Math.abs(Math.sin(n * 0.45)), tall: 1 + 0.05 * Math.sin(n * 0.9) } : {}),
-  spin: (n) => (n < 42 ? { up: 5, wide: Math.cos(n * 0.3) || 0.01 } : {}),
-  bow: (n) => ({ tall: 1 - 0.22 * Math.max(0, Math.sin(n * 0.12)) }),
-  point: (n) => ({ tall: 1 + 0.08 * Math.max(0, Math.sin(n * 0.15)), wide: Math.floor(n / 20) % 2 ? -1 : 1 }),
-  dance: (n) => ({ side: 9 * Math.sin(n * 0.3), up: 5 * Math.abs(Math.sin(n * 0.3)), wide: Math.floor(n / 10) % 2 ? -1 : 1 }),
+  spin: (n) => (n < 42 ? { up: 5, turn: n * 0.3 } : {}),
+  bow: (n) => ({ bow: Math.max(0, Math.sin(n * 0.12)) }),
+  point: (n) => ({ tall: 1 + 0.08 * Math.max(0, Math.sin(n * 0.15)), turn: 0.7 * Math.sin(n * 0.16) }),
+  dance: (n) => ({ side: 9 * Math.sin(n * 0.3), up: 5 * Math.abs(Math.sin(n * 0.3)), turn: 0.8 * Math.sin(n * 0.3) }),
 };
+const FEET = 9; // how far below its origin a player's drawing stands
+const signs_of = ({ name, boards }) => [name, ...boards]; // an exhibition is played in the city known for the court
+const FLIP = 8; // steps the score takes to flip over
+const BRUSH = 7, SHAKE = 24; // how closely over the net a ball makes it shake, and for how many steps
 const NEAR_MISS = 25, ROAR_AFTER = 7; // court units, shots
 const LEFT = 37, UP = 38, RIGHT = 39, DOWN = 40, SPACE = 32;
 
@@ -59,6 +66,26 @@ function match(t, movie) {
   const marks = createMarks({ surface: court.surface, effects });
   const long_shadows = modern && effects && !court.night;
   const sun = () => (long_shadows && t.gpoint ? Math.min(5, t.gpoint[0] + t.gpoint[1]) : 0);
+  // Players cast their own shape on the court from their feet, away from the sun on the left, in place of the original's
+  // disc. The sun sinks from game to game. The lamps of a night match make a short shadow.
+  const figures = players.map((mc, i) => createFigure(mc, t._parent.players[i].outfit ? t._parent.players[i] : [HOME, VISITOR][i], i === 0, court.ground?.['#78bf00'] ?? '#78bf00', modern && effects ? mcBall : null));
+  players.forEach((mc, i) => { mc.instead = figures[i].paint; });
+  if (modern && effects) shadows.forEach((shadow, n) => {
+    for (const disc of shadow._children.values()) disc._visible = false;
+    shadow.paint = (ctx, world) => {
+      if (!players[n]._visible) return;
+      const reach = court.night ? 0.45 : 0.75 + 0.1 * sun();
+      const feet = multiply(world, [1, 0, 0, 1, 0, FEET * players[n]._m[3]]);
+      ctx.setTransform(...multiply(feet, [1, 0, 0, 0.36, 2, -2]));
+      const dark = ctx.createRadialGradient(0, 0, 0, 0, 0, 19);
+      dark.addColorStop(0.2, '#0a103088');
+      dark.addColorStop(1, '#0a103000');
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = dark;
+      ctx.fillRect(-19, -19, 38, 38);
+      figures[n].shadow(ctx, multiply(feet, [1, 0, -reach, 0.42, 0, 0]), '#0a103078');
+    };
+  });
   const play = (id, volume, heard) => movie.onSound(id, { loops: 1, stop: false, volume, ...heard });
   // Where a sound comes from. The original's were all in the middle.
   const pan_of = (x) => Math.max(-0.7, Math.min(0.7, x / COURT_W / 2));
@@ -465,10 +492,6 @@ function match(t, movie) {
     mc._xscale = 60 * per * mc.build[0] * mc.hand;
     shadows[n]._x = mc._x;
     shadows[n]._y = mc._y;
-    if (!long_shadows) return;
-    // The sun sinks from game to game.
-    shadows[n]._xscale = 100 + 12 * sun();
-    shadows[n]._x += 2.6 * sun();
   }
 
   function init_ball() {
@@ -698,20 +721,36 @@ function match(t, movie) {
   }
 
   // A winner's own celebration, played over the original pose until the next point sets the player again.
-  const joy = [0, 0];
+  const joy = [0, 0], weary = [0, 0];
   function celebrate() {
     players.forEach((mc, i) => {
       const happy = (mc.stat === PS_AFTER || tv?.on()) && mc._currentframe === mc._sprite.labels.win;
       joy[i] = happy ? joy[i] + 1 : 0;
+      // Between the points: glad or sorry about the last one, and out of breath after a long one.
+      weary[i] = t.play_result ? Math.max(0, weary[i] - 0.006) : Math.max(weary[i] - 0.004, Math.min(1, (t.rally_cnt - 5) / 12));
+      const mood = t.play_winner < 0 || tv?.on() ? undefined : t.play_winner === i ? 'fist' : 'lose';
+      mc.act = movie.settings.effects ? { mood, weary: Math.max(0, weary[i]) } : null;
       const cheer = CHEERS[mc.look.cheer];
       if (!happy || !cheer || !movie.settings.effects) return;
-      const { up = 0, wide = 1, tall = 1, side = 0 } = cheer(joy[i]);
+      const { up = 0, tall = 1, side = 0, ...act } = cheer(joy[i]);
+      mc.act = act;
       player_position(i);
       mc._x += side;
       mc._y -= up;
-      mc._xscale = 60 * mc.build[0] * mc.hand * wide;
+      mc._xscale = 60 * mc.build[0] * mc.hand;
       mc._yscale = 60 * mc.build[1] * tall;
     });
+  }
+
+  // A ball that brushes the net makes it shake. Only the picture moves.
+  let shaking = 0, was_vy = 0;
+  function shake_net() {
+    const crossed = mcBall.moving === 1 && was_vy * mcBall.vy < 0 && Math.abs(mcBall.vh - NET_H) < BRUSH;
+    was_vy = mcBall.vy;
+    if (crossed) shaking = SHAKE;
+    if (!shaking) return;
+    shaking--;
+    mcNet._y = SCREEN_OY + 2.6 * (shaking / SHAKE) * Math.sin(shaking * 1.4);
   }
 
   const path = []; // where the ball was drawn in the last steps, newest first
@@ -745,6 +784,7 @@ function match(t, movie) {
     return mcBall.side === 0 ? ball_outside(-COURT_W, COURT_W, -COURT_H, 0) : ball_outside(-COURT_W, COURT_W, 0, COURT_H);
   }
 
+  const say = (text) => { if (modern) movie.onSay(text); };
   function set_result(res) {
     if (t.play_result > 0) return;
     t.play_result = res;
@@ -758,9 +798,11 @@ function match(t, movie) {
           t.play_winner = t.receiver;
           stats[t.server].faults++;
         }
+        say(t.fault_cnt === 1 ? 'Fault' : 'Double fault');
         mcMes.gotoAndStop('mes');
         break;
       case RESULT_OUT:
+        say('Out');
         mcMes.mes_txt = 'OUT';
         t.play_winner = mcBall.side === 0 ? 1 : 0;
         mcMes.gotoAndStop('mes');
@@ -796,6 +838,14 @@ function match(t, movie) {
     movie.onCrowd('level', level);
   }
 
+  // A heartbeat at match point.
+  let beating = false;
+  function heartbeat() {
+    if (stadium.match_point() === beating) return;
+    beating = !beating;
+    movie.onMood(beating ? 'heart' : '');
+  }
+
   function start_score() {
     const { play_winner, point, pname, server, receiver } = t;
     if (play_winner < 0) {
@@ -811,6 +861,7 @@ function match(t, movie) {
       else if (Math.abs(point[0] - point[1]) > 1) {
         t.game_winner = play_winner;
         t.gpoint[play_winner]++;
+        say(call_game(pname[play_winner], t.gpoint[play_winner] >= 3 && Math.abs(t.gpoint[0] - t.gpoint[1]) > 1));
         mcMes.mes_txt = `Game won by ${pname[play_winner]}`;
         mcMes.gotoAndStop('game');
         if (modern) movie.onCrowd('roar');
@@ -828,6 +879,7 @@ function match(t, movie) {
       t.score_txt = `${pname[server]} ${score} ${pname[receiver]}`;
       mcMes.mes_txt = score;
     }
+    say(call_score([point[server], point[receiver]], pname[server], pname[receiver]));
     mcMes.gotoAndStop('score');
     players[1].gotoAndStop(play_winner === 1 ? 'win' : 'lose');
     players[1].stat = PS_AFTER;
@@ -847,6 +899,7 @@ function match(t, movie) {
       t.score_txt = '';
       if (gpoint[0] > gpoint[1]) {
         t.match_winner = 0;
+        if (modern) movie.onMood('fanfare');
         mcMes.gotoAndStop('win');
       } else {
         t.match_winner = 1;
@@ -884,27 +937,46 @@ function match(t, movie) {
   mcNet._y = SCREEN_OY;
   t.pname = [...t._parent.pname];
   const { ground } = t._parent.court;
-  t.mcScore.paint = (ctx, world) => score_strip(ctx, world, t.score_txt);
+  // The score flips over when it changes.
+  const score = { old: '', now: '', since: FLIP };
+  function flip_score() {
+    score.since++;
+    if (t.score_txt === score.now) return;
+    Object.assign(score, { old: score.now, now: t.score_txt, since: score.now && effects ? 0 : FLIP });
+  }
+  t.mcScore.paint = (ctx, world, part) => {
+    const turn = (score.since + part - 1) / FLIP;
+    score_strip(ctx, world, turn < 0.5 ? score.old : t.score_txt, movie.settings.serve_board ? 171 : 10, turn);
+  };
   const dust = recolour(() => court.dust);
   const chalk = recolour(() => '#ffffff');
   t.mcStep0.colour = t.mcStep1.colour = dust;
   const stadium = createStadium({
-    t, court, effects, sun, city: event?.city, sign: event?.name ?? 'TENNIS GAME',
+    t, court, effects, sun, city: event?.city, signs: signs_of(event ?? EVENTS.find((it) => COURTS[it.court] === court)),
     kits: [HOME, VISITOR].map((kit, i) => t._parent.players[i].outfit ?? kit.outfit),
   });
+  const lines = movie.game.shapes[t.mcGround._id].paths.filter(({ stroke }) => stroke);
   t.mcStadium.paint = (ctx, world) => {
+    if (effects) paint_surface(ctx, world, court, lines);
     marks.paint(ctx, world);
     stadium.paint(ctx, world);
   };
+  if (effects) {
+    for (const round of mcBallShadow._children.values()) round._visible = false;
+    mcBallShadow.paint = (ctx, world) => paint_ball_shadow(ctx, world, mcBall.vh);
+    mcBall.paint = (ctx, world) => {
+      ctx.save();
+      paint_ball(ctx, world, (mcBall._x + mcBall._y) / 9);
+      ctx.restore();
+    };
+  }
   t.onUnload = () => { if (modern) movie.onCrowd('level', 0); };
   t.mcOver.paint = stadium.paint_over;
   if (tv) t.mcTv.paint = tv.paint;
   for (let i = 0; i < 5; i++) t[`mcHud${i}`]._visible = movie.settings.serve_board;
-  if (ground) t.mcGround.colour = mcNet.colour = recolour((color) => ground[color] ?? color);
+  if (ground) t.mcGround.colour = mcNet.colour = recolour((color) => (color in ground ? ground[color] : color));
   players.forEach((mc, i) => {
-    const { skills, trait = {}, left, outfit, racket, shorts, look = {} } = t._parent.players[i];
-    const kit = outfit ? { outfit, racket, shorts, look } : i === 1 && VISITOR;
-    if (kit) mc.colour = recolour(kit_colours(kit));
+    const { skills, trait = {}, left, look = {} } = t._parent.players[i];
     mc.trait = trait;
     mc.hand = left ? -1 : 1;
     mc.look = look;
@@ -937,6 +1009,7 @@ function match(t, movie) {
     tv?.step();
     if (tv?.on()) {
       if (!tv.replaying()) celebrate();
+      else players.forEach((mc) => { mc.act = null; });
       draw_trail();
       stadium.step();
       return;
@@ -948,8 +1021,13 @@ function match(t, movie) {
     move_ball();
     celebrate();
     draw_trail();
+    if (modern && effects) shake_net();
+    flip_score();
     mark_court();
-    if (modern) crowd_murmurs();
+    if (modern) {
+      crowd_murmurs();
+      heartbeat();
+    }
     stadium.step();
   };
   t.onKeyDown = (code) => { keydata[code] = true; };

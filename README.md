@@ -1,6 +1,6 @@
 # Tennis Game (HTML5)
 
-A private HTML5 port of the Flash tennis game at [freetennis.org](https://freetennis.org/), with 16 recent players, three courts and a Grand Slam season. It reuses the original art, sounds and rules, which belong to GAMEDESIGN, so it is for learning only and must not be published.
+A private HTML5 port of the Flash tennis game at [freetennis.org](https://freetennis.org/), with 16 recent players, three courts and a Grand Slam season. The rules, the sounds, the ball's physics, the timing and the court's lines are ported from the original by GAMEDESIGN, and it uses the names of real players and brands, so it is for learning only and must not be published. The drawings (but for a few plain shapes) are new, and the fonts are free ones.
 
 ## Play
 
@@ -19,12 +19,14 @@ The title offers an Exhibition match with your own skills, a Tournament and a Gr
 - **Form**: before every Tournament or season match both players turn up On fire, Good, Normal or on an Off day, for that match only. It raises or lowers a few skills, and the board under the bracket says which. The less stable a player, the more often they stray from Normal. Exhibition has no form.
 - **Stats**: the small board at the top left shows the last serve's speed and the shots in the rally. After each game a board at the bottom gives aces, double faults, winners, fastest serve and the longest rally, counted over the whole match. An ace is a serve that wins the point untouched, and a winner is any other shot that does.
 - **Opponent**: Easy, Normal or Hard, on the settings. Easy is the original computer, which aims mostly at random. The others pick each shot by its chance to win the point: the open court, your weaker stroke, a drop shot when you stand far back, a lob when you are at the net. Each player has a style. They also learn where you like to hit and serve, so change your habits. They run and hit by the same rules as you, and aim worse when stretched, rushed or tired, which is how to beat them.
-- **Stadium**: fans in both players' colours follow the ball, jump for a point and make a wave after a game. Line judges call faults and outs. Wide windows show the side stands. They hush for a serve, gasp at a near miss and roar after a long rally. Each Grand Slam city has its own crowd, and New York its floodlights. At match point the edges go darker and cameras flash.
+- **Stadium**: simple fans in both players' colours sit still and faded during a point, so that the ball stands out. They jump for a point and make a wave after a game. Ball kids at the back walls call faults and outs. Wide windows show the side stands. They hush for a serve, gasp at a near miss and roar after a long rally. Each Grand Slam city has its own crowd and sponsors on the walls (`boards` under `EVENTS` in `src/players.js`), and New York its floodlights. At match point the edges go darker and phones light up.
 - **Court**: clay keeps the ball marks and slides of the match, grass wears out at the baselines, and the shadows grow from game to game.
 - **Television**: a match between two computer players runs behind the title. A VS card introduces a Tournament or season match, with both forms and your past results. After each game the last point plays again in slow motion, and then come a shot map and the momentum. Space goes on at any moment.
+- **Tournament**: the other matches are played out as well, with their scores on the bracket and in the newspaper. A season is saved before every match, so GRAND SLAM on the title offers to go on with it. Whoever you met last in a season does better in the next draw, to meet you again.
+- **Sound**: the umpire calls the score with a voice of your computer, if it has an English one. Tournament screens, match points and wins have music made in code.
 - **Newspaper**: a front page after every match, with any record, challenge or outfit you just earned.
 - **Trophies**: on the title. Grand Slam titles, records, rivals, the challenge of the day, and outfits to earn and wear. An outfit only changes colours. Exhibitions do not count, because you set the skills yourself. The browser remembers it all under `tennis-career`.
-- **Settings**: on the title. The opponent, music and sound volume, effects (ball trail, bounce dust, chalk from the lines, clay at the feet, hit spark, moving fans, marks on the court; drawing only) the serve board, and smooth motion. That draws at the screen's full speed but shows everything up to 1/30 of a second late, so it is off at first. The browser remembers them.
+- **Settings**: on the title. The opponent, music and sound volume, the umpire's voice, effects (moving screens, ball trail, bounce dust, chalk from the lines, clay at the feet, hit spark, moving fans, marks on the court; drawing only) the serve board, and smooth motion. That draws at the screen's full speed but shows everything up to 1/30 of a second late, so it is off at first. The browser remembers them.
 
 ## Change things
 
@@ -42,14 +44,23 @@ The title offers an Exhibition match with your own skills, a Tournament and a Gr
 | Pictures of the title, VS card, newspaper and trophy room | `src/pages.js`, in the scoreboard style of `src/boards.js` |
 | Replay, shot map and momentum | `src/tv.js` |
 | The match behind the title, and the bot that plays it | `src/demo.js` and `src/bot.js` |
+| How the players look | `src/hero.js`, with each one's hair, headgear and build under `LOOKS` in `src/players.js` |
+| The 3D shapes, light and shade they are built from | `src/shapes3d.js` |
+| How they stand, run and swing | `src/poses.js` |
+| Players and their shadows in the match | `src/figures.js` |
+| Court surface, ball and its shadow | `src/court.js` |
+| The stadium behind the menus | `src/backdrop.js` |
 | Ball marks, slides and worn grass | `src/marks.js` |
+| Results of the other matches, a rival's strength and the check of a saved season | `src/draw.js` |
+| Umpire's words and voice | `src/umpire.js` |
+| Music made in code | `src/band.js` |
 | Crowd sounds, made without sound files | `src/crowd.js`, and `crowd_reacts` and `crowd_murmurs` in `src/match.js` |
-| Stands, fans, umpire, judges and ball kids | `src/stadium.js` |
+| Stands, fans, umpire and ball kids | `src/stadium.js` |
 | Shot and running speeds | the `players.forEach` block near the end of `src/match.js` |
 | Scoring | `start_score` and `after_game_winner` in `src/match.js` |
 | Screens, bracket and ending | `src/screens.js` |
 | Look of the added screens | shapes, sprites and fields numbered 400 and up in `assets/game.json`. They share one look: navy boards with a white edge, yellow dot letters, rows of lights |
-| Shared look: navy boards, the logo's letters, cells to pick from | `src/boards.js`. A field in `assets/game.json` with `logo` is drawn in those letters, or flat for a board if it says `plain`. Labels are in Lilita One and the newspaper is in Barlow Condensed (both free, licences beside them in `assets/`) |
+| Shared look: navy boards, the logo's letters, cells to pick from | `src/boards.js`. A field in `assets/game.json` with `logo` is drawn in those letters, or flat for a board if it says `plain`. Letters are in Lilita One, the yellow dots in Doto and the newspaper in Barlow Condensed (all free, licences beside them in `assets/`) |
 | Settings and their defaults | `src/settings.js`, and `settings_screen` in `src/screens.js` |
 | Stadium and dust colours of a court | `walls` and `dust` in `COURTS` in `src/players.js` |
 | Sounds | replace the file in `assets/`, and set its `skip` and `length` in seconds under `sounds` in `assets/game.json` (`music` puts it on the music volume) |

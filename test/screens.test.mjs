@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { load_career } from '../src/career.js';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Movie } from '../src/player.js';
@@ -339,18 +340,39 @@ test('a season without a title returns to the title screen', () => {
   assert.equal(g.screen(), 'title');
 });
 
-test('quitting a season starts the next one afresh', () => {
+test('a season you left waits for you, and a new one starts afresh', () => {
   const g = season(4);
-  for (let round = 0; round < 4; round++) play(g, 0);
-  g.run(1);
-  g.space();
-  g.click(282, 281);
-  assert.equal(g.screen(), 'title');
-  g.run(1);
-  g.enter(400);
-  g.run(1);
-  g.click(316, 283);
-  assert.equal(g.child(337).event_txt, 'MELBOURNE - HARD  1/4     TITLES 0');
+  for (let round = 0; round < 5; round++) play(g, 0);
+  const at = (match) => [match.event_txt, match.match_txt, match.vs_txt];
+  const before = at(g.child(337));
+  const saved = load_career(() => ({ getItem: () => JSON.stringify(g.movie.career) }));
+  // Another visit.
+  const next = start(9, { career: saved });
+  next.enter(400);
+  assert.equal(next.screen(), 'resume');
+  next.run(1);
+  next.press_space();
+  assert.deepEqual(at(next.child(337)), before);
+  assert.deepEqual(next.root.rounds, g.root.rounds);
+  play(next, 0);
+  assert.equal(next.child(337).match_txt, 'SEMI FINAL');
+  next.run(1);
+  next.space();
+  next.click(282, 281);
+  next.run(1);
+  next.enter(400);
+  next.run(1);
+  next.press(next.child(627).mcNew, 100, 20);
+  assert.equal(next.screen(), 'tournament_init');
+  next.run(1);
+  next.click(316, 283);
+  assert.equal(next.child(337).event_txt, 'MELBOURNE - HARD  1/4     TITLES 0');
+});
+
+test('a finished season does not wait', () => {
+  const g = season(2);
+  for (let event = 0; event < 4; event++) play(g, 1);
+  assert.equal(g.movie.career.season, null);
 });
 
 test('a tournament after a season ends after its one event', () => {
@@ -391,10 +413,7 @@ test('hovering a player shows their set for the chosen court, stability, ratings
     assert.deepEqual(shown(select), [...nadal.sets[surface], nadal.stability]);
     assert.deepEqual([0, 1, 2].map((i) => select.mcBoard[`mcRating${i}`].txt), [8, 10, 8]);
     assert.equal(chosen(select), surface);
-    assert.equal(select.mcFigure._visible, true);
-    assert.ok(select.mcFigure._m[0] < 0); // left-handed
-    g.run(30);
-    assert.equal(select.mcFigure._currentframe, 9); // one swing, then still
+    assert.equal(select.figure.player, nadal);
     assert.equal(select.trait_txt, 'Left-handed');
   }
 });
@@ -600,6 +619,7 @@ test('the settings screen changes and shows each setting, keeps the music on, an
   g.press(screen.mcSound, 2);
   g.press(screen.mcEffects);
   g.press(screen.mcServe);
+  g.press(screen.mcUmpire);
   assert.equal(settings.opponent, 'normal');
   const levels = [6 + 10, 90, 150].map((x) => {
     g.press(screen.mcOpponent, x);
@@ -607,8 +627,8 @@ test('the settings screen changes and shows each setting, keeps the music on, an
   });
   assert.deepEqual(levels, ['easy', 'normal', 'hard']);
   assert.deepEqual([0, 1, 2].map((i) => !!screen.mcOpponent[`mcLevel${i}`].colour), [true, true, false]);
-  assert.deepEqual(settings, { music: 5, sound: 0, effects: false, serve_board: false, opponent: 'hard', smooth: false });
-  assert.deepEqual([screen.mcMusic.num_txt, screen.mcSound.num_txt, saves], [5, 0, 7]);
+  assert.deepEqual(settings, { music: 5, sound: 0, umpire: false, effects: false, serve_board: false, opponent: 'hard', smooth: false });
+  assert.deepEqual([screen.mcMusic.num_txt, screen.mcSound.num_txt, saves], [5, 0, 8]);
   g.press(screen.mcEffects);
   assert.equal(settings.effects, true);
   assert.ok(!g.cues.includes('stop 13'));
@@ -662,6 +682,25 @@ test('the VS card comes between the bracket and the match, and the front page af
   g.press_space();
   assert.equal(g.screen(), 'tournament');
   assert.equal(g.root.kaisen, 1);
+});
+
+test('the umpire calls the score, and the music follows the match', () => {
+  const said = [], moods = [];
+  const g = versus({ onSay: (text) => said.push(text), onMood: (name) => moods.push(name) });
+  g.press_space();
+  const match = g.child(282);
+  Object.assign(match, { gpoint: [2, 0], point: [3, 0] });
+  g.run(1);
+  assert.deepEqual(moods.slice(-3), ['groove', '', 'heart']);
+  match.play_winner = 0;
+  match.start_score();
+  assert.equal(said.at(-1), 'Game, set and match, Alcaraz');
+  g.run(1);
+  g.press_space();
+  assert.equal(moods.at(-1), 'fanfare');
+  g.run(1);
+  g.press_space();
+  assert.equal(moods.at(-1), 'groove');
 });
 
 test('an exhibition gets a front page but no VS card, and does not count', () => {

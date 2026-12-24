@@ -4,7 +4,7 @@ import { COURTS } from '../src/players.js';
 import { createStadium } from '../src/stadium.js';
 
 const match = (change) => ({ play_result: 0, play_winner: -1, rally_cnt: 0, gpoint: [0, 0], point: [0, 0], mcMes: { _currentframe: 1 }, ...change });
-const stadium = (t, effects = true) => createStadium({ t, effects, court: COURTS.clay, kits: ['#ffffff', '#e8543f'], sign: 'PARIS' });
+const stadium = (t, effects = true) => createStadium({ t, effects, court: COURTS.clay, kits: ['#ffffff', '#e8543f'], signs: ['PARIS', 'A', 'B', 'C'] });
 const run = (place, steps) => { for (let i = 0; i < steps; i++) place.step(); };
 const up = (place, fan_of) => Math.max(...place.fans.filter((fan) => fan.fan_of === fan_of).map(place.rise));
 
@@ -21,6 +21,12 @@ test('fans of the player who won the point jump, and the other fans stay down', 
   assert.equal(up(place, 0), 0);
 });
 
+test('nobody in the stands moves during a point, however long or important', () => {
+  const place = stadium(match({ rally_cnt: 30, gpoint: [2, 0], point: [3, 0] }));
+  run(place, 50);
+  assert.ok(place.fans.every((fan) => place.rise(fan) === 0 && !fan.flash));
+});
+
 test('a won game starts a wave that passes and ends', () => {
   const t = match();
   const place = stadium(t);
@@ -33,7 +39,7 @@ test('a won game starts a wave that passes and ends', () => {
   assert.ok(place.fans.every((fan) => place.rise(fan) === 0));
 });
 
-test('the judges call a fault and an out ball, but not a winner', () => {
+test('the ball kids call a fault and an out ball, but not a winner', () => {
   const calls = [1, 2, 3].map((play_result) => {
     const t = match();
     const place = stadium(t);

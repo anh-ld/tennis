@@ -6,7 +6,7 @@ const storage = (text = null) => () => ({ getItem: () => text, setItem: (_, save
 
 test('settings come back as saved', () => {
   const place = storage();
-  const settings = { music: 0, sound: 7, effects: false, serve_board: false, opponent: 'hard', smooth: true };
+  const settings = { music: 0, sound: 7, umpire: false, effects: false, serve_board: false, opponent: 'hard', smooth: true };
   save_settings(place, settings);
   assert.deepEqual(load_settings(place), settings);
 });

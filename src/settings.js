@@ -1,5 +1,5 @@
 // What the player can change on the settings screen. Volumes go from 0 to 10.
-export const DEFAULTS = { music: 10, sound: 10, effects: true, serve_board: true, opponent: 'normal', smooth: false };
+export const DEFAULTS = { music: 10, sound: 10, umpire: true, effects: true, serve_board: true, opponent: 'normal', smooth: false };
 // The computer's strength. Easy is the original one.
 export const OPPONENTS = ['easy', 'normal', 'hard'];
 const KEY = 'tennis-settings';

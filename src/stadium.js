@@ -1,11 +1,16 @@
-// The stadium around the court: stands, fans, umpire, judges and ball kids. Drawing only: nothing in the match reads
+// The stadium around the court: stands, fans, umpire and ball kids. Drawing only: nothing in the match reads
 // it, and it draws from its own random numbers, so that matches play the same with or without it.
+import { paint_hero } from './hero.js';
+import { CREW } from './poses.js';
+
 const ROWS = 17, ROW = 24, SEAT = 21; // rows a side, and the space between rows and seats
-const SKIN = ['#f3cfa6', '#e0ac78', '#b97a4b', '#7d4e2d'], HAIR = ['#2b1a10', '#5a3a1c', '#c79a4b', '#1b1b22'];
+const SKIN = ['#f0c8a0', '#d9a676', '#a86f45', '#74492c'], HAIR = ['#2b1a10', '#5a3a1c', '#b08a48', '#1b1b22'];
 const SHIRTS = ['#f4f4f4', '#ffd34d', '#7fc4ff', '#ff8f7a', '#c9b6ff', '#9fe08a'];
 const GAME_WON = 19; // from this frame on the message clip shows a game or match won
-const LONG_RALLY = 8;
-
+const SHARP = 1.3, FADE = 0.52; // the stands are painted with so many pixels a unit on every screen, and faded, so that the eye stays on the ball
+const FAN_W = 20, FAN_H = 34;
+const CHEER_STEP = 3; // steps between two pictures of a cheering crowd
+const ROOM = 70; // the side of a picture of one of the crew
 const seeded = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const pick = (list, random) => list[Math.floor(random() * list.length)];
 const shade = (color, light) => `#${[1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(color.slice(i, i + 2), 16) * light)).toString(16).padStart(2, '0')).join('')}`;
@@ -19,7 +24,11 @@ function seat_fans(kits, random, { crowd = SHIRTS, hats = 0, hat }) {
     if (random() < 0.07) return; // an empty seat
     const roll = random();
     const fan_of = roll < 0.4 ? 0 : roll < 0.7 ? 1 : -1;
-    fans.push({ x, y, side, size, fan_of, shirt: fan_of < 0 ? pick(crowd, random) : kits[fan_of], skin: pick(SKIN, random), hair: pick(HAIR, random), beat: random() * 6.3, flag: fan_of >= 0 && random() < 0.16, flash: 0, hat: random() < hats ? hat : null });
+    const cap = random() < hats ? hat : random() < 0.12 ? pick(crowd, random) : undefined;
+    fans.push({
+      x, y, side, size, fan_of, shirt: kits[fan_of] ?? pick(crowd, random), skin: pick(SKIN, random), top: cap ?? pick(HAIR, random),
+      beat: random() * 6.3, flag: fan_of >= 0 && random() < 0.16, phone: random() < 0.25, flash: 0,
+    });
   };
   for (const side of [-1, 1]) {
     for (let row = ROWS - 1; row >= 0; row--) {
@@ -30,15 +39,16 @@ function seat_fans(kits, random, { crowd = SHIRTS, hats = 0, hat }) {
   return fans;
 }
 
-export function createStadium({ t, court, kits, sign, effects, city = {}, sun = () => 0 }) {
+export function createStadium({ t, court, kits, signs, effects, city = {}, sun = () => 0 }) {
   const random = seeded(77);
   const fans = seat_fans(kits, random, city);
   const { night } = court;
   const [light, dark] = court.walls;
-  // Standing around the court. Judges stand on the lines and call; kids crouch by the net.
+  // Ball kids, as at the big tournaments: one in each corner at the back wall, who also call, and two crouching by the net.
+  // The two at the top stand on either side of the score.
   const crew = [
-    { kind: 'judge', x: 72, y: 122 }, { kind: 'judge', x: 528, y: 122 }, { kind: 'judge', x: 22, y: 486 }, { kind: 'judge', x: 578, y: 486 },
-    { kind: 'kid', x: 78, y: 296 }, { kind: 'kid', x: 519, y: 318 }, { kind: 'umpire', x: 549, y: 292 },
+    { kind: 'back', x: 153, y: 50 }, { kind: 'back', x: 505, y: 50 }, { kind: 'back', x: 22, y: 592 }, { kind: 'back', x: 578, y: 592 },
+    { kind: 'kid', x: 42, y: 300 }, { kind: 'kid', x: 566, y: 336 }, { kind: 'umpire', x: 549, y: 292 },
   ];
   let clock = 0, cheer = 0, cheer_for = -1, wave = -1, call = 0, was = '';
 
@@ -56,15 +66,14 @@ export function createStadium({ t, court, kits, sign, effects, city = {}, sun = 
       was = now;
     }
     if (!effects) return;
-    const chance = match_point() ? 0.6 : cheer ? 0.15 : 0;
-    if (random() < chance) pick(fans, random).flash = 4;
+    if (cheer && random() < 0.1) pick(fans, random).flash = 4;
     for (const fan of fans) if (fan.flash) fan.flash--;
   }
 
   // Someone is one point from the match.
   const match_point = () => [0, 1].some((i) => t.gpoint[i] >= 2 && t.gpoint[i] > t.gpoint[1 - i] && t.point[i] >= 3 && t.point[i] > t.point[1 - i]) && t.play_winner < 0;
 
-  // How far a fan is out of the seat, from 0 to 1.
+  // How far a fan is out of the seat, from 0 to 1. They sit still during a point.
   function rise(fan) {
     if (!effects) return 0;
     const hop = Math.abs(Math.sin(clock * 0.35 + fan.beat));
@@ -73,23 +82,9 @@ export function createStadium({ t, court, kits, sign, effects, city = {}, sun = 
       return Math.max(0, 1 - Math.abs(along - wave * 16) / 90);
     }
     if (cheer) return fan.fan_of === cheer_for ? 0.35 + 0.65 * hop : fan.fan_of < 0 ? 0.3 * hop : 0;
-    return t.rally_cnt >= LONG_RALLY && !t.play_result ? 0.14 * hop : 0;
+    return 0;
   }
 
-  // Small pictures, drawn once for each look and size.
-  let pictures = new Map(), drawn_at = 0;
-  function picture(key, scale, draw) {
-    if (scale !== drawn_at) [pictures, drawn_at] = [new Map(), scale];
-    if (!pictures.has(key)) {
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = Math.ceil(36 * scale);
-      const ctx = canvas.getContext('2d');
-      ctx.setTransform(scale, 0, 0, scale, 18 * scale, 26 * scale);
-      draw(ctx);
-      pictures.set(key, canvas);
-    }
-    return pictures.get(key);
-  }
   const blob = (ctx, color, ...points) => {
     ctx.fillStyle = color;
     ctx.beginPath();
@@ -108,118 +103,184 @@ export function createStadium({ t, court, kits, sign, effects, city = {}, sun = 
     ctx.arc(x, y, r, 0, 7);
     ctx.fill();
   };
-  // Shoulders, a shaded half as on the players, and arms that are down or up.
-  const body = (shirt, skin, up) => (ctx) => {
-    if (up) {
-      line(ctx, skin, 2.4, [-5, -7], [-8, -16]);
-      line(ctx, skin, 2.4, [5, -7], [8, -16]);
-    }
-    blob(ctx, shirt, [-6.5, 4], [-6, -6], [-3, -9], [3, -9], [6, -6], [6.5, 4]);
-    blob(ctx, shade(shirt, 0.78), [1, 4], [2, -9], [3, -9], [6, -6], [6.5, 4]);
-  };
-  const head = (skin, hair, facing, hat) => (ctx) => {
-    disc(ctx, hair, -facing * 0.9, -13, 4.4);
-    disc(ctx, skin, facing * 0.8, -12.2, 3.5);
-    blob(ctx, hair, [-4.2, -14], [-2.5, -17], [2.5, -17], [4.2, -14]);
-    if (!hat) return;
-    blob(ctx, hat, [-7, -13.6], [7, -13.6], [6, -15], [4, -15.4], [3.4, -18.6], [-3.4, -18.6], [-4, -15.4], [-6, -15]);
-    blob(ctx, shade(hat, 0.6), [-4, -15.2], [4, -15.2], [3.8, -16.2], [-3.8, -16.2]);
-  };
+  // A fan is only a body and a head, lit from above: no face, arms or legs. Each set of colours is painted once.
+  const pictures = new Map();
+  function fan_picture({ shirt, skin, top }) {
+    const key = shirt + skin + top;
+    if (pictures.has(key)) return pictures.get(key);
+    const picture = document.createElement('canvas');
+    [picture.width, picture.height] = [FAN_W * 2, FAN_H * 2];
+    const own = picture.getContext('2d');
+    own.scale(2, 2);
+    own.fillStyle = shirt;
+    own.beginPath();
+    own.roundRect(2, 13, 16, 21, [7, 7, 4, 4]);
+    own.fill();
+    disc(own, skin, 10, 8.5, 5.6);
+    own.fillStyle = top;
+    own.beginPath();
+    own.arc(10, 8, 6, Math.PI, 0);
+    own.fill();
+    own.globalCompositeOperation = 'source-atop';
+    const light = own.createLinearGradient(3, 2, 15, FAN_H);
+    [['#ffffff48', 0], ['#ffffff00', 0.4], ['#00000070', 1]].forEach(([color, stop]) => light.addColorStop(stop, color));
+    own.fillStyle = light;
+    own.fillRect(0, 0, FAN_W, FAN_H);
+    pictures.set(key, picture);
+    return picture;
+  }
 
-  function draw_fans(ctx, world, list) {
+  function draw_fans(ctx, world) {
     const [scale] = world;
-    const eyes = t.mcBall._visible ? t.mcBall._y : 300;
-    const over = 500 / 600 * (ctx.canvas.height / scale); // no seat further out than the window shows
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = 1;
-    for (const fan of list) {
+    for (const fan of fans) {
       const px = world[4] + fan.x * scale;
-      if (px < -20 * scale || px > ctx.canvas.width + 20 * scale || Math.abs(fan.x - 300) > 300 + over * 2) continue;
+      if (px < -24 * scale || px > ctx.canvas.width + 24 * scale) continue;
       const up = rise(fan);
-      const size = 36 * scale * fan.size;
-      const put = (image, dx, dy) => ctx.drawImage(image, px + dx * scale - size / 2, world[5] + (fan.y + dy) * scale - (size * 26) / 36, size, size);
-      const lift = -7 * up;
-      const arms = up > 0.45;
-      if (fan.flag && arms) {
+      const lift = -11 * up;
+      if (fan.flag && wave >= 0 && up > 0.45) {
         const tilt = Math.sin(clock * 0.4 + fan.beat) * 5;
         ctx.setTransform(scale, 0, 0, scale, px, world[5] + (fan.y + lift) * scale);
-        line(ctx, '#e8e8e8', 1.2, [8, -15], [8 + tilt * 0.4, -30]);
-        blob(ctx, fan.shirt, [8 + tilt * 0.4, -30], [21 + tilt * 0.4, -28 + tilt * 0.4], [20, -21 + tilt * 0.4], [8 + tilt * 0.2, -22]);
+        line(ctx, '#e8e8e8', 1.2, [9, -24], [9 + tilt * 0.4, -43]);
+        blob(ctx, fan.shirt, [9 + tilt * 0.4, -43], [23 + tilt * 0.4, -41 + tilt * 0.4], [22, -33 + tilt * 0.4], [9 + tilt * 0.2, -34]);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
       }
-      put(picture(`body ${fan.shirt} ${fan.skin} ${arms}`, scale, body(fan.shirt, fan.skin, arms)), 0, lift);
-      // Heads turn after the ball.
-      const facing = -fan.side;
-      const look = Math.max(-1, Math.min(1, (eyes - fan.y) / 160));
-      put(picture(`head ${fan.skin} ${fan.hair} ${facing} ${fan.hat}`, scale, head(fan.skin, fan.hair, facing, fan.hat)), fan.side ? facing * (1 - Math.abs(look)) : (t.mcBall._x - fan.x) / 200, lift + (fan.side ? look * 1.6 : 0.6));
-      if (fan.flash) {
-        ctx.globalAlpha = fan.flash / 4;
-        disc(ctx, '#ffffff', px, world[5] + (fan.y - 12) * scale, 5 * scale);
-        ctx.globalAlpha = 1;
-      }
+      const size = scale * fan.size;
+      ctx.drawImage(fan_picture(fan), px - FAN_W / 2 * size, world[5] + (fan.y + 12 + lift) * scale - FAN_H * size, FAN_W * size, FAN_H * size);
     }
   }
 
-  function draw_crew(ctx) {
-    const [kit, trousers] = [shade(light, 1.25), '#e9e4d2'];
-    for (const { kind, x, y } of crew) {
+  function draw_stands(ctx, world) {
+    ctx.setTransform(...world);
+    for (const side of [-1, 1]) {
+      const x = (y, out) => edge(side, y) + side * out;
+      const strip = (color, from, to) => blob(ctx, color, [x(-40, from), -40], [x(-40, to), -40], [x(660, to), 660], [x(660, from), 660]);
+      strip(shade(dark, 0.55), 0, 1200);
+      for (let row = 0; row < ROWS; row++) {
+        // A step up: the shaded front of the row and the floor, darker under the row behind.
+        const at = 14 + row * ROW, color = shade(row % 2 ? dark : light, 0.62 + 0.012 * row);
+        strip(shade(dark, 0.4), at - 4, at);
+        strip(color, at, at + ROW - 4);
+        strip('#00000038', at + ROW - 11, at + ROW - 4);
+      }
+      for (const aisle of [120, 330, 540]) blob(ctx, shade(dark, 1.5), [x(aisle, 14), aisle], [x(aisle, 420), aisle - 50], [x(aisle, 420), aisle - 42], [x(aisle, 14), aisle + 8]);
+    }
+    blob(ctx, shade(dark, 0.7), [-20, -40], [620, -40], [620, 14], [-20, 14]);
+    draw_fans(ctx, world);
+    // Faded towards the colour of the stands, but not where there are none.
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.globalAlpha = FADE;
+    ctx.fillStyle = shade(light, 0.62);
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  // The stands are kept as one picture, painted again only while the crowd moves.
+  let stands = null, kept = '';
+  function paint_stands(ctx, world) {
+    const { width, height } = ctx.canvas;
+    const soft = Math.min(1, SHARP / world[0]);
+    const key = `${width} ${height} ${world} ${effects && (cheer || wave >= 0) ? Math.floor(clock / CHEER_STEP) : 'still'}`;
+    if (key !== kept) {
+      kept = key;
+      stands ??= document.createElement('canvas');
+      stands.width = Math.ceil(width * soft); // also wipes it
+      stands.height = Math.ceil(height * soft);
+      draw_stands(stands.getContext('2d'), world.map((v) => v * soft));
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(stands, 0, 0, stands.width / soft, stands.height / soft);
+    ctx.setTransform(...world);
+    for (const { x, y, flash } of fans) {
+      if (!flash) continue;
+      ctx.globalAlpha = flash / 8;
+      disc(ctx, '#ffffff', x, y - 16, 4);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // The crew is drawn the same way.
+  const posed = {};
+  function crew_picture(i, pose, scale) {
+    const made = posed[i + pose];
+    if (made?.scale === scale) return made.picture;
+    const { kind, x, y } = crew[i];
+    const picture = document.createElement('canvas');
+    picture.width = picture.height = Math.ceil(ROOM * scale);
+    const own = picture.getContext('2d');
+    own.scale(picture.width / ROOM, picture.width / ROOM);
+    const kit = kind === 'umpire' ? { outfit: '#23304a', shorts: '#e9e4d2' } : { outfit: shade(light, 1.25), shorts: kind === 'kid' ? '#23304a' : '#e9e4d2' };
+    const look = { hair: HAIR[i % 3], cap: kind === 'umpire' ? undefined : shade(light, 1.25), cut: 'swept', skin: [1, 0.72, 0.9][i % 3] };
+    const back = kind === 'back' && y > 300;
+    paint_hero(own, ROOM / 2, ROOM * 0.86, { back: 44, kid: 38, umpire: 42 }[kind], { ...kit, look, left: (x > 300) !== back }, { time: 20, pose: CREW[pose], back, yaw: back ? 0 : (300 - x) / 520, pitch: 0.42, ground: court.ground?.['#78bf00'] ?? '#78bf00' });
+    posed[i + pose] = { picture, scale };
+    return picture;
+  }
+  function draw_crew(ctx, wall) {
+    for (const [i, { kind, x, y }] of crew.entries()) {
       const m = ctx.getTransform();
       ctx.translate(x, y);
       ctx.fillStyle = '#00000055';
       ctx.beginPath();
-      ctx.ellipse(kind === 'umpire' ? 4 : 0, 1, kind === 'umpire' ? 17 : 9, 4, 0, 0, 7);
+      // Away from the sun, like the players' own.
+      const long = { umpire: 24, back: 15, kid: 10 }[kind];
+      ctx.ellipse(long * 0.6, -long * 0.22, long, 4, -0.38, 0, 7);
       ctx.fill();
-      const facing = x < 300 ? 1 : -1;
       if (kind === 'umpire') {
-        // A high chair, seen from the front.
-        for (const side of [-1, 1]) line(ctx, '#d9d4c4', 2.4, [side * 12, 0], [side * 7, -34]);
-        for (const rung of [-8, -17, -26]) line(ctx, '#b3ad9b', 1.8, [-11, rung], [11, rung]);
-        blob(ctx, dark, [-10, -33], [10, -33], [10, -37], [-10, -37]);
-        blob(ctx, light, [-9, -37], [9, -37], [9, -56], [-9, -56]);
-        ctx.translate(0, -41);
-      } else if (kind === 'kid') {
-        blob(ctx, trousers, [-6, 0], [-6, -6], [6, -6], [6, 0]);
-        ctx.translate(0, -7);
-      } else {
-        for (const side of [-1, 1]) line(ctx, trousers, 3.6, [side * 2.4, -1], [side * 2.4, -13]);
-        ctx.translate(0, -15);
+        // A high chair, seen from the front and above.
+        for (const side of [-1, 1]) line(ctx, '#8d8776', 2.2, [side * 9, -5], [side * 6, -34]);
+        for (const rung of [-8, -17, -26]) {
+          line(ctx, '#7c7565', 3, [-10.5, rung + 1], [10.5, rung + 1]);
+          line(ctx, '#e2dccb', 1.8, [-10.5, rung], [10.5, rung]);
+        }
+        for (const side of [-1, 1]) {
+          line(ctx, '#a39c89', 3.4, [side * 12.5, 0], [side * 8, -34]);
+          line(ctx, '#f3eee0', 1.6, [side * 12.5 - 0.7, -1], [side * 8 - 0.7, -34]);
+        }
+        blob(ctx, shade(dark, 0.8), [-11, -32], [11, -32], [11, -36], [-11, -36]);
+        blob(ctx, wall(0, -60, 0, -36), [-9, -36], [9, -36], [8, -58], [-8, -58]);
+        blob(ctx, shade(light, 1.45), [-8, -58], [8, -58], [7.4, -60], [-7.4, -60]);
+        for (const side of [-1, 1]) line(ctx, shade(dark, 1.4), 2.6, [side * 10, -44], [side * 11, -36]);
       }
-      body(kind === 'umpire' ? '#23304a' : kit, SKIN[1], false)(ctx);
-      if (kind === 'judge' && call) line(ctx, SKIN[1], 2.6, [facing * -5, -6], [facing * -17, -9]); // out!
-      ctx.translate(Math.max(-1.4, Math.min(1.4, (t.mcBall._x - x) / 120)), 0);
-      head(SKIN[kind === 'kid' ? 0 : 1], HAIR[kind === 'judge' ? 0 : 1], facing)(ctx);
+      // Out! With an arm out, away from the court.
+      const pose = kind === 'back' && call ? 'out' : kind;
+      ctx.drawImage(crew_picture(i, pose, m.a), -ROOM / 2, -ROOM * 0.86 - (kind === 'umpire' ? 26 : 0), ROOM, ROOM);
       ctx.setTransform(m);
     }
   }
 
   // Behind the players and the ball.
   function paint(ctx, world) {
+    // The front of a wall, darker towards the ground.
+    const wall = (...from_to) => {
+      const front = ctx.createLinearGradient(...from_to);
+      front.addColorStop(0, shade(light, 1.12));
+      front.addColorStop(1, shade(light, 0.7));
+      return front;
+    };
     ctx.globalAlpha = 1;
     if (night) draw_floodlights(ctx, world);
     for (const side of [-1, 1]) {
       const x = (y, out) => edge(side, y) + side * out;
       const strip = (color, from, to) => blob(ctx, color, [x(-40, from), -40], [x(-40, to), -40], [x(660, to), 660], [x(660, from), 660]);
       ctx.setTransform(...world);
-      strip('#00000030', -14 - (side < 0 ? sun() * 11 : 0), 0); // its shadow on the ground, longer as the sun sinks
-      strip(shade(dark, 0.55), 0, 1200);
-      for (let row = 0; row < ROWS; row++) strip(shade(row % 2 ? dark : light, 0.62 + 0.012 * row), 14 + row * ROW, 14 + row * ROW + ROW - 4);
-      for (const aisle of [120, 330, 540]) blob(ctx, shade(dark, 1.5), [x(aisle, 14), aisle], [x(aisle, 420), aisle - 50], [x(aisle, 420), aisle - 42], [x(aisle, 14), aisle + 8]);
+      strip('#0a103048', side < 0 ? -22 - sun() * 11 : -4, 0); // its shadow on the ground, away from the sun and longer as it sinks
     }
-    ctx.setTransform(...world);
-    blob(ctx, shade(dark, 0.7), [-20, -40], [620, -40], [620, 14], [-20, 14]);
-    draw_fans(ctx, world, fans);
+    paint_stands(ctx, world);
     ctx.setTransform(...world);
     blob(ctx, '#00000030', [0, 26], [600, 26], [600, 34], [0, 34]);
-    blob(ctx, light, [-6, 13], [606, 13], [606, 27], [-6, 27]);
+    blob(ctx, wall(0, 13, 0, 27), [-6, 13], [606, 13], [606, 27], [-6, 27]);
+    blob(ctx, shade(light, 1.45), [-6, 11], [606, 11], [606, 14.5], [-6, 14.5]);
     line(ctx, '#ffffff', 1.5, [-6, 13], [606, 13]);
-    // The walls in front of the first row carry the name of the place.
+    // The side walls carry the names of the city and the sponsors.
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'center';
     ctx.font = '11px f1';
-    for (const x of [250, 420]) ctx.fillText(sign, x, 24);
     for (const side of [-1, 1]) {
       const x = (y, out) => edge(side, y) + side * out;
-      blob(ctx, light, [x(-40, 0), -40], [x(-40, 13), -40], [x(660, 13), 660], [x(660, 0), 660]);
+      blob(ctx, wall(x(300, 13), 300, x(300, 0), 300), [x(-40, 0), -40], [x(-40, 13), -40], [x(660, 13), 660], [x(660, 0), 660]);
+      blob(ctx, shade(light, 1.45), [x(-40, 11.5), -40], [x(-40, 15), -40], [x(660, 15), 660], [x(660, 11.5), 660]);
       line(ctx, '#ffffff', 1.5, [x(-40, 13), -40], [x(660, 13), 660]);
       if (city.wall) {
         // Flower boxes at the foot of the wall.
@@ -227,16 +288,17 @@ export function createStadium({ t, court, kits, sign, effects, city = {}, sun = 
         blob(ctx, leaf, [x(-40, -7), -40], [x(-40, 1), -40], [x(660, 1), 660], [x(660, -7), 660]);
         for (let y = -34; y < 660; y += 11) disc(ctx, flower, x(y, -3 + ((y * 7) % 5) / 2), y, 1.9);
       }
-      for (const y of [120, 300, 480]) {
+      // The city in the middle. The end wall stays bare, for the score is in front of it.
+      for (const [y, name] of [[120, signs[side < 0 ? 2 : 3]], [300, signs[0]], [480, signs[side < 0 ? 3 : 1]]]) {
         ctx.setTransform(...world);
         ctx.translate(x(y, 6.5), y);
         ctx.rotate(side * (Math.PI / 2 - 0.075));
         ctx.fillStyle = '#ffffff';
-        ctx.fillText(sign, 0, 4);
+        ctx.fillText(name, 0, 4);
       }
       ctx.setTransform(...world);
     }
-    draw_crew(ctx);
+    draw_crew(ctx, wall);
     if (night) draw_lights(ctx, world);
   }
 
@@ -271,7 +333,7 @@ export function createStadium({ t, court, kits, sign, effects, city = {}, sun = 
     ctx.setTransform(...world);
     for (const side of [-1, 1]) blob(ctx, '#05031488', [edge(side, -40), -40], [edge(side, -40) + side * 1200, -40], [edge(side, 660) + side * 1200, 660], [edge(side, 660), 660]);
     fans.forEach((fan, i) => {
-      if (i % 9 === 0 && Math.sin(clock * 0.05 + fan.beat) > -0.4) disc(ctx, '#fff6d8', fan.x + 5, fan.y - 8, 1.3);
+      if (i % 9 === 0) disc(ctx, '#fff6d8', fan.x + 5, fan.y - 8, 1.3);
     });
     draw_lamps(ctx, world);
   }
@@ -288,6 +350,14 @@ export function createStadium({ t, court, kits, sign, effects, city = {}, sun = 
     ctx.globalAlpha = gloom;
     ctx.fillStyle = paint;
     ctx.fillRect(-1000, -700, 2600, 2000);
+    // The lights of the phones, which the dark does not dim.
+    for (const fan of fans) {
+      if (!fan.phone || rise(fan) > 0.02) continue;
+      const [x, y] = [fan.x + 4 * (fan.side || 1), fan.y - 17];
+      ctx.globalAlpha = gloom * 0.6;
+      disc(ctx, '#dff0ff48', x, y, 6);
+      disc(ctx, '#ffffff', x, y, 1.6);
+    }
   }
 
   return { step, paint, paint_over, match_point, rise, fans, calling: () => call > 0 };

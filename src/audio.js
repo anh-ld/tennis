@@ -1,3 +1,4 @@
+import { createBand } from './band.js';
 import { createCrowd } from './crowd.js';
 
 // Plays the original sounds. Browsers stay silent until the first key or click,
@@ -67,6 +68,16 @@ export async function createAudio(sounds, load) {
     people[kind](value);
   }
 
+  // The music made in code: groove, heart, '' for none, or one fanfare over what plays.
+  let band = null, tune = '';
+  function mood(name) {
+    if (name !== 'fanfare') tune = name;
+    if (!unlocked || (!band && !name)) return;
+    band ??= createBand(context, music);
+    if (name === 'fanfare') band.fanfare();
+    else band.mood(name);
+  }
+
   // Sounds played while the context is still waking up start as soon as it runs.
   function unlock() {
     if (context.state !== 'running') context.resume();
@@ -74,6 +85,7 @@ export async function createAudio(sounds, load) {
     unlocked = true;
     if (waiting !== null) play(waiting, { loops: Infinity });
     if (murmur) crowd('level', murmur);
+    if (tune) mood(tune);
   }
   // Some browsers allow sound without a click.
   context.onstatechange = () => { if (context.state === 'running') unlock(); };
@@ -85,5 +97,5 @@ export async function createAudio(sounds, load) {
     effects.gain.value = (settings.sound / 10) ** 2;
   }
 
-  return { play, crowd, unlock, set_volumes };
+  return { play, crowd, mood, unlock, set_volumes };
 }

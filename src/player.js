@@ -4,7 +4,7 @@ import { heading, lettering, write } from './boards.js';
 import { new_career, today } from './career.js';
 import { DEFAULTS } from './settings.js';
 
-const multiply = (a, b) => [
+export const multiply = (a, b) => [
   a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1],
   a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3],
   a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5],
@@ -155,10 +155,12 @@ class Clip extends Node {
 export class Movie {
   /**
    * scripts: { spriteId: { frame(clip, movie) } }, buttons: { buttonId: { release(clip, movie), rollOver(clip, movie) } }
-   * onSound(id, { loops, stop }) reports what the page has to play, onCrowd(kind, level) what the crowd does, and onSettings() and onCareer() that the settings or the career have changed. date() gives the day.
+   * pictures: { shapeId: draw(ctx, world) } draws a shape in code.
+   * onSound(id, { loops, stop }) reports what the page has to play, onCrowd(kind, level) what the crowd does, onMood(name) which music made in code fits, onSay(text) what the umpire says, and onSettings() and onCareer() that the settings or the career have changed. date() gives the day.
    */
-  constructor(game, rootId, { scripts = {}, buttons = {}, onSound = () => {}, onCrowd = () => {}, random = Math.random, settings = { ...DEFAULTS }, onSettings = () => {}, career = new_career(), onCareer = () => {}, date = today } = {}) {
-    Object.assign(this, { game, scripts, buttons, onSound, onCrowd, random, settings, onSettings, career, onCareer, date });
+  constructor(game, rootId, { scripts = {}, buttons = {}, pictures, onSound = () => {}, onCrowd = () => {}, onMood = () => {}, onSay = () => {}, random = Math.random, settings = { ...DEFAULTS }, onSettings = () => {}, career = new_career(), onCareer = () => {}, date = today } = {}) {
+    Object.assign(this, { game, scripts, buttons, onSound, onCrowd, onMood, onSay, random, settings, onSettings, career, onCareer, date });
+    if (pictures) game.pictures = pictures;
     this.clips = [];
     this.queue = [];
     this.mouse = [-1, -1];
@@ -176,6 +178,7 @@ export class Movie {
     if (this.settings.smooth) {
       for (const clip of this.clips) for (const child of clip._children.values()) child._was = [...child._m];
     }
+    for (const clip of this.clips) if (clip.entering) clip.entering--;
     for (const clip of this.clips.toReversed()) {
       if (clip._removed) continue;
       this.queue.push([clip, () => clip.onEnterFrame?.()]);
@@ -282,6 +285,13 @@ export class Movie {
 }
 
 let way = 1; // the part of the step being drawn
+export const ENTER = 9; // steps a screen takes to come up from below. It works from the first one on.
+const SCENERY = [16, 19]; // the backdrop and its net, which stay where they are
+// How far below its place a screen still is. It goes a little too far and settles.
+export function coming_up(entering, part = 1) {
+  const left = Math.min(1, Math.max(0, (entering + 1 - part) / ENTER));
+  return entering ? 640 * (2.3 * left ** 3 - 1.3 * left ** 2) : 0;
+}
 const JUMP = 60; // whatever moved further than this in one step was put there, so it does not glide
 function gliding({ _m: to, _was: from }) {
   if (way === 1 || !from || Math.abs(to[4] - from[4]) + Math.abs(to[5] - from[5]) > JUMP) return to;
@@ -291,17 +301,18 @@ function gliding({ _m: to, _was: from }) {
 }
 
 const TWIP = [0.05, 0, 0, 0.05, 0, 0];
-// The men's clothes and hair have named fills, which only a man's colour map knows.
-const as_drawn = (color) => (color.startsWith('#') ? color : null);
+const as_drawn = (color) => color;
 
 function drawClip(game, ctx, clip, world, alpha, colour) {
+  if (clip.instead) return clip.instead(ctx, world, way); // a script's own drawing in place of the clip's
   let maskEnd = 0;
+  const below = clip.entering ? multiply(world, [1, 0, 0, 1, 0, coming_up(clip.entering, way)]) : world;
   for (const [depth, child] of clip._children) {
     if (maskEnd && depth > maskEnd) {
       ctx.restore();
       maskEnd = 0;
     }
-    const m = multiply(world, gliding(child));
+    const m = multiply(SCENERY.includes(child._id) ? world : below, gliding(child));
     if (child._place.clip) {
       maskEnd = child._place.clip;
       ctx.save();
@@ -319,13 +330,14 @@ function drawClip(game, ctx, clip, world, alpha, colour) {
     else drawStill(game, ctx, child._id, m, a, c);
   }
   if (maskEnd) ctx.restore();
-  clip.paint?.(ctx, world, way); // a script's own drawing
-  if (clip._lines.length) drawLines(ctx, clip._lines, world, alpha);
+  clip.paint?.(ctx, below, way); // a script's own drawing
+  if (clip._lines.length) drawLines(ctx, clip._lines, below, alpha);
 }
 
 // A character with no state of its own: a shape, fixed text, or (in buttons) a one-frame sprite.
 function drawStill(game, ctx, id, m, alpha, colour) {
-  if (id in game.shapes) drawShape(ctx, shapePaths(game, id), m, alpha, colour);
+  if (game.pictures?.[id]) game.pictures[id](ctx, m);
+  else if (id in game.shapes) drawShape(ctx, shapePaths(game, id), m, alpha, colour);
   else if (id in game.texts) {
     const text = game.texts[id];
     ctx.setTransform(...multiply(m, text.m));
@@ -358,10 +370,11 @@ function drawShape(ctx, paths, m, alpha, colour) {
     ctx.setTransform(...multiply(m, p.grad ? p.grad.m : TWIP));
     if (p.fill || p.grad) {
       const paint = p.grad ? gradient(ctx, p, colour) : colour(p.fill);
-      if (!paint) continue;
-      ctx.globalAlpha = alpha * (p.fa ?? 1);
-      ctx.fillStyle = paint;
-      ctx.fill(p.path, 'evenodd');
+      if (paint) {
+        ctx.globalAlpha = alpha * (p.fa ?? 1);
+        ctx.fillStyle = paint;
+        ctx.fill(p.path, 'evenodd');
+      }
     }
     if (p.stroke) {
       ctx.globalAlpha = alpha * (p.sa ?? 1);

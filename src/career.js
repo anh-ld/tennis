@@ -1,9 +1,12 @@
+import { check_season } from './draw.js';
+import { ROSTER } from './players.js';
+
 // What stays between visits: records, rivals, titles, outfits and the challenge of the day. Exhibitions do not count.
 const KEY = 'tennis-career';
 
 const fresh = () => ({
   played: 0, won: 0, streak: 0, best_streak: 0, longest: 0, fastest: 0, aces: 0,
-  cups: 0, titles: [0, 0, 0, 0], slams: 0, challenges: 0, last_challenge: '', rivals: {}, outfit: 'own',
+  cups: 0, titles: [0, 0, 0, 0], slams: 0, challenges: 0, last_challenge: '', rivals: {}, outfit: 'own', season: null,
 });
 
 // Outfits to win. own is each player's own.
@@ -48,6 +51,7 @@ export function load_career(storage) {
   if (typeof saved.last_challenge === 'string') career.last_challenge = saved.last_challenge;
   for (const [name, rival] of Object.entries(saved.rivals ?? {})) career.rivals[name] = { won: count(rival?.won), lost: count(rival?.lost) };
   if (OUTFITS.some(({ id, open }) => id === saved.outfit && open(career))) career.outfit = saved.outfit;
+  career.season = check_season(saved.season, ROSTER.map(({ name }) => name));
   return career;
 }
 export function save_career(storage, career) {

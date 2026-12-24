@@ -2,8 +2,9 @@ import { createAudio } from './audio.js';
 import { load_career, save_career } from './career.js';
 import { createClock } from './clock.js';
 import { Movie } from './player.js';
-import { ROOT, buttons, scripts } from './screens.js';
+import { pictures, ROOT, buttons, scripts } from './screens.js';
 import { load_settings, save_settings } from './settings.js';
+import { say } from './umpire.js';
 
 const STAGE = 600;
 const KEYS = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Space: 32 };
@@ -23,8 +24,8 @@ async function load(file) {
 const game = await (await load('game.json')).json();
 const [audio] = await Promise.all([
   createAudio(game.sounds, load),
-  ...Object.entries(game.fonts).map(async ([id, { file }]) => {
-    document.fonts.add(await new FontFace(`f${id}`, await (await load(file)).arrayBuffer()).load());
+  ...Object.entries(game.fonts).map(async ([id, { file, weight = '400' }]) => {
+    document.fonts.add(await new FontFace(`f${id}`, await (await load(file)).arrayBuffer(), { weight }).load());
   }),
 ]);
 const storage = () => localStorage; // reading it can already fail, so it is read where that is caught
@@ -32,7 +33,9 @@ const settings = load_settings(storage);
 audio.set_volumes(settings);
 const career = load_career(storage);
 const movie = new Movie(game, ROOT, {
-  scripts, buttons, settings, career, onCareer: () => save_career(storage, career), onSound: audio.play, onCrowd: audio.crowd,
+  pictures,
+  scripts, buttons, settings, career, onCareer: () => save_career(storage, career), onSound: audio.play, onCrowd: audio.crowd, onMood: audio.mood,
+  onSay: (text) => { if (settings.umpire || !text) say(text, (settings.sound / 10) ** 2); },
   onSettings: () => {
     audio.set_volumes(settings);
     save_settings(storage, settings);

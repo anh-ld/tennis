@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { matchScripts } from '../src/match.js';
 import { Movie } from '../src/player.js';
 import { recolour } from '../src/player.js';
-import { COURTS, kit_colours, ROSTER } from '../src/players.js';
+import { COURTS, ROSTER } from '../src/players.js';
 import { originalMatch } from './oracle.mjs';
 
 const game = JSON.parse(readFileSync(new URL('../assets/game.json', import.meta.url)));
@@ -376,20 +376,10 @@ test('a left-hander tosses from the other side and swaps the running poses', () 
   for (const pn of [0, 1]) assert.notEqual(pose(pn, athlete()), pose(pn, like('NADAL')));
 });
 
-test('outfits and courts are coloured, and in Exhibition only the computer changes', () => {
-  const look = (options) => {
-    const { root } = situation({}, options);
-    return [root.mcPlayer0, root.mcPlayer1, root.mcGround].map((mc) => mc.colour?.(mc === root.mcGround ? '#5f9700' : '#f6f6ec'));
-  };
-  const [you, com, ground] = look({ court: COURTS.grass });
-  assert.equal(you, undefined);
-  assert.ok(com && com !== '#f6f6ec');
-  assert.equal(ground, undefined);
-  const grounds = [COURTS.hard, COURTS.clay, COURTS.night].map((court) => look({ court })[2]);
-  assert.equal(new Set([...grounds, '#5f9700']).size, 4);
-  const [gauff, sinner] = look({ you: roster('GAUFF'), com: roster('SINNER') });
-  assert.notEqual(gauff, sinner);
-  assert.ok(sinner && sinner !== com);
+test('each court has its own ground', () => {
+  const ground = (court) => situation({}, { court }).root.mcGround.colour?.('#5f9700') ?? '#5f9700';
+  assert.equal(ground(COURTS.grass), '#5f9700'); // as drawn
+  assert.equal(new Set(Object.values(COURTS).map(ground)).size, 4);
 });
 
 // One shot by the user from a chosen situation. A random number near one aims wide, which shows the spread.
@@ -633,14 +623,6 @@ test('the computer tires too', () => {
     return 100 - mc.vx;
   };
   assert.ok(step(20) < step(0));
-});
-
-test('each player wears their own kit', () => {
-  const { root } = situation({}, { you: roster('GAUFF'), com: roster('SINNER') });
-  for (const [mc, name] of [[root.mcPlayer0, 'GAUFF'], [root.mcPlayer1, 'SINNER']]) {
-    assert.equal(mc.colour('#f6f6ec'), recolour(kit_colours(roster(name)))('#f6f6ec'), name);
-    assert.equal(mc.colour('shorts'), roster(name).shorts ?? null, name);
-  }
 });
 
 // A ball about to bounce for the second time, so that whoever hit it wins the point.
