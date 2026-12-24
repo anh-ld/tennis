@@ -1,21 +1,17 @@
-// The pictures of the VS card, the newspaper and the trophy room. src/screens.js decides when they show.
-import { board, cell, choice, dots, heading, lettering, NIGHT, ORANGE, write, YELLOW } from './boards.js';
+// The pictures of the screens around a match. src/screens.js decides when they show.
+import { board, cell, choice, dots, heading, lettering, NIGHT, ORANGE, start, write, YELLOW } from './boards.js';
 import { OUTFITS } from './career.js';
 import { path_of } from './draw.js';
 import { paint_hero } from './hero.js';
-import { EVENTS } from './players.js';
+import { EVENTS, turf_of } from './players.js';
 import { pose_at } from './poses.js';
+import { winner_games } from './rules.js';
 
-const INK = '#22201c', PAPER = '#f4ecd8';
-export const OUTFIT_X = 45, OUTFIT_STEP = 73; // the row of outfits in the trophy room
+const OUTFIT_X = 45;
+export const OUTFIT_STEP = 73; // the row of outfits in the trophy room
 
-const start = (ctx, world) => {
-  ctx.setTransform(...world);
-  ctx.globalAlpha = 1;
-};
-
-function wrap(ctx, text, width, look) {
-  ctx.font = `${look.size}px ${look.font}`;
+function wrap(ctx, text, width, size) {
+  ctx.font = `${size}px f1`;
   const lines = [''];
   for (const word of text.split(' ')) {
     const longer = `${lines.at(-1)} ${word}`.trim();
@@ -56,7 +52,7 @@ function key(ctx, x, y, w, h, label) {
     ctx.fill();
   }
   if (typeof label === 'string') return write(ctx, label, x + w / 2, y + h / 2 + 4.5, { size: 13, align: 'center', color: NIGHT });
-  // An arrow, turned by label quarters from pointing up.
+  // An arrow that points up, turned clockwise by `label` quarter turns.
   ctx.save();
   ctx.translate(x + w / 2, y + h / 2);
   ctx.rotate((label * Math.PI) / 2);
@@ -114,7 +110,6 @@ export function title_page(over) {
   };
 }
 
-// A round step for a player to stand on, with the surface of the court on top, lit like the players.
 function podium(ctx, x, y, r, high, court) {
   const flat = r * 0.24;
   const top = (grow = 0) => {
@@ -136,13 +131,12 @@ function podium(ctx, x, y, r, high, court) {
   ctx.fill();
   ctx.fillStyle = '#ffffff';
   top();
-  const [light, dark] = court.ground ? [court.ground['#78bf00'], court.ground['#5f9700']] : ['#78bf00', '#5f9700'];
+  const [light, dark] = turf_of(court);
   const floor = ctx.createRadialGradient(x - r * 0.3, y - flat * 0.3, 0, x, y, r);
   floor.addColorStop(0, light);
   floor.addColorStop(1, dark);
   ctx.fillStyle = floor;
   top(-3);
-  // The player's shadow.
   ctx.fillStyle = '#0a103050';
   ctx.beginPath();
   ctx.ellipse(x + r * 0.26, y - flat * 0.1, r * 0.5, flat * 0.42, -0.12, 0, 7);
@@ -156,7 +150,6 @@ export const names_page = (names, court, lit, figure, age) => (ctx, world, part 
   start(ctx, world);
   podium(ctx, 478, 300, 62, 12, court);
   const { player, time } = figure();
-  // They land on it with a small hop.
   if (player) paint_hero(ctx, 482, 304 - 26 * Math.max(0, Math.sin(Math.min(1, (time + part) / 9) * Math.PI)), 165, player, { time: time + part });
   names.forEach((name, i) => choice(ctx, lit_up(age(), i % 8 + 4 * (i >> 3)) ? name : '', 40 + 170 * (i >> 3), 98 + 30 * (i % 8), 166, 27, lit() === i && YELLOW));
 };
@@ -173,7 +166,7 @@ export const bracket_page = (names, opponent, age, rounds) => (ctx, world) => {
     points.slice(2 * round + (round ? 1 : 0)).forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](x, y));
     ctx.stroke();
     const [[x1, y], [x2]] = points.slice(-2);
-    if (round < 2) write(ctx, `3-${low}`, (x1 + x2) / 2, y - 5, { size: 11, align: 'center' });
+    if (round < 2) write(ctx, `${winner_games(low)}-${low}`, (x1 + x2) / 2, y - 5, { size: 11, align: 'center' });
   }));
   names.forEach((name, i) => {
     ctx.globalAlpha = lost.has(i) ? 0.4 : 1;
@@ -190,7 +183,7 @@ const confetti = (time) => (ctx, world) => {
     const chance = (n) => Math.abs(Math.sin(i * n) * 9999) % 1; // the same for a piece all the way down
     const speed = 1.4 + chance(3.7) * 2;
     const y = ((time * speed + chance(7.3) * 700) % 700) - 50;
-    if (y > time * speed) continue; // not thrown yet
+    if (y > time * speed) continue;
     ctx.setTransform(...world);
     ctx.translate(chance(5.1) * 1400 - 400 + 14 * Math.sin(time / 14 + i), y);
     ctx.rotate(time / 11 + i);
@@ -228,35 +221,9 @@ export const ending_page = ({ name, title, rows, time, effects, court, champion 
   });
 };
 
-// The score of the game being played, at the top of the match, from `left` on.
-// turn goes from 0 to 1 while the text flips over.
-export function score_strip(ctx, world, text, turn = 1) {
-  if (!text) return;
-  start(ctx, world);
-  ctx.font = '18px f258';
-  const width = Math.min(290, ctx.measureText(text).width + 16); // it stays clear of the boards on both sides
-  board(ctx, 316 - width / 2, 10, width + 8, 24);
-  cell(ctx, 320 - width / 2, 14, width, 16);
-  ctx.translate(320, 22);
-  ctx.scale(1, Math.max(0.05, Math.abs(1 - 2 * Math.min(1, turn))));
-  dots(ctx, text, 0, 6, { size: 18, align: 'center', width: width - 10 });
-}
-
-// The last serve's speed and the shots in the rally, in the same row.
-export function serve_strip(ctx, world, speed, rally) {
-  start(ctx, world);
-  board(ctx, 10, 10, 126, 24);
-  cell(ctx, 14, 14, 118, 16);
-  dots(ctx, speed || '-', 32, 28, { size: 18, align: 'center' });
-  write(ctx, 'km/h', 51, 25, { size: 8 });
-  write(ctx, 'Rally', 107, 25, { size: 8, align: 'right' });
-  dots(ctx, rally || '-', 120, 28, { size: 18, align: 'center', width: 20 });
-}
-
 const SLAM = 17; // the step at which VS lands
 export const versus_page = ({ round, place, court, players, forms, past, challenge, done, tip, level, time, effects }) => (ctx, world, part = 0) => {
   start(ctx, world);
-  // The players walk in from the sides, and VS slams down between them.
   const now = effects ? time() + part : Infinity;
   const hit = now - SLAM;
   if (hit >= 0 && hit < 9) ctx.translate(Math.sin(hit * 2.6) * (9 - hit) * 0.7, Math.cos(hit * 3.1) * (9 - hit) * 0.7);
@@ -309,66 +276,50 @@ export const resume_page = ({ season, player, round, court, time, over }) => (ct
   ['CONTINUE', 'NEW SEASON'].forEach((text, i) => choice(ctx, text, 110, 340 + i * 70, 380, 46, over() === i && YELLOW, 32));
 };
 
-export const news_page = ({ others, quote, headline, lead, lines, news, date, place, court, winner, again, level, weather }) => (ctx, world) => {
+// The report after a match. news are the titles, challenge, outfits and records just earned, and others the round's other matches.
+export const report_page = ({ headline, quip, names, score, won, you, them, longest, news, others, place, court, winner, again, level, time }) => (ctx, world, part = 0) => {
   start(ctx, world);
-  if (level) write(ctx, `Next: level ${level}`, 212, 552, { size: 17, align: 'right' });
-  if (again) write(ctx, 'Play again', 388, 552, { size: 17 });
-  ctx.fillStyle = '#00000066';
-  ctx.fillRect(56, 36, 500, 478);
-  ctx.fillStyle = PAPER;
-  ctx.fillRect(50, 30, 500, 478);
-  const ink = { color: INK, caps: false, font: 'f2' };
-  const rule = (y, h) => {
-    ctx.fillStyle = INK;
-    ctx.fillRect(68, y, 464, h);
-  };
-  write(ctx, 'THE DAILY BACKHAND', 300, 72, { ...ink, size: 43, align: 'center', width: 464 });
-  rule(82, 2);
-  write(ctx, date, 68, 97, { ...ink, size: 13 });
-  write(ctx, place, 532, 97, { ...ink, size: 13, align: 'right' });
-  rule(103, 1);
-  const big = { ...ink, size: 38, align: 'center' };
-  const titles = wrap(ctx, headline, 400, big);
-  titles.forEach((text, i) => write(ctx, text, 300, (titles.length > 1 ? 138 : 156) + i * 35, { ...big, width: 464 }));
-  // The photo: the winner on the court of the match.
-  const [ground, line] = [court.ground?.['#78bf00'] ?? '#78bf00', court.ground?.['#5f9700'] ?? '#5f9700'];
-  ctx.fillStyle = line;
-  ctx.fillRect(68, 186, 208, 214);
-  ctx.fillStyle = ground;
-  ctx.fillRect(68, 296, 208, 104);
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(68, 316, 208, 4);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(68, 186, 208, 214);
-  ctx.clip();
-  paint_hero(ctx, 166, 424, 150, winner, { time: 8, pose: pose_at('win', 1, 8) });
-  ctx.restore();
-  Object.assign(ctx, { strokeStyle: INK, lineWidth: 2 });
-  ctx.strokeRect(68, 186, 208, 214);
-  let y = 202;
-  for (const [i, text] of [lead, ...lines.slice(0, quote ? -1 : undefined), ...(quote ? [quote] : [])].entries()) {
-    const look = { ...ink, size: i ? 17 : 21 };
-    for (const part of wrap(ctx, text, 236, look)) {
-      write(ctx, part, 292, y, look);
-      y += look.size + 3;
-    }
-    y += 9;
+  const size = 30, titles = wrap(ctx, headline.toUpperCase(), 360, size); // clear of the back button
+  titles.forEach((text, i) => heading(ctx, text, 300, (titles.length > 1 ? 62 : 77) + i * 32, size));
+  write(ctx, place, 300, 116, { size: 14.5, align: 'center' });
+  const below = news.length || others.length;
+  const y = below ? 0 : 40;
+  podium(ctx, 150, 322 + y, 84, 9, court);
+  paint_hero(ctx, 150, 327 + y, 140, winner, { time: time() + part, pose: pose_at('win', 1, time() + part) });
+
+  board(ctx, 268, 134 + y, 287, 218);
+  names.forEach((name, i) => write(ctx, name, 422 + i * 83, 151 + y, { size: 12.5, align: 'center', width: 78 }));
+  [
+    ['Games', ...score], ['Winners', you.winners, them.winners], ['Aces', you.aces, them.aces], ['Double faults', you.faults, them.faults],
+    ['Fastest km/h', you.fastest || '-', them.fastest || '-'], ['Longest rally', longest],
+  ].forEach(([text, ...values], row) => {
+    const top = 159 + y + row * 31;
+    write(ctx, text, 279, top + 18, { size: 12.5, width: 98 });
+    values.forEach((value, i) => {
+      const w = values.length > 1 ? 80 : 163, x = 382 + i * 83;
+      cell(ctx, x, top, w, 27);
+      dots(ctx, value, x + w / 2, top + 20, { size: 22, align: 'center', color: !row && won === !!i ? ORANGE : YELLOW });
+    });
+  });
+
+  if (below) board(ctx, 45, 364, 510, 112);
+  if (news.length) {
+    cell(ctx, 55, 374, 490, 92);
+    const shown = news.slice(0, 3);
+    shown.forEach((text, i) => dots(ctx, text.toUpperCase(), 300, 426 - (shown.length - 1) * 13 + i * 26, { size: 19, align: 'center', width: 474 }));
+  } else {
+    if (below) write(ctx, 'Other matches', 300, 381, { size: 12.5, align: 'center' });
+    others.slice(0, 3).forEach(([first, low, second], i) => {
+      const top = 388 + i * 28;
+      for (const [text, x, w, color] of [[first, 55, 198, YELLOW], [`${winner_games(low)} - ${low}`, 257, 86, YELLOW], [second, 347, 198, ORANGE]]) {
+        cell(ctx, x, top, w, 24);
+        dots(ctx, text, x + w / 2, top + 18, { size: 19, align: 'center', color, width: w - 8 });
+      }
+    });
   }
-  if (!news.length) {
-    rule(414, 1);
-    if (others?.length) {
-      write(ctx, 'ELSEWHERE', 300, 434, { ...ink, size: 17, align: 'center' });
-      others.slice(0, 3).forEach((text, i) => write(ctx, text, 300, 455 + i * 19, { ...ink, size: 16, align: 'center' }));
-      return;
-    }
-    write(ctx, `Weather: ${weather}.`, 300, 452, { ...ink, size: 18, align: 'center' });
-    return;
-  }
-  board(ctx, 68, 412, 464, 84);
-  cell(ctx, 78, 420, 444, 68);
-  const shown = news.slice(0, 3);
-  shown.forEach((text, i) => dots(ctx, text.toUpperCase(), 300, 459 - (shown.length - 1) * 10.5 + i * 21, { size: 17, align: 'center', width: 430 }));
+  write(ctx, quip, 300, 499, { size: 13.5, align: 'center', color: YELLOW, width: 510 });
+  if (level) write(ctx, `Next: level ${level}`, 212, 537, { size: 15, align: 'right' });
+  if (again) write(ctx, 'Play again', 372, 537, { size: 15 });
 };
 
 // A cup of polished gold, or of dull blue until it is won.
@@ -395,13 +346,14 @@ function cup(ctx, x, y, won, time) {
       ctx.stroke();
     }
   }
-  shape(metal(-22, 22), () => {
+  const bowl = () => {
     ctx.moveTo(x - 22, y);
     ctx.lineTo(x + 22, y);
     ctx.bezierCurveTo(x + 21, y + 24, x + 13, y + 34, x + 3.5, y + 38);
     ctx.lineTo(x - 3.5, y + 38);
     ctx.bezierCurveTo(x - 13, y + 34, x - 21, y + 24, x - 22, y);
-  });
+  };
+  shape(metal(-22, 22), bowl);
   // Round at the bottom, so darker there.
   const under = ctx.createLinearGradient(0, y + 12, 0, y + 38);
   under.addColorStop(0, '#3a1a0000');
@@ -425,7 +377,6 @@ function cup(ctx, x, y, won, time) {
   const wood = ctx.createLinearGradient(x - 16, 0, x + 16, 0);
   for (const [at, color] of won ? [[0, '#3a2012'], [0.3, '#9a6238'], [1, '#26130a']] : [[0, '#10184a'], [0.3, '#2f3d90'], [1, '#0c1240']]) wood.addColorStop(at, color);
   shape(wood, () => ctx.roundRect(x - 16, y + 49.5, 32, 7, 1.6));
-  // The mouth: a rim, and the inside in shade.
   shape(metal(-24, 24), () => ctx.ellipse(x, y, 24, 5, 0, 0, 7));
   shape(won ? '#7a4a06' : '#141c52', () => ctx.ellipse(x, y - 0.3, 20.5, 3.4, 0, 0, 7));
   if (!won) return;
@@ -433,15 +384,8 @@ function cup(ctx, x, y, won, time) {
     const at = x - 60 + ((time * 1.7) % 190);
     const band = ctx.createLinearGradient(at, y, at + 16, y + 8);
     [['#ffffff00', 0], ['#ffffffd0', 0.5], ['#ffffff00', 1]].forEach(([color, stop]) => band.addColorStop(stop, color));
-    shape(band, () => {
-      ctx.moveTo(x - 22, y);
-      ctx.lineTo(x + 22, y);
-      ctx.bezierCurveTo(x + 21, y + 24, x + 13, y + 34, x + 3.5, y + 38);
-      ctx.lineTo(x - 3.5, y + 38);
-      ctx.bezierCurveTo(x - 13, y + 34, x - 21, y + 24, x - 22, y);
-    });
+    shape(band, bowl);
   }
-  // A star of light, which twinkles.
   const star = time === undefined ? 1 : 0.75 + 0.45 * Math.sin(time / 9);
   shape('#ffffffe6', () => {
     for (let i = 0; i < 8; i++) {

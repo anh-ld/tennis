@@ -1,7 +1,7 @@
 import { make_buffer } from './synth.js';
 
 // Music made in code, so it needs no sound files: a soft groove for the quiet screens, a heartbeat for match points and a
-// fanfare for a win. Each is rendered once. The two loops never stop, only their volume changes.
+// fanfare for a win. Each is made once, ahead of its use. The two loops never stop, only their volume changes.
 const BEAT = 60 / 96;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12); // a MIDI note number
 
@@ -13,7 +13,6 @@ function groove() {
     for (const [half, long] of [[0, 1.6], [3, 0.5], [6, 0.7]]) for (const note of chord) notes.push({ at: at(half), hz: hz(note), long, volume: 0.075, type: 'triangle', cut: 1500 });
     for (const [half, up] of [[0, 0], [3, 0], [4, 7], [7, 12]]) notes.push({ at: at(half), hz: hz(bass - 12 + up), long: 0.42, volume: 0.24, type: 'triangle', cut: 600 });
     for (let half = 1; half < 8; half += 2) notes.push({ at: at(half), long: 0.05, volume: 0.035, cut: 7000 });
-    // A little tune, which answers itself.
     for (const [half, note] of bar % 2 ? [[2, 77], [3, 76], [5, 72]] : [[1, 72], [2, 76], [4, 79], [5, 77]]) notes.push({ at: at(half), hz: hz(note), long: 0.5, volume: 0.06, type: 'sine', cut: 4000 });
   });
   return { notes, length: 16 * BEAT, loop: true, volume: 2 };
@@ -35,17 +34,21 @@ function fanfare() {
 export const TUNES = { groove, heart, fanfare };
 
 export function createBand(context, output) {
+  const buffers = Object.fromEntries(Object.entries(TUNES).map(([name, tune]) => [name, make_buffer(context, tune())]));
   const parts = {}; // name -> its volume
   function part(name) {
-    if (parts[name]) return parts[name];
+    if (parts[name]) return;
     const gain = context.createGain();
     gain.gain.value = 0;
     gain.connect(output);
     const source = context.createBufferSource();
-    Object.assign(source, { buffer: make_buffer(context, TUNES[name]()), loop: true });
+    source.loop = true;
     source.connect(gain);
-    source.start();
-    return (parts[name] = gain);
+    parts[name] = gain;
+    buffers[name].then((buffer) => {
+      source.buffer = buffer;
+      source.start();
+    });
   }
   return {
     // Fades to groove, heart or, for '', silence.
@@ -53,9 +56,9 @@ export function createBand(context, output) {
       if (name) part(name);
       for (const [key, gain] of Object.entries(parts)) gain.gain.setTargetAtTime(key === name ? 1 : 0, context.currentTime, 0.25);
     },
-    fanfare() {
+    async fanfare() {
       const source = context.createBufferSource();
-      source.buffer = make_buffer(context, fanfare());
+      source.buffer = await buffers.fanfare;
       source.connect(output);
       source.start();
     },

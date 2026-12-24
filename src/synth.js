@@ -1,4 +1,4 @@
-// Turns notes into sound, sample by sample. Each note costs only its own length, which the browser's audio nodes do not manage.
+// Turns notes into sound, sample by sample. Each note takes computing time only for its own length, unlike with the browser's audio nodes.
 const NOISE = Float32Array.from({ length: 48000 }, () => Math.random() * 2 - 1);
 
 const WAVES = {
@@ -22,8 +22,9 @@ function filter({ hz, cut, band }, rate) {
   return [b0, b1, b2, -2 * cos, 1 - alpha].map((v) => v / (1 + alpha));
 }
 
-// What rings on past the end of a loop is heard at its start. volume is how hard the whole is driven; it never clips.
-export function render({ notes, length, loop, volume = 1 }, rate) {
+// What rings on past the end of a loop is heard at its start. volume is applied to the whole before it is limited, so it never clips.
+// It pauses after each note, so that a long tune can be made without holding up the game.
+function* rendering({ notes, length, loop, volume = 1 }, rate) {
   const out = new Float32Array(Math.round(length * rate));
   for (const note of notes) {
     const { at, hz, to, type, long, attack = 0.012 } = note;
@@ -54,13 +55,28 @@ export function render({ notes, length, loop, volume = 1 }, rate) {
         if (i < long * rate) step *= slide;
       }
     }
+    yield;
   }
   for (let i = 0; i < out.length; i++) out[i] = Math.tanh(out[i] * volume);
   return out;
 }
 
-export function make_buffer(context, tune) {
-  const samples = render(tune, context.sampleRate);
+export function render(tune, rate) {
+  const work = rendering(tune, rate);
+  for (;;) {
+    const { done, value } = work.next();
+    if (done) return value;
+  }
+}
+
+export async function make_buffer(context, tune) {
+  const work = rendering(tune, context.sampleRate);
+  let now = work.next();
+  while (!now.done) {
+    await new Promise((resolve) => setTimeout(resolve));
+    now = work.next();
+  }
+  const samples = now.value;
   const buffer = context.createBuffer(1, samples.length, context.sampleRate);
   buffer.copyToChannel(samples, 0);
   return buffer;

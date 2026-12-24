@@ -1,4 +1,3 @@
-// The umpire's voice, spoken by the browser.
 const CALM = /^(Daniel|Arthur|Kate|Serena|Martha|Microsoft (George|Hazel|Susan))\b/; // the voices that sound like an umpire
 
 // Only voices on this computer: others would send the words to a server.
@@ -9,7 +8,7 @@ export function pick_voice(voices) {
 
 globalThis.speechSynthesis?.getVoices(); // Chrome loads them on the first call
 
-// volume is from 0 to 1. Saying nothing breaks off.
+// volume is from 0 to 1. An empty text stops what is being said.
 export function say(text, volume = 1) {
   const speech = globalThis.speechSynthesis;
   if (!speech) return;

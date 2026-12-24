@@ -1,7 +1,7 @@
 // The tournament's draw: 16 places, you in the first. rounds holds the results so far, a list of { win, lose, low } for
-// each round, where win and lose are places and low is the loser's number of games out of 3.
-export const LUCK = 20; // how much a day can add to a player's 80 points of skill
-export const REVENGE = 14; // what the wish to meet you again adds for your rival
+// each round, where win and lose are places and low is the loser's number of games.
+const LUCK = 20; // the most that luck can add to a player's 80 points of skill
+export const REVENGE = 14; // points added for your rival, so that you are likely to meet again
 
 // The places still in after the results so far, from the top of the draw down.
 export const still_in = (rounds) => (rounds.length ? rounds.at(-1).map(({ win }) => win) : Array.from({ length: 16 }, (_, i) => i));
@@ -26,7 +26,7 @@ export function play_round(rounds, strength, random, yours) {
   return results;
 }
 
-// The way of a place through the lines of the bracket after `won` wins.
+// The line that a place follows through the bracket after `won` wins.
 export function path_of(place, won) {
   const side = place >= 8 ? -1 : 1;
   let x = place >= 8 ? 440 : 160;
@@ -51,7 +51,7 @@ export function check_season(saved, names) {
   for (let i = 0; i < kaisen; i++) {
     const places = still_in(rounds.slice(0, i));
     if (!Array.isArray(rounds[i]) || rounds[i].length !== places.length / 2) return null;
-    const fits = rounds[i].every((result, j) => whole(result?.low, 3) && [[0, 1], [1, 0]].some(([a, b]) => result.win === places[2 * j + a] && result.lose === places[2 * j + b]));
+    const fits = rounds[i].every((result, j) => whole(result?.low, Infinity) && [[0, 1], [1, 0]].some(([a, b]) => result.win === places[2 * j + a] && result.lose === places[2 * j + b]));
     if (!fits || rounds[i][0].win !== 0) return null;
   }
   return { event, kaisen, titles, draw, rounds, rival: names.includes(rival) ? rival : null };

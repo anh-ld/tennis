@@ -1,16 +1,18 @@
 // Puts the drawn players (src/hero.js) in the place of the match's two player clips, and lays their shadows on the court.
 // Drawing only: the clips go on through their frames as in the original, and a figure only reads them.
-import { paint_hero } from './hero.js';
+import { paint_hero, ROOM } from './hero.js';
 import { blend, meet, pose_at, prepare, strings } from './poses.js';
 
 const TALL = 90; // how tall a player is, in a clip's own units
-const FOOT = 9; // where their feet stand in it
-const WIDE = 100, ABOVE = 182, BELOW = 36; // the room for a figure, in the sizes of src/hero.js
+export const FOOT = 9; // where their feet stand in it
 const STEP = 1000 / 30;
 const LOOK = 1, LOOK_TIME = 90; // how far a head turns after the ball, and the ms it takes to follow
 const PITCH = 0.42; // how far from above the court is seen
 const STROKES = ['fore', 'back', 'smash'];
 const SETTLE = 110, SWING = 60; // ms a change of animation takes to look smooth
+
+// The clip inside a player's clip that holds the drawings of a stroke.
+export const inner = (clip) => [...clip._children.values()].find((child) => child._sprite);
 
 export function animation({ _currentframe: now, _sprite: { labels } }) {
   let label = 'wait';
@@ -18,11 +20,11 @@ export function animation({ _currentframe: now, _sprite: { labels } }) {
   return label;
 }
 
-// ground is the colour of the court, which shines up at the player, and ball the clip to look at.
+// ground is the colour of the court, which reflects onto the player, and ball is the clip to look at.
 // A clip's act turns or bows a figure that celebrates, gives it a mood after a point, and says how weary it is, from 0 to 1.
 // Its motion (src/motion.js) says where it runs and where it meets the ball.
 export function createFigure(clip, player, back, ground, ball) {
-  const kit = { ...player, look: { ...player.look, build: [1, 1], head: 0.84 } }; // the clip itself is scaled by the build, and a smaller head makes an athlete
+  const kit = { ...player, look: { ...player.look, build: [1, 1], head: 0.84 } }; // the clip itself is scaled by the build, and a smaller head looks more like an athlete's
   const backhand = player.look?.one_hand ? 'back' : 'back2';
   let swoosh = null;
   let label = null, from = null, since = 0, shown = null;
@@ -32,9 +34,9 @@ export function createFigure(clip, player, back, ground, ball) {
     const plain = animation(clip);
     const next = plain === 'wait' && mood ? mood : plain;
     if (next !== label) [label, from, since] = [next, shown, now];
-    const inner = [...clip._children.values()].find((child) => child._sprite);
+    const drawing = inner(clip);
     // Between the frame before and this one, unless the animation stands still.
-    const frame = inner ? Math.max(next === 'left' || next === 'right' ? 0 : 1, inner._currentframe - (inner._playing ? 1 - way : 0)) : 1;
+    const frame = drawing ? Math.max(next === 'left' || next === 'right' ? 0 : 1, drawing._currentframe - (drawing._playing ? 1 - way : 0)) : 1;
     const { motion } = clip;
     const stroke = STROKES.includes(label), name = label === 'back' ? backhand : label;
     const at = (frame) => {
@@ -42,7 +44,6 @@ export function createFigure(clip, player, back, ground, ball) {
       return motion && stroke && motion.met ? meet(plain, name, frame, motion) : plain;
     };
     let target = at(frame);
-    // The way the strings have just gone.
     swoosh = motion && stroke && frame > 2.4 && frame < 9 ? Array.from({ length: 13 }, (_, i) => strings(at(Math.max(1.6, frame - 2.6 * (1 - i / 12))))) : null;
     if (motion && (plain === 'left' || plain === 'right' || label === 'wait')) target = prepare(target, motion.ready, backhand);
     if (motion && label === 'wait') target = settle(target, motion);
@@ -51,7 +52,6 @@ export function createFigure(clip, player, back, ground, ball) {
     shown = from && done < 1 ? blend(from, target, done) : target;
     const out = { ...shown, effort: STROKES.includes(label) && frame < 7 };
     if (weary && (label === 'wait' || label === 'serve')) {
-      // Bent over, and breathing hard.
       const breath = 1.6 * Math.sin(now / 130);
       out.chest = [out.chest[0], out.chest[1] + weary * (4 + breath), (out.chest[2] ?? 0) + weary * 7];
       out.nod = 0.35 * weary;
@@ -65,7 +65,8 @@ export function createFigure(clip, player, back, ground, ball) {
     return { ...pose, hip: [pose.hip[0] + ux * 3 * push, pose.hip[1] + 4 * push], chest: [pose.chest[0] + ux * 10 * push, pose.chest[1] + 7 * push, pose.chest[2] + uz * 10 * push] };
   }
 
-  // A hop as the opponent hits, with a deep landing, and a hard stop after a run: a foot planted far ahead and the weight held back.
+  // Two moves: a hop as the opponent hits, which ends in a deep landing, and a hard stop after a run,
+  // with a foot planted far ahead and the weight held back.
   function settle(pose, { hop, slide_x: x, slide_z: z }) {
     const up = hop > 0 ? 8 * hop : 0, stop = Math.hypot(x, z), low = 5 * Math.max(0, -hop) + 7 * stop - up;
     const foot = ([a, b, c = 0], outer) => [a + (outer ? x * 13 : 0), b - up, c + (outer ? z * 13 : 0)];
@@ -77,7 +78,7 @@ export function createFigure(clip, player, back, ground, ball) {
   }
 
   let gaze = 0, looked = 0;
-  // Turns the head to the ball. left as for paint_hero.
+  // Turns the head to the ball.
   function watch(twist, left, turned, now) {
     let to = 0;
     if (ball?._visible && !clip.act?.mood) {
@@ -105,8 +106,8 @@ export function createFigure(clip, player, back, ground, ball) {
 
   let picture = null, dark = null, scale = 0, at = [0, 0];
   const room = (canvas, size) => {
-    canvas.width = Math.ceil(2 * WIDE * size) + 2;
-    canvas.height = Math.ceil((ABOVE + BELOW) * size) + 2;
+    canvas.width = Math.ceil(2 * ROOM.side * size) + 2;
+    canvas.height = Math.ceil((ROOM.above + ROOM.below) * size) + 2;
     return canvas.getContext('2d');
   };
 
@@ -117,18 +118,18 @@ export function createFigure(clip, player, back, ground, ball) {
       const size = (Math.abs(d) * TALL) / 100;
       if (!picture) [picture, dark] = [document.createElement('canvas'), document.createElement('canvas')];
       // Drawn on whole pixels of its own, so that it stays sharp.
-      const left = Math.floor(x - WIDE * size), top = Math.floor(foot - ABOVE * size);
+      const left = Math.floor(x - ROOM.side * size), top = Math.floor(foot - ROOM.above * size);
       const own = room(picture, size);
       at = [x - left, foot - top];
       scale = size;
       own.translate(...at);
       own.scale(Math.abs(a / d), 1);
       const now = performance.now();
-      // A clip that is mirrored shows a left-hander, seen from the front or from behind.
       const { turn = 0, bow = 0 } = clip.act ?? {};
       let held = pose(way, now);
       if (bow) held = { ...held, chest: [held.chest[0], held.chest[1] + 9 * bow, 15 * bow], nod: bow };
       held.gaze = label === 'win' || label === 'lose' ? 0 : watch(held.twist ?? 0, a < 0, turn + (back ? Math.PI : 0), now);
+      // A clip that is mirrored shows a left-hander, seen from the front or from behind.
       paint_hero(own, 0, 0, size * 100, { ...kit, left: a < 0 }, { time: now / STEP, pose: held, back, yaw: turn, pitch: PITCH, ground });
       if (swoosh) draw_swoosh(ctx, x, foot, Math.abs(a) * TALL / 100, size, Math.sign(a) * (back ? 1 : -1));
       ctx.setTransform(1, 0, 0, 1, 0, 0);

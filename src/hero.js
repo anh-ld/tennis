@@ -5,13 +5,14 @@ import { add, cross, frame, length, mix, render, times, unit } from './shapes3d.
 
 const SKIN = '#f0b088', BLINK = 118, SHUT = 4; // steps from one blink to the next, and how long the eyes stay shut
 const THIGH = 18.8, SHIN = 18.8, UPPER_ARM = 14.4, FOREARM = 13.6;
-const ROOM = { side: 100, above: 182, below: 36 };
+// The room a figure needs around its feet.
+export const ROOM = { side: 100, above: 182, below: 36 };
 const HEAD = [12.4, 13.6, 12.2];
 const UP = [0, 1, 0];
 
 const parts = (color) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
 const hex = (list) => `#${list.map((c) => Math.max(0, Math.min(255, Math.round(c))).toString(16).padStart(2, '0')).join('')}`;
-const dim = (color, k) => hex(parts(color).map((c) => c * k));
+export const dim = (color, k) => hex(parts(color).map((c) => c * k));
 
 // The joint between two bones from a towards b, on the side of pole, and where b ends up.
 function bend(a, b, one, two, pole) {
@@ -113,7 +114,7 @@ function face_of({ hair, eyes, beard = 0, woman, skin }, mood, shut, side) {
   return canvas;
 }
 
-// The shapes of a figure in a pose. look is as in src/players.js, and whoever has no racket is of the crew.
+// The shapes of a figure in a pose. look is as in src/players.js, and a figure without a racket is one of the crew.
 function build({ outfit, racket, shorts, look = {}, left }, pose, time, pitch) {
   const { hair = '#5a3a1c', band, cap, visor, tail, curls, skin: tan = 1, cut } = look;
   const woman = !shorts, accent = racket ?? '#ffffff';
@@ -141,8 +142,7 @@ function build({ outfit, racket, shorts, look = {}, left }, pose, time, pitch) {
   const across = (axes, side) => times(axes.x, side); // side 1 is the viewer's right on a figure that faces them
   const pelvis = frame(UP, forward);
 
-  // Legs, socks and shoes.
-  for (const [side, foot, toe] of [[hand_side, pose.fr, pose.toe_r], [-hand_side, pose.fl, pose.toe_l]]) {
+  for (const [side, foot] of [[hand_side, pose.fr], [-hand_side, pose.fl]]) {
     const top = add(hip, across(pelvis, side), 5);
     const pointing = unit(add(heading(stance * (1 + 0.23 * stride)), [side * 0.42 * (1 - stride), 0, 0]));
     const [knee, ankle] = bend(top, point(foot), THIGH, SHIN, add(pointing, [side * (pose.squat ?? 0.25), 0, 0]));
@@ -153,7 +153,7 @@ function build({ outfit, racket, shorts, look = {}, left }, pose, time, pitch) {
     limb(mix(knee, ankle, 0.35), ankle, 4.1, 2.7, skin);
     limb(mix(knee, ankle, 0.62), ankle, 3.5, 3.1, '#fafafc', { gloss: 0.02, stripe: [1, 1.2, 0.8], stripe_color: accent });
     // A lifted foot points down.
-    const raised = Math.max(0, ankle[1] - 6.2), dip = toe ?? Math.min(1.1, raised * 0.075);
+    const raised = Math.max(0, ankle[1] - 6.2), dip = Math.min(1.1, raised * 0.075);
     const nose = unit(add(times(pointing, Math.cos(dip)), UP, -Math.sin(dip)));
     const sole = frame(cross(nose, unit(cross(UP, nose))), nose);
     const under = add(ankle, sole.y, -3.4), at = (f, h, s = 0) => add(add(add(under, sole.z, f), sole.y, h), sole.x, s);
@@ -172,7 +172,6 @@ function build({ outfit, racket, shorts, look = {}, left }, pose, time, pitch) {
     tube('skirt', add(add(hip, UP, -10.4), sway), add(hip, body.y, 8), 15.4, 13.6, outfit, { gloss: 0.06, stripe: [1, 0.05, 0.045], stripe_color: accent }, forward);
   } else oval(add(hip, UP, 0.8), [9.4, 6.4, 6.8], shorts, { gloss: 0.04 }, pelvis);
 
-  // The shirt or the top of the dress.
   const neck = add(chest, body.y, 3.6);
   tube(woman ? 'bodice' : 'shirt', add(waist, body.y, woman ? 0 : -6.5), neck, woman ? 10.6 : 13, woman ? 8 : 9.2, outfit, { gloss: 0.07, ...(woman ? { stripe: [1, 0.05, 0.05] } : { stripe: [1, 0.62, 0.045] }), stripe_color: accent }, front);
   const nod = pose.nod ?? 0;
@@ -183,7 +182,6 @@ function build({ outfit, racket, shorts, look = {}, left }, pose, time, pitch) {
     for (const side of [-1, 1]) limb(add(add(neck, front, 3.4), across(body, side), 5), add(add(add(neck, front, 7), across(body, side), 1.7), UP, -2.6), 1.5, 0.9, '#ffffff', { gloss: 0.05 });
   }
 
-  // Arms and hands.
   const shaft = unit([Math.sin(pose.turn) * hand_side, Math.cos(pose.turn), pose.tip ?? 0.18]);
   const hold = {};
   for (const [side, to, key] of [[hand_side, pose.r, 'r'], [-hand_side, pose.l, 'l']]) {
@@ -211,7 +209,7 @@ function build({ outfit, racket, shorts, look = {}, left }, pose, time, pitch) {
   if (racket) {
     // Held near the end of a long handle, with an open throat and a head larger than the player's own, as this is a game.
     const { hand } = hold.r;
-    const flat = frame(shaft, unit([hand_side * (pose.open ?? 0.3), 0, 1]));
+    const flat = frame(shaft, unit([hand_side * 0.3, 0, 1]));
     const at = (up, over = 0) => add(add(hand, shaft, up), flat.x, over);
     const shiny = { gloss: 0.75 };
     limb(at(-4.4), at(12.5), 1.5, 1.35, '#23273c', { gloss: 0.1 });
@@ -223,7 +221,6 @@ function build({ outfit, racket, shorts, look = {}, left }, pose, time, pitch) {
     limb(at(23.8, -7.4), at(22.2, 0), 0.9, 0.9, racket, shiny);
     limb(at(22.2, 0), at(23.8, 7.4), 0.9, 0.9, racket, shiny);
     put('hoop', at(39.6), { x: flat.x, y: flat.y, z: flat.z }, [14.2, 18.2, 11], racket, shiny);
-    // The fist around the handle.
     oval(at(0.3), [2.7, 3.1, 2.6], skin, {}, flat);
     for (const k of [-1.9, -0.6, 0.7, 2]) limb(add(at(k, -1.9), flat.z, 1.3), add(at(k + 0.2, 1.7), flat.z, 1.7), 0.92, 0.85, skin);
     limb(add(at(1.6, 2), flat.z, 0.6), add(at(3.6, 0.2), flat.z, 2), 0.95, 0.8, skin);
@@ -250,7 +247,6 @@ function build({ outfit, racket, shorts, look = {}, left }, pose, time, pitch) {
   const silk = { gloss: 0.5 };
   const hairline = { receding: line(0.9, -0.06), quiff: line(0.82, -0.1), swept: line(0.78, -0.12), messy: line(0.8, -0.12) }[cut] ?? line(woman ? 0.78 : 0.76, -0.14);
   if (curls) {
-    // Curls all over the back, larger than the head.
     shell(1.12, dim(hair, 0.8), line(0.86, -0.1), silk);
     for (let i = 0; i < 64; i++) {
       const y = 1 - (i + 0.5) / 34, r = Math.sqrt(Math.max(0, 1 - Math.min(1, y * y))), a = i * 2.4, x = Math.cos(a) * r, z = Math.sin(a) * r;
@@ -274,7 +270,6 @@ function build({ outfit, racket, shorts, look = {}, left }, pose, time, pitch) {
     if (!band) for (const x of [-6.4, -2.2, 2.2, 6.4]) lock(x, 10.4, 7.6, x * 1.16 + 0.8, 5.2, 12.2, 2.5);
   }
   if (!cap && (cut === 'quiff' || cut === 'swept')) {
-    // Combed up, or to the side.
     const combed = frame(add(crown, right, cut === 'quiff' ? -0.12 : 0.28), looking);
     if (cut === 'quiff') for (const [x, y, z, r] of [[0, 11.6, 5.6, 9.6], [0.8, 13.6, 5, 7.4]]) oval(on(x, y, z), [r, 3.9, 5.8], hair, silk, combed);
     else oval(on(1.2, band ? 11.6 : 10.4, 4.6), [10.8, 3.7, band ? 6 : 7.2], hair, silk, combed);
@@ -326,7 +321,7 @@ function build({ outfit, racket, shorts, look = {}, left }, pose, time, pitch) {
 }
 
 // Draws a figure on ctx with its feet at (x, y). back is for a figure seen from behind, yaw how far it is turned to its left,
-// pitch how far from above it is seen, and ground the colour that shines up at it.
+// pitch how far from above it is seen, and ground the colour that reflects onto it.
 export function paint_hero(ctx, x, y, size, kit, { time = 0, pose = pose_at('stand', 1, time), back = false, yaw = 0, pitch = 0.12, ground = '#5a78b0' } = {}) {
   const { build: [wide, tall] = [1, 1], eyes = '#5a3a1c', hair = '#5a3a1c', beard } = kit.look ?? {};
   const { a, d, e, f } = ctx.getTransform();

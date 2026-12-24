@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CHALLENGES, challenge_of, dressed, front_page, load_career, new_career, OUTFITS, record_match, record_title, rivalry, save_career, today } from '../src/career.js';
+import { CHALLENGES, challenge_of, dressed, load_career, match_words, new_career, record_match, record_title, rivalry, save_career, today } from '../src/career.js';
 import { ROSTER } from '../src/players.js';
 
 const side = (change) => ({ aces: 0, faults: 0, winners: 5, fastest: 180, ...change });
@@ -35,7 +35,7 @@ test('outfits open once earned, and that is told once', () => {
   assert.deepEqual([career.cups, career.titles, career.slams], [1, [0, 0, 0, 1], 1]);
 });
 
-test('an outfit changes colours only, and gives nobody shorts who has none', () => {
+test('an outfit changes colours only, and does not add shorts to a player who has none', () => {
   const [federer, serena] = [ROSTER[0], ROSTER.find(({ name }) => name === 'SERENA')];
   const career = { ...new_career(), outfit: 'gold' };
   const { outfit, racket, shorts, ...rest } = dressed(federer, career);
@@ -63,17 +63,21 @@ test('a career comes back as saved, and odd or missing values start from nothing
   assert.deepEqual(load_career(() => { throw new Error('blocked'); }), new_career());
 });
 
-test('the front page fits the match, whoever won', () => {
-  const page = (change) => front_page(match(change));
+test('the words of the report fit the match, whoever won', () => {
+  const page = (change) => match_words(match(change));
   assert.match(page({ longest: 18 }).headline, /18.SHOT|18 SHOTS/);
   assert.match(page({ score: [3, 0] }).headline, /SWEEPS|STILL LOOKING/);
-  const lost = page({ won: false, score: [1, 3], them: side({ winners: 9 }) });
-  assert.match(lost.headline, /FEDERER|NADAL/);
-  assert.equal(lost.lead, 'FEDERER won 3 - 1 after 22 points.');
-  assert.match(lost.lines[0], /^FEDERER hit 9 winners/);
+  assert.match(page({ won: false, score: [2, 3] }).headline, /FEDERER WINS A THRILLER|NADAL SO CLOSE/);
   for (let points = 12; points < 20; points++) for (const surface of [0, 1, 2]) for (const won of [true, false]) {
-    const { headline, lines } = page({ points, surface, won });
-    assert.ok(headline && lines.every(Boolean) && !/undefined|NaN/.test(headline + lines));
+    const { headline, quip } = page({ points, surface, won });
+    assert.ok(headline && quip && !/undefined|NaN/.test(headline + quip));
   }
-  assert.equal(OUTFITS[0].id, 'own');
+});
+
+test('a new outfit and the challenge are told before records, which the report may cut', () => {
+  const career = { ...new_career(), played: 9, won: 2 };
+  const day = Array.from({ length: 60 }, (_, i) => today(new Date(2026, 0, i + 1))).find((it) => challenge_of(it).text === 'Win a match on clay');
+  const news = record_match(career, match({ you: side({ aces: 3 }) }), day);
+  assert.deepEqual(news.slice(0, 2), ['Challenge of the day done!', 'New outfit: NIGHT']);
+  assert.equal(news.length, 5);
 });

@@ -12,12 +12,17 @@
     position: fixed; right: 12px; bottom: 12px; width: 36px; height: 36px; padding: 8px;
     border: 0; border-radius: 6px; background: #fff; box-shadow: 0 3px #8d93b8; color: #0c1240; cursor: pointer;
   }
+  p {
+    position: fixed; inset: 40% 10% auto; margin: 0; padding: 16px; border: 2px solid #fff; border-radius: 8px;
+    background: #121a55; color: #fff; font: 18px f1, sans-serif; text-align: center;
+  }
   #leave { right: 60px; }
   button:hover { background: #ff0; }
 </style>
 </head>
 <body>
 <canvas aria-label="Tennis game. Arrow keys to move and aim, Space to serve and hit."></canvas>
+<p role="alert" hidden></p>
 <button type="button" id="leave" aria-label="Leave the match" title="Leave the match" hidden>
   <svg viewBox="0 0 20 20" fill="currentColor"><path d="M15 3v14L3 10z"/></svg>
 </button>

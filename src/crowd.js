@@ -1,4 +1,3 @@
-// The sound of the crowd, made from filtered noise and a few voices, so it needs no sound files.
 const VOICES = 14;
 
 export function createCrowd(context, output) {
@@ -28,7 +27,6 @@ export function createCrowd(context, output) {
     return { source, filter };
   }
 
-  // The murmur never stops. Only its volume changes.
   const murmur = context.createGain();
   murmur.gain.value = 0;
   murmur.connect(output);

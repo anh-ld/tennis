@@ -310,7 +310,7 @@ const TWIP = [0.05, 0, 0, 0.05, 0, 0];
 const as_drawn = (color) => color;
 
 function drawClip(game, ctx, clip, world, alpha, colour) {
-  if (clip.instead) return clip.instead(ctx, world, way); // a script's own drawing in place of the clip's
+  if (clip.instead) return clip.instead(ctx, world, way);
   let maskEnd = 0;
   const below = clip.entering ? multiply(world, [1, 0, 0, 1, 0, coming_up(clip.entering, way)]) : world;
   for (const [depth, child] of clip._children) {
@@ -336,7 +336,7 @@ function drawClip(game, ctx, clip, world, alpha, colour) {
     else drawStill(game, ctx, child._id, m, a, c);
   }
   if (maskEnd) ctx.restore();
-  clip.paint?.(ctx, below, way); // a script's own drawing
+  clip.paint?.(ctx, below, way);
   if (clip._lines.length) drawLines(ctx, clip._lines, below, alpha);
 }
 

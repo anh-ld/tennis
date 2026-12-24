@@ -1,13 +1,17 @@
-// The look shared by every screen: navy boards with a white edge, black cells with yellow dots, and the logo's letters.
 const LABEL = 'f1', DOTS = 'f258', LOGO = LABEL;
 export const NAVY = ['#2b3fa8', '#121a55'];
 const SHADED = 14; // labels from this size up have a shadow
 export const YELLOW = '#ffff00', ORANGE = '#ff6600', NIGHT = '#0c1240';
-// From the top of the letters down. cold is for a lost match, and flash for the blink of a won one.
+// Colours from the top of the letters to the bottom. cold is for a lost match, and flash for the blinking text of a won one.
 const LETTERS = {
   true: [[0, '#fff27a'], [0.5, '#ffe000'], [0.52, '#ffb400'], [1, '#ff7a00']],
   flash: [[0, '#ffffff'], [1, '#fff27a']],
   cold: [[0, '#ffffff'], [0.5, '#c9dcff'], [0.52, '#8fb0f0'], [1, '#5a78cc']],
+};
+
+export const start = (ctx, world) => {
+  ctx.setTransform(...world);
+  ctx.globalAlpha = 1;
 };
 
 export function board(ctx, x, y, w, h) {
@@ -32,12 +36,12 @@ export function cell(ctx, x, y, w, h, color = '#000000') {
   ctx.fillRect(x, y, w, h);
 }
 
-// Text in capitals, unless caps is false, and no wider than `width`, if given.
-export function write(ctx, text, x, y, { size = 12, color = '#ffffff', align = 'left', font = LABEL, width, caps = true } = {}) {
+// Text in capitals, and no wider than `width`, if given.
+export function write(ctx, text, x, y, { size = 12, color = '#ffffff', align = 'left', font = LABEL, width } = {}) {
   ctx.font = `${size}px ${font}`;
   ctx.fillStyle = color;
   ctx.textAlign = align;
-  text = caps ? String(text).toUpperCase() : String(text);
+  text = String(text).toUpperCase();
   if (font === LABEL && size >= SHADED && typeof ctx.fillStyle === 'string' && color !== NIGHT) {
     ctx.fillStyle = NIGHT;
     ctx.fillText(text, x, y + size * 0.1, width);
@@ -71,8 +75,32 @@ export function lettering(ctx, parts, size, { align = 'center', kind = true, top
   ctx.fillStyle = sunrise(ctx, top, size, kind);
   draw('fillText');
 }
-// On a board, which is calm enough for the logo's colours without its outlines.
+// The logo's colours without its outlines. A board is plain enough for the text to stand out without them.
 export function heading(ctx, text, x, y, size, align = 'center') {
   write(ctx, text, x, y + size * 0.1, { size, align, color: NIGHT });
   write(ctx, text, x, y, { size, align, color: sunrise(ctx, y, size) });
+}
+
+// The score at the top of the match.
+// turn goes from 0 to 1 while the text flips over.
+export function score_strip(ctx, world, text, turn = 1) {
+  if (!text) return;
+  start(ctx, world);
+  ctx.font = '18px f258';
+  const width = Math.min(290, ctx.measureText(text).width + 16); // it stays clear of the boards on both sides
+  board(ctx, 316 - width / 2, 10, width + 8, 24);
+  cell(ctx, 320 - width / 2, 14, width, 16);
+  ctx.translate(320, 22);
+  ctx.scale(1, Math.max(0.05, Math.abs(1 - 2 * Math.min(1, turn))));
+  dots(ctx, text, 0, 6, { size: 18, align: 'center', width: width - 10 });
+}
+
+export function serve_strip(ctx, world, speed, rally) {
+  start(ctx, world);
+  board(ctx, 10, 10, 126, 24);
+  cell(ctx, 14, 14, 118, 16);
+  dots(ctx, speed || '-', 32, 28, { size: 18, align: 'center' });
+  write(ctx, 'km/h', 51, 25, { size: 8 });
+  write(ctx, 'Rally', 107, 25, { size: 8, align: 'right' });
+  dots(ctx, rally || '-', 120, 28, { size: 18, align: 'center', width: 20 });
 }

@@ -36,7 +36,6 @@ test('the animation is read off the clip as the match left it', () => {
   }
 });
 
-// The middle of the strings.
 const strings = ({ r, turn, tip }) => {
   const long = Math.hypot(1, tip);
   return [r[0] + (39.6 * Math.sin(turn)) / long, -r[1] + (39.6 * Math.cos(turn)) / long];

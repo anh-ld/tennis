@@ -1,6 +1,8 @@
 // How the players stand and move, as joints for src/hero.js, in the player's own frame: x grows towards the racket's side,
 // y = 0 is the ground and z goes the way they face, so that one set serves both ends of the court. The frames are those of the original's
 // animations, so a drawing is always in step with the match. Drawing only.
+import { clamp } from './util.js';
+
 const base = {
   hip: [0, -43], chest: [0, -66], // the middle of the hips and of the shoulders
   fr: [6.4, -6.2], fl: [-9.4, -6.2], // the ankles, on the racket's side and on the other
@@ -9,9 +11,8 @@ const base = {
   twist: 0, // how far the shoulders are turned to the racket's side
   head: 0, // how far the head leans
 };
-const STAND = { ...base, akimbo: true, twist: -0.12 }; // a hand on the hip
+const STAND = { ...base, akimbo: true, twist: -0.12 };
 const CHEER = { ...base, r: [23, -89, 5], l: [-18.5, -72, 9], turn: 0.3, head: 0.05 };
-// Low and wide, with the weight on the toes.
 const READY = { ...base, hip: [0, -38.5, -3], chest: [0, -59.5, 7], fr: [14, -6.2, 3], fl: [-14, -6.2, -3], r: [6, -48, 21], l: [-3, -52, 24], turn: -0.7, tip: 0.6 };
 
 // [frame, pose] in order. The strokes meet the ball at frame 3. back is a backhand with one hand, and back2 with both.
@@ -64,9 +65,7 @@ const LOADED = {
   back: { chest: [-5, -58, 1], r: [-17, -62, -3], l: [-19, -66, -4], both: 0.7, turn: -1, tip: -0.7, twist: -1.5 },
   back2: { chest: [-5, -57, 1], r: [-20, -60, -4], l: [-20, -64, -4], both: 1, turn: -1.2, tip: -0.7, twist: -1.5 },
 };
-// A player who has just won a point, and is not yet done with it.
 const FIST = { ...base, r: [20, -44, 6], l: [-12, -70, 15], turn: 1.9, tip: 0.3, twist: -0.25, happy: true };
-// The crew: a ball kid by the net, and the umpire on the chair.
 const LOW = { ...base, hip: [0, -19, -4], chest: [0, -41, 3], fr: [8, -6.2], fl: [-8, -6.2], r: [11, -27, 14], l: [-11, -27, 14], squat: 0.75 };
 const SEATED = { ...base, hip: [0, -26, -2], chest: [0, -48, 0], fr: [6, -8, 16], fl: [-6, -8, 16], r: [8, -29, 13], l: [-8, -29, 13] };
 export const CREW = {
@@ -106,7 +105,6 @@ function run(frame, to) {
   };
 }
 
-const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
 const plus = (a, b, k = 1) => [0, 1, 2].map((i) => (a[i] ?? 0) + (b[i] ?? 0) * k);
 // A value at a frame, from [frame, value] in order.
 function ramp(points, frame) {
@@ -164,7 +162,7 @@ export function meet(pose, label, frame, { x, h, z }) {
   };
 }
 
-// Whoever waits or runs turns the shoulders and takes the racket back before the ball is there. ready is from -1, the backhand, to 1.
+// A player who waits or runs turns the shoulders and takes the racket back before the ball is there. ready is from -1, the backhand, to 1.
 export function prepare(pose, ready, backhand) {
   const k = Math.min(1, Math.abs(ready)) * 0.95;
   if (k < 0.02) return pose;
@@ -177,13 +175,12 @@ export function prepare(pose, ready, backhand) {
   return out;
 }
 
-// The pose at a frame of an animation, which may lie between two steps. time counts steps, for whoever stands still.
+// The pose at a frame of an animation, which may lie between two steps. time counts steps, for a player who stands still.
 // heading is the direction of a run, if it is known.
 export function pose_at(label, frame, time = 0, heading = null) {
   const breath = Math.sin(time / 13);
   if (label === 'right' || label === 'left') return run(frame, heading ?? (label === 'right' ? 1 : -1) * (Math.PI / 2));
   if (label === 'wait') {
-    // On the toes, ready to go.
     const sway = Math.sin(time / 3.6), down = Math.abs(sway) * 1.8;
     const [x, , z] = READY.chest;
     return {

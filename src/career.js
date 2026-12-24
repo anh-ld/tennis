@@ -1,7 +1,7 @@
 import { check_season } from './draw.js';
 import { ROSTER } from './players.js';
 
-// What stays between visits: records, rivals, titles, outfits and the challenge of the day. Exhibitions do not count.
+// What stays between visits: records, rivals, titles, outfits and the challenge of the day.
 const KEY = 'tennis-career';
 
 const fresh = () => ({
@@ -9,7 +9,6 @@ const fresh = () => ({
   cups: 0, titles: [0, 0, 0, 0], slams: 0, challenges: 0, last_challenge: '', rivals: {}, outfit: 'own', season: null,
 });
 
-// Outfits to win. own is each player's own.
 export const OUTFITS = [
   { id: 'own', name: 'OWN', need: 'Your player\'s own colours', open: () => true },
   { id: 'night', name: 'NIGHT', need: 'Win 3 matches', open: (c) => c.won >= 3, outfit: '#23243a', racket: '#7fe7ff', shorts: '#3b3d63' },
@@ -20,7 +19,7 @@ export const OUTFITS = [
   { id: 'gold', name: 'GOLD', need: 'Win all four Grand Slam events in one season', open: (c) => c.slams >= 1, outfit: '#ffcf33', racket: '#ffffff', shorts: '#b8860b' },
 ];
 
-// The same one all day, for everyone. won is part of most, so that they are about winning.
+// Everyone gets the same challenge all day. Most of them count only if you win the match.
 export const CHALLENGES = [
   { text: 'Win a match with 2 aces or more', done: (m) => m.won && m.you.aces >= 2 },
   { text: 'Win a match without a double fault', done: (m) => m.won && !m.you.faults },
@@ -68,9 +67,9 @@ function opening(career, change) {
   return shut.filter(({ open }) => open(career)).map(({ name }) => `New outfit: ${name}`);
 }
 
-// Counts a match and returns what is worth telling about it. day is as from today().
+// Counts a match and returns what is worth telling about it, the best first, as the report shows only three lines. day is as from today().
 export function record_match(career, match, day) {
-  const news = [];
+  const news = [], records = [];
   const opened = opening(career, () => {
     const { won, opponent, longest, you } = match;
     career.played++;
@@ -81,7 +80,7 @@ export function record_match(career, match, day) {
     rival[won ? 'won' : 'lost']++;
     for (const [key, value, text] of [['longest', longest, `Longest rally: ${longest} shots`], ['fastest', you.fastest, `Fastest serve: ${you.fastest} km/h`], ['aces', you.aces, `Most aces: ${you.aces}`]]) {
       if (value <= career[key]) continue;
-      if (career.played > 1) news.push(`Record! ${text}`);
+      if (career.played > 1) records.push(`Record! ${text}`);
       career[key] = value;
     }
     if (career.last_challenge !== day && challenge_of(day).done(match)) {
@@ -90,7 +89,7 @@ export function record_match(career, match, day) {
       news.push('Challenge of the day done!');
     }
   });
-  return [...news, ...opened];
+  return [...news, ...opened, ...records];
 }
 
 // event is the number of a Grand Slam event, or null for a tournament. slam: it was the fourth of one season.
@@ -116,11 +115,11 @@ const FILLER = [
   ['Moths enjoyed the floodlights.', 'Neighbours heard every grunt.', 'Nobody in the city slept anyway.'],
 ];
 
-// The front page. The same match always makes the same page.
-export function front_page({ names, won, score, longest, you, them, points, surface, night }) {
+// The words of the report. The same match always gets the same ones.
+export function match_words({ names, won, score, longest, you, them, points, surface, night }) {
   const [winner, loser] = won ? names : [...names].reverse();
   const [best, worst] = won ? [you, them] : [them, you];
-  const [high, low] = [Math.max(...score), Math.min(...score)];
+  const low = Math.min(...score);
   const all = [
     [longest >= 14, `${winner} SURVIVES ${longest}-SHOT RALLY`],
     [longest >= 14, `${longest} SHOTS, ONE POINT, TWO TIRED PLAYERS`],
@@ -134,14 +133,5 @@ export function front_page({ names, won, score, longest, you, them, points, surf
   ].filter(([fits]) => fits).map(([, text]) => text);
   const plain = [`${winner} BEATS ${loser}`, `${winner} TOO GOOD FOR ${loser}`, `BACK TO PRACTICE FOR ${loser}`];
   const choose = (list) => list[points % list.length];
-  return {
-    headline: choose(all.length ? all : plain),
-    lead: `${winner} won ${high} - ${low} after ${points} points.`,
-    lines: [
-      `${winner} hit ${best.winners} winners and ${best.aces} aces.`,
-      worst.faults ? `${loser} gave away ${worst.faults} on double faults.` : `${loser} hit ${worst.winners} winners.`,
-      `The longest rally went on for ${longest} shots.`,
-      choose(FILLER[night ? 3 : surface]),
-    ],
-  };
+  return { headline: choose(all.length ? all : plain), quip: choose(FILLER[night ? 3 : surface]) };
 }

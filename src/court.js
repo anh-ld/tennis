@@ -1,4 +1,5 @@
-// The surface of the court and the ball, lit like the players. Drawing only.
+import { seeded } from './util.js';
+
 const SCALE = 2, MARGIN = 120, SIZE = 600 + 2 * MARGIN; // the surface is kept in a picture of the stage and a margin around it
 const TILE = 256; // the side of the piece of fine grain that repeats
 const pictures = {};
@@ -22,7 +23,7 @@ function speckle(side, random, [light, dark], strength) {
   return canvas;
 }
 
-// Large soft patches: a few dots blown up, in two goes so that they stay round.
+// Large soft patches: a few dots enlarged in two steps, so that they stay round.
 function patches(ctx, cells, ...dots) {
   const [middle, soft] = blank(cells * 8);
   soft.imageSmoothingQuality = ctx.imageSmoothingQuality = 'high';
@@ -45,7 +46,6 @@ function grain({ tones, fine, coarse, blades }, random) {
   if (!blades) return canvas;
   ctx.scale(SCALE, SCALE);
   ctx.lineWidth = 0.55;
-  // Layer on layer, the lit ones last.
   for (const color of ['#0c4a0026', '#c8f05018', '#0c4a0020', '#e6ff8c22']) {
     ctx.strokeStyle = color;
     ctx.beginPath();
@@ -77,8 +77,7 @@ function cut_lines(ctx, lines) {
 // lines are the painted ones, which stay nearly clean.
 function surface_picture(surface, lines) {
   if (pictures[surface]) return pictures[surface];
-  let seed = 41;
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const random = seeded(41);
   const look = LOOKS[surface];
   const [canvas, ctx] = blank(SIZE * SCALE);
   ctx.scale(SCALE, SCALE);
@@ -97,7 +96,6 @@ function surface_picture(surface, lines) {
   return (pictures[surface] = canvas);
 }
 
-// The same ground when it is wet or icy. Only the last one is kept.
 let tinted = {};
 function tinted_picture(surface, lines, tint) {
   if (tinted.surface === surface && tinted.tint === tint) return tinted.canvas;
@@ -116,7 +114,6 @@ export function paint_surface(ctx, world, { surface = 0, night }, lines, tint) {
   ctx.globalAlpha = 1;
   ctx.drawImage(tint ? tinted_picture(surface, lines, tint) : surface_picture(surface, lines), -MARGIN, -MARGIN, SIZE, SIZE);
   if (night) return;
-  // Sunlight from the upper left.
   const sun = ctx.createLinearGradient(60, 60, 560, 600);
   sun.addColorStop(0, '#fff3c022');
   sun.addColorStop(0.5, '#fff3c000');
@@ -127,6 +124,7 @@ export function paint_surface(ctx, world, { surface = 0, night }, lines, tint) {
 
 // A felt ball with a seam that turns as it flies. It covers the original's drawing exactly.
 export function paint_ball(ctx, world, turn) {
+  ctx.save();
   ctx.setTransform(...world);
   ctx.translate(0, -3.6);
   ctx.globalAlpha = 1;
@@ -147,6 +145,7 @@ export function paint_ball(ctx, world, turn) {
     ctx.arc(side * 4.6, 0, 3.4, 0, 7);
     ctx.stroke();
   }
+  ctx.restore();
 }
 
 // height is from 0 on the ground. The shadow stays right under the ball, and is smaller and paler the higher it is.

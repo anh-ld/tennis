@@ -7,7 +7,11 @@ export async function createAudio(sounds, load) {
   const context = new AudioContext();
   const buffers = {};
   await Promise.all(Object.entries(sounds).map(async ([id, { file }]) => {
-    buffers[id] = await context.decodeAudioData(await (await load(file)).arrayBuffer());
+    try {
+      buffers[id] = await context.decodeAudioData(await (await load(file)).arrayBuffer());
+    } catch (error) {
+      console.warn(`${file} cannot be played`, error); // the others still can
+    }
   }));
   const bus = () => {
     const gain = context.createGain();
@@ -16,7 +20,7 @@ export async function createAudio(sounds, load) {
     return gain;
   };
   const [music, effects] = [bus(), bus()];
-  const playing = {}; // id -> sources that can still be heard
+  const playing = {};
   let unlocked = false;
   let waiting = null; // the music cue that could not start yet
 
@@ -31,6 +35,7 @@ export async function createAudio(sounds, load) {
       if (loops > 1) waiting = id;
       return;
     }
+    if (!buffers[id]) return;
     const { skip, length, music: is_music } = sounds[id];
     const source = context.createBufferSource();
     source.buffer = buffers[id];
@@ -69,11 +74,11 @@ export async function createAudio(sounds, load) {
   }
 
   // The music made in code: groove, heart, '' for none, or one fanfare over what plays.
-  let band = null, tune = '';
+  const band = createBand(context, music);
+  let tune = '';
   function mood(name) {
     if (name !== 'fanfare') tune = name;
-    if (!unlocked || (!band && !name)) return;
-    band ??= createBand(context, music);
+    if (!unlocked) return;
     if (name === 'fanfare') band.fanfare();
     else band.mood(name);
   }
@@ -90,6 +95,12 @@ export async function createAudio(sounds, load) {
   // Some browsers allow sound without a click.
   context.onstatechange = () => { if (context.state === 'running') unlock(); };
   if (context.state === 'running') unlock();
+
+  // The game stands still in a hidden tab, and so does its sound.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) context.suspend();
+    else if (unlocked) context.resume();
+  });
 
   // From 0 to 10. Squared, because ears hear the steps as more even that way.
   function set_volumes(settings) {

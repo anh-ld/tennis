@@ -1,12 +1,10 @@
 // The computer player's decisions: where to hit, where to stand, when to come to the net. It sees only what you can
 // see and runs and hits by the same rules as you. Its strength is choosing well. src/match.js carries the choices out.
 import { COURTS } from './players.js';
+import { COURT_H, COURT_W, GRAVITY, HEIGHT_PER_SPIN, HIT_Z, NEUTRAL, SERVE_H, SPEED_PER_SPIN, SWING } from './rules.js';
+import { clamp } from './util.js';
 
-const COURT_W = 180, COURT_H = 360, SERVE_H = 200;
-const GRAVITY = 0.8, NEUTRAL = 6;
-const SWING = 3; // steps from starting a swing to the hit
 const ARM = 50; // how far to the side a player reaches
-const HIT_Z = 120; // the highest ball that can be hit
 
 // react: steps before it runs to your shot. blur: how loosely it picks between good and bad ideas.
 // serve_blur: the same for serves, which would otherwise all be aces. edge: how near the side lines it aims.
@@ -20,7 +18,7 @@ const LADDER = {
   8: { react: 6, blur: 0.07, serve_blur: 0.7, edge: 0.18, reads: 1, errors: 0.7, guess: 7 },
   10: { react: 4, blur: 0.04, serve_blur: 0.4, edge: 0.15, reads: 1, errors: 0.5, guess: 7 },
 };
-// The strengths with a name. Auto moves over all ten, and Easy is the original computer, without a brain.
+// The strengths with a name. Auto moves over all ten, and Easy is the original computer, which makes no use of this file.
 const LEVELS = { normal: 4, hard: 6, legend: 8 };
 export const level_of = ({ opponent, level }) => (opponent === 'auto' ? level : LEVELS[opponent]);
 
@@ -49,11 +47,11 @@ export function flight(ball, court, steps = 70) {
       const first = bound === 0;
       const { height, speed } = first ? court : COURTS.hard;
       const turn = first ? spin - NEUTRAL : 0;
-      up = (((down - up) * height[0]) / height[1]) * (1 + 0.03 * turn) * (first ? kick : 1);
+      up = (((down - up) * height[0]) / height[1]) * (1 + HEIGHT_PER_SPIN * turn) * (first ? kick : 1);
       if (up < 1.3) moving = 0;
       down = vh = 0;
-      ax = ((ax * speed[0]) / speed[1]) * (1 + 0.02 * turn);
-      ay = ((ay * speed[0]) / speed[1]) * (1 + 0.02 * turn);
+      ax = ((ax * speed[0]) / speed[1]) * (1 + SPEED_PER_SPIN * turn);
+      ay = ((ay * speed[0]) / speed[1]) * (1 + SPEED_PER_SPIN * turn);
       bound++;
     } else {
       down += GRAVITY;
@@ -71,7 +69,7 @@ export function flight(ball, court, steps = 70) {
 
 // The easiest place for a player to take the ball, and how many steps they have to spare there (below 0: too late).
 // With enough, it takes the first place that has that many to spare. toward is -1 for the player at the top and 1 for the one at the bottom.
-export function best_take(path, { vx, vy, foot, react, toward, volley = true, reach = ARM, front = 110, back = 70, enough = Infinity }) {
+function best_take(path, { vx, vy, foot, react, toward, volley = true, reach = ARM, front = 110, back = 70, enough = Infinity }) {
   let best = { spare: -99, vx: path.at(-1).vx, vy: path.at(-1).vy };
   for (let k = SWING; k < path.length; k++) {
     const p = path[k];
@@ -88,7 +86,6 @@ export function best_take(path, { vx, vy, foot, react, toward, volley = true, re
 }
 
 const sigmoid = (x) => 1 / (1 + Math.exp(-x));
-const clamp = (x, low, high) => Math.min(high, Math.max(low, x));
 // The share of an even spread of +-half around x that lies between low and high.
 const share_in = (x, half, low, high) => clamp((Math.min(high, x + half) - Math.max(low, x - half)) / (2 * half), 0, 1);
 
@@ -97,7 +94,7 @@ export function createBrain({ level, style = {}, court, random }) {
   const { net = 0, backhand = 0, risk = 0, drop = 0, deep = 0 } = style;
   // How often you hit left, middle or right: from each third of the court, and on serve from each side.
   const habits = Array.from({ length: 5 }, () => [1, 1, 1]);
-  // Points won and lost after its shots to each third of your court.
+  // Points won and played after its shots to each third of your court.
   const results = Array.from({ length: 3 }, () => ({ won: 1, played: 2 }));
   let last = null; // its last shot
 
@@ -139,7 +136,7 @@ export function createBrain({ level, style = {}, court, random }) {
     for (const idea of ideas) {
       const { x, y, kind } = idea;
       const path = flight(try_shot(x, y, idea.pace), court);
-      const falls = (court.wind && path.find((p) => p.bounce)) || { vx: x, vy: y }; // the wind carries it on
+      const falls = (court.wind && path.find((p) => p.bounce)) || { vx: x, vy: y };
       const lands = share_in(falls.vx, half_x, x1, x2) * share_in(falls.vy, half_y, 0, depth);
       // Someone already running one way needs longer to turn back.
       const turn = you.moving && Math.sign(x - you.vx) === -you.moving ? 3 : 0;
@@ -152,12 +149,12 @@ export function createBrain({ level, style = {}, court, random }) {
       let next = 0.38 + 0.2 * pulled + 0.14 * hurried + (0.05 + 0.14 * backhand) * to_weak + reads * 0.25 * (won / played - 0.5);
       if (kind === 'drop') next += 0.16 * (drop - 0.8);
       if (kind === 'lob') next += 0.05;
-      // risk above 0 minds a miss less.
+      // The higher the risk, the less a miss counts.
       const missing = second_serve ? 1 : serve ? 0.25 : 1 - 0.4 * risk;
       idea.value = (wins + (1 - wins) * next) * (1 - (1 - lands) * missing);
       Object.assign(idea, { take, pressing: wins + 0.5 * hurried + 0.3 * pulled });
     }
-    // Usually one of the best, and never quite the same one.
+    // Picks at random, and the better a shot, the more likely it is.
     const top = Math.max(...ideas.map((idea) => idea.value));
     const weights = ideas.map((idea) => Math.exp((idea.value - top) / (serve ? serve_blur : blur)));
     let pick = random() * weights.reduce((a, b) => a + b);
@@ -166,7 +163,6 @@ export function createBrain({ level, style = {}, court, random }) {
     return { ...last, x: last.x + (rx - 0.5) * 2 * half_x, y: last.y + (ry - 0.5) * 2 * half_y };
   }
 
-  // A good shot is worth following in, more so for those who like the net.
   const attack = (net_skill) => !!last && last.kind !== 'lob' && last.pressing + 0.05 * (net_skill - NEUTRAL) + 0.85 * net > 1.12;
 
   // Where to wait for your next shot: the middle if that covers everything, or else nearer to where you like to hit.
@@ -189,13 +185,11 @@ export function createBrain({ level, style = {}, court, random }) {
     return { x: best.x, y };
   }
 
-  // How far to lean from the usual place when you serve, towards where you like to serve.
   function lean(serve_pos) {
     const odds = chances(serve_pos > 0 ? 3 : 4);
     return clamp((odds[2] - odds[0]) * 60, -35, 35);
   }
 
-  // Where to run for your shot. Taken early if that is easy, or else wherever there is most time.
   function chase({ ball, me, foot, fore, reach }) {
     const path = flight(ball, court);
     const landing = path.find((p) => p.bounce);
@@ -206,7 +200,6 @@ export function createBrain({ level, style = {}, court, random }) {
     return { x: take.vx + side * 25, y: clamp(take.vy - 15, -450, -60), landing, spare: take.spare };
   }
 
-  // The point is over.
   function learn(won) {
     if (!last) return;
     const result = results[third(last.x)];

@@ -1,11 +1,12 @@
-// What a player's figure has to know to move like one: which way they run, where the ball will be met, and how early to turn for
-// it. It only watches the match, once a step, and nothing in the match reads it. All of it is numbers, so that the replay on
-// television can keep it and play it slowly. x grows towards the racket's side and z the way they face, as in src/poses.js.
-const PS_WAIT = 1, PS_STROKE = 3, HIT = 3, GRAVITY = 0.8; // as in src/match.js
+// What a player's figure needs in order to move like one: which way they run, where the ball will be met, and how early to turn
+// for it. It reads the match once a step, and nothing in the match reads it. All of it is numbers, so that the replay
+// (src/tv.js) can keep it and play it slowly. x grows towards the racket's side and z the way they face, as in src/poses.js.
+import { GRAVITY, PS_STROKE, PS_WAIT, SWING } from './rules.js';
+import { clamp } from './util.js';
+
 const UNIT = 1.85; // sizes of src/hero.js in a court unit
 const EARLY = 13, READY = 5; // steps before the ball comes at which the racket starts to go back, and at which it is there
 const HOP = 7, SINK = 6; // steps of the hop as the opponent hits, and of the landing
-const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
 
 export function createMotion(mc, ball, near) {
   const now = { ux: 0, uz: 0, slide_x: 0, slide_z: 0, ready: 0, hop: 0, met: 0, x: 0, h: 0, z: 0 };
@@ -14,7 +15,6 @@ export function createMotion(mc, ball, near) {
   const across = (x) => (x - mc.vx) * mc.hand * (near ? 1 : -1);
   const ahead = (y) => (y - mc.vy) * (near ? -1 : 1);
 
-  // Where the ball will be after some more steps.
   function after(steps) {
     let { vx, vy, vh, down } = ball;
     for (let i = 0; i < steps; i++) {
@@ -48,7 +48,6 @@ export function createMotion(mc, ball, near) {
     hop = Math.max(0, hop - 1);
     now.hop = hop > SINK ? Math.sin(((hop - SINK) / HOP) * Math.PI) : -0.7 * Math.sin((hop / SINK) * Math.PI);
 
-    // The shoulders turn to the side the ball comes on.
     const steps = coming && ball.ay ? (ball.vy - mc.vy) / -ball.ay : Infinity;
     const wanted = mc.stat === PS_WAIT && steps > -2 ? clamp((EARLY - steps) / (EARLY - READY), 0, 1) : 0;
     const to = wanted && Math.sign(across(ball.vx + ball.ax * Math.max(0, steps)) || 1) * wanted;
@@ -56,8 +55,8 @@ export function createMotion(mc, ball, near) {
 
     // At a swing, the place where the racket meets the ball. After the hit it stays as it was.
     if (mc.stat !== PS_STROKE) now.met = 0;
-    else if (mc.cnt < HIT && coming) {
-      const { x, z, h } = after(HIT - 1 - mc.cnt);
+    else if (mc.cnt < SWING && coming) {
+      const { x, z, h } = after(SWING - 1 - mc.cnt);
       now.met = z > -110 && z < 150 && Math.abs(x) < 160 ? 1 : 0;
       const deep = clamp(z * UNIT, -10, 30);
       // A ball further ahead than an arm reaches is drawn higher or lower on the screen, so the racket goes most of the way there.

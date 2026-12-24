@@ -22,7 +22,7 @@ const FRAGMENT = `
 #extension GL_OES_standard_derivatives : enable
 precision highp float;
 varying vec3 world, normal, own; varying vec2 decal;
-uniform vec4 color, stripe, clip, ball[7]; uniform vec3 stripe_color, eye, ground; uniform float gloss, facing, strings, glow, head;
+uniform vec4 color, stripe, clip, ball[7]; uniform vec3 stripe_color, eye, ground; uniform float gloss, facing, strings, head;
 uniform sampler2D face;
 const vec3 SUN = vec3(-.52, .70, .49);
 vec3 linear(vec3 c) { return c * c; }
@@ -39,8 +39,7 @@ void main() {
     return;
   }
   vec3 base = color.rgb;
-  float along = stripe.x < 0. ? abs(own.x) : own.y;
-  if (stripe.z > 0.) base = mix(base, stripe_color, 1. - smoothstep(stripe.z - .02, stripe.z + .02, abs(along - stripe.y)));
+  if (stripe.z > 0.) base = mix(base, stripe_color, 1. - smoothstep(stripe.z - .02, stripe.z + .02, abs(own.y - stripe.y)));
   if (facing > 0. && dot(N, N) > 0.) {
     vec4 ink = texture2D(face, decal * .5 + .5);
     if (abs(decal.x) < 1. && abs(decal.y) < 1.) base = mix(base, ink.rgb / max(ink.a, .001), ink.a * facing);
@@ -61,7 +60,6 @@ void main() {
   vec3 half_way = normalize(SUN + eye);
   float shine = pow(max(0., dot(N, half_way)), 8. + 60. * gloss) * gloss * sun;
   vec3 c = base * light + vec3(1., .97, .9) * shine * .55 + vec3(.55, .7, 1.) * edge * .16 * sky * (.3 + .7 * max(0., N.y + .3));
-  c = mix(c, base * 1.2, glow);
   c = c / (1. + max(vec3(0.), c - .82) * .7);
   gl_FragColor = vec4(sqrt(c), 1.);
 }`;
@@ -93,7 +91,7 @@ function grid(rows, columns, point) {
   }
   return { vertices: new Float32Array(vertices), order: new Uint16Array(order) };
 }
-// A ball whose upper half can be further on than the lower one, which makes it a limb.
+// A ball that can be drawn out into a limb, by moving its upper half away from the lower one.
 const ball = grid(RINGS + 1, ROUND, (i, j) => {
   const upper = i > RINGS / 2, a = ((upper ? i - 1 : i) / RINGS - 0.5) * Math.PI, b = (j / ROUND) * 2 * Math.PI;
   const n = [Math.cos(a) * Math.sin(b), Math.sin(a), Math.cos(a) * Math.cos(b)];
@@ -142,7 +140,7 @@ const MESHES = {
   band: ring(0.16),
   disc: grid(8, 32, (i, j) => { const a = (j / 32) * 2 * Math.PI, r = i / 8; return [Math.cos(a) * r, Math.sin(a) * r, 0, 0, 0, 1, 0]; }),
 };
-const UNIFORMS = ['ax', 'ay', 'az', 'at', 'size', 'view', 'turn', 'shift', 'dx', 'dy', 'dat', 'color', 'stripe', 'clip', 'ball', 'stripe_color', 'eye', 'ground', 'gloss', 'facing', 'strings', 'glow', 'head', 'face'];
+const UNIFORMS = ['ax', 'ay', 'az', 'at', 'size', 'view', 'turn', 'shift', 'dx', 'dy', 'dat', 'color', 'stripe', 'clip', 'ball', 'stripe_color', 'eye', 'ground', 'gloss', 'facing', 'strings', 'head', 'face'];
 
 const rgb = new Map();
 const channels = (color) => {
@@ -222,7 +220,7 @@ export function render(shapes, { w, h, foot_x, foot_y, scale, stretch = 1, yaw, 
   }
   gl.bindTexture(gl.TEXTURE_2D, textures.get(face));
   bound = null;
-  for (const { mesh = 'ball', at, axes: [x, y, z], size = [1, 1, 0], color, gloss = 0.12, stripe, stripe_color = '#ffffff', clip = NO_CLIP, facing = 0, strings = 0, glow = 0, head = 0 } of shapes) {
+  for (const { mesh = 'ball', at, axes: [x, y, z], size = [1, 1, 0], color, gloss = 0.12, stripe, stripe_color = '#ffffff', clip = NO_CLIP, facing = 0, strings = 0, head = 0 } of shapes) {
     const { points, faces, count } = buffers[mesh];
     if (bound !== mesh) {
       gl.bindBuffer(gl.ARRAY_BUFFER, points);
@@ -244,7 +242,6 @@ export function render(shapes, { w, h, foot_x, foot_y, scale, stretch = 1, yaw, 
     gl.uniform1f(u.gloss, gloss);
     gl.uniform1f(u.facing, facing);
     gl.uniform1f(u.strings, strings);
-    gl.uniform1f(u.glow, glow);
     gl.uniform1f(u.head, head);
     if (strings) gl.enable(gl.BLEND);
     gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);

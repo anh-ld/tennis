@@ -3,8 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { createBot } from '../src/bot.js';
-import { Movie } from '../src/player.js';
+import { bot_match } from '../src/bot.js';
 import { COURTS, draw_form, FORMS, ROSTER } from '../src/players.js';
 import { scripts as screens } from '../src/screens.js';
 import { OPPONENTS } from '../src/settings.js';
@@ -27,26 +26,17 @@ function seeded(seed) {
 }
 
 // One match. Returns 0 if the near side (the bot) won. rallies collects the length of each rally.
-export function play(near, far, court, seed, rallies, opponent, level) {
-  const random = seeded(seed);
-  const parent = {
-    pname: ['YOU', 'COM'], players: [near, far], court, modern: true, match_mode: 0,
-    _world: () => [1, 0, 0, 1, 0, 0], gotoAndStop: () => {},
-  };
-  const init = screens[282][1];
-  const scripts = { ...screens, 282: { 1: (clip, movie) => { clip._parent = parent; init(clip, movie); } } };
-  const movie = new Movie(game, 282, { scripts, random, settings: { opponent, level } });
-  movie._hover = () => {}; // no mouse here, and looking for one takes a third of the time
-  const { root } = movie;
-  const act = createBot(root, court, seeded(seed ^ 0x5bd1e995), (code, down) => (down ? movie.keyDown(code) : movie.keyUp(code)), REACTION);
+function play(near, far, court, seed, rallies, opponent) {
+  const { movie: { root }, step } = bot_match(game, screens, {
+    players: [near, far], court, random: seeded(seed ^ 0x5bd1e995), slowness: REACTION, options: { random: seeded(seed), settings: { opponent } },
+  });
   let shots = 0;
-  for (let step = 0; step < 200000; step++) {
+  for (let steps = 0; steps < 1000000; steps++) {
     if (root.match_winner !== undefined) {
       rallies.push(shots);
       return root.match_winner;
     }
-    act();
-    movie.step();
+    step();
     if (root.rally_cnt < shots && root.fault_cnt === 0) rallies.push(shots);
     shots = root.rally_cnt;
   }
@@ -126,7 +116,7 @@ function report(results) {
   process.exitCode = checks.every(([, ok]) => ok) ? 0 : 1;
 }
 
-export const neutral = (name) => ({ name, skills: Array(8).fill(6) });
+const neutral = (name) => ({ name, skills: Array(8).fill(6) });
 
 function fixtures(rounds) {
   const list = [];
@@ -158,9 +148,7 @@ function run({ i, j, surface, seed, extra, opponent = 'normal' }) {
   return { opponent, i, j, surface, winner, extra, drawn: forms.map(({ form }) => form), rallies };
 }
 
-if (!import.meta.main && isMainThread) {
-  // Imported for its bot.
-} else if (!isMainThread) {
+if (!isMainThread) {
   const { rounds, part, parts } = workerData;
   parentPort.postMessage(fixtures(rounds).filter((_, n) => n % parts === part).map(run));
 } else {

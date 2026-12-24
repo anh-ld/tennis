@@ -1,42 +1,40 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { bot_match, createBot } from '../src/bot.js';
+import { flight } from '../src/brain.js';
 import { matchScripts } from '../src/match.js';
 import { Movie } from '../src/player.js';
-import { recolour } from '../src/player.js';
 import { COURTS, ROSTER } from '../src/players.js';
+import { PS_SERVE } from '../src/rules.js';
+import { scripts as screens } from '../src/screens.js';
+import { seeded } from '../src/util.js';
+import { in_weather } from '../src/weather.js';
 import { originalMatch } from './oracle.mjs';
 
 const game = JSON.parse(readFileSync(new URL('../assets/game.json', import.meta.url)));
 const LEFT = 37, UP = 38, RIGHT = 39, DOWN = 40, SPACE = 32;
-const seeded = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const SOUND_NAMES = { 1: 'app2.wav', 2: 'app.wav', 3: 'Hit.wav', 4: 'Bound.wav' };
 
-// The ported match on the real player, inside a stand-in for the main timeline.
-function portedMatch({ pname, players, court = COURTS.hard, modern = false, match_mode, random }) {
+function portedMatch({ pname, players, court = COURTS.hard, modern = false, match_mode, random, settings, weather }) {
   const log = [];
   const volumes = [];
   const crowd = [];
   const parent = {
-    pname, players, court, modern, match_mode, kaisen: 0, result_txt: [], _world: () => [1, 0, 0, 1, 0, 0],
+    pname, players, court, modern, weather, match_mode, kaisen: 0, result_txt: [], _world: () => [1, 0, 0, 1, 0, 0],
     gotoAndStop: (label) => log.push(`goto ${label}`),
     after_match: () => log.push(`won ${parent.result_txt[0]}`),
   };
   const init = matchScripts[282][1];
-  const scripts = { ...matchScripts, 282: { 1: (clip, movie) => { clip._parent = parent; init(clip, movie); } }, 50: SPACE_PROMPT };
-  const movie = new Movie(game, 282, { scripts, random, onCrowd: (...it) => crowd.push(it), onSound: (id, { volume }) => {
+  const scripts = { ...matchScripts, 282: { 1: (clip, movie) => { clip._parent = parent; init(clip, movie); } }, 50: screens[50] };
+  const movie = new Movie(game, 282, { scripts, random, settings, onCrowd: (...it) => crowd.push(it), onSound: (id, { volume }) => {
     if (!SOUND_NAMES[id]) return;
     log.push(SOUND_NAMES[id]);
     volumes.push(volume);
   } });
   return { root: movie.root, log, volumes, crowd, step: () => movie.step(), key: (code, down) => (down ? movie.keyDown(code) : movie.keyUp(code)) };
 }
-const SPACE_PROMPT = {
-  1: (t) => { t.stop(); t.onKeyDown = (code) => { if (code === SPACE) { t.onKeyDown = null; t.gotoAndPlay(2); } }; },
-  13: (t) => { t.stop(); t._parent.after_space(); },
-};
 
-// Skills are neutral unless given.
 function athlete({ serve = 6, speed = 6, net = 6, control = 6, spin = 6, stamina = 6 } = {}) {
   return { skills: [6, 6, serve, speed, net, control, spin, stamina] };
 }
@@ -62,7 +60,6 @@ const frames = {
   },
 };
 
-// Keys for a decent player who chases the ball, with some random mistakes.
 function chaser(random, rush) {
   let space = false;
   return ({ root: { mcBall: ball, mcPlayer0: me, mcMes: mes, rally_cnt } }) => {
@@ -84,7 +81,6 @@ function same(port, original, where) {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) assert.deepEqual(actual, expected, where);
 }
 
-// Plays both side by side with the same keys and random numbers. Returns the original at the end.
 function compare(seed, maxSteps = 40000) {
   const skills = seeded(seed + 5000);
   for (let i = 0; i < 5; i++) skills();
@@ -128,7 +124,6 @@ test('the port matches the original script on every step of complete matches', {
   assert.deepEqual([...messages].sort(), ['Bound.wav', 'Hit.wav', 'app.wav', 'app2.wav', 'goto', 'won']);
 });
 
-// A ported match set to a chosen situation.
 function situation(setup, { you = athlete(), com = athlete(), ...options } = {}) {
   const port = portedMatch({ pname: ['YOU', 'COM'], players: [you, com], match_mode: 0, random: seeded(7), ...options });
   Object.assign(port.root, setup);
@@ -201,7 +196,6 @@ test('deuce: a point gives the advantage, losing the next returns to deuce', () 
   assert.equal(root.score_txt, 'DEUCE');
 });
 
-// Puts a ball beside the user as their forehand is about to land, and steps once.
 function strike(port, ball = {}) {
   Object.assign(port.root, { rally_cnt: 2, play_result: 0 });
   Object.assign(port.root.mcPlayer0, { stat: 3, cnt: 2, stroke_type: 1, hit_x1: -10, hit_x2: 60, hit_y1: -120, hit_y2: 80, vx: 0, vy: 340 });
@@ -211,7 +205,6 @@ function strike(port, ball = {}) {
 }
 const speed = (ball) => Math.hypot(ball.ax, ball.ay);
 
-// The velocities just after a falling ball bounces.
 function bounce(court, ball = {}) {
   const { root, step } = situation({ rally_cnt: 2 }, { court });
   Object.assign(root.mcBall, { moving: 1, side: 0, bound: 0, spin: 6, vx: 0, vy: -200, vh: 1, ax: 3, ay: -6, up: 0, down: 5, ...ball });
@@ -290,7 +283,6 @@ test('Net 10 reaches a volley that Net 1 misses, and hits volleys harder', () =>
   assert.equal(volley(10, { bound: 1, lift: 1 }).speed, volley(1, { bound: 1, lift: 1 }).speed);
 });
 
-// How far the user gets in one step of running left.
 function stride(you, options, rally_cnt = 0) {
   const port = situation({ rally_cnt }, { you, ...options });
   const me = port.root.mcPlayer0;
@@ -325,7 +317,6 @@ test('letting go of an arrow stops at once on every court', () => {
 });
 
 const [FORE, BACK, SMASH] = [1, 2, 3];
-// A roster player as the match gets them: with the hard court's set.
 const roster = (name) => {
   const player = ROSTER.find((p) => p.name === name);
   return { ...player, skills: player.sets[COURTS.hard.surface] };
@@ -397,7 +388,6 @@ function rally_shot(you, { setup, stroke = FORE, me, ball, modern } = {}) {
   return { hit, port, speed: speed(mcBall), wide: mcBall.dx };
 }
 
-// The height a shot by the user comes up with after its bounce.
 function height(you, stroke) {
   const { port } = rally_shot(you, { stroke });
   Object.assign(port.root.mcBall, { vh: 0.1, up: 0, down: 5 });
@@ -405,7 +395,6 @@ function height(you, stroke) {
   return port.root.mcBall.up;
 }
 
-// The shot with the trait against the same shot without it.
 function against(name, options) {
   const [plain, traited] = [athlete(), like(name)].map((you) => rally_shot(you, options));
   assert.ok(plain.hit && traited.hit, `${name} hit the ball`);
@@ -570,7 +559,6 @@ test('Stamina 5 starts to slow after the fifth shot', () => {
   assert.ok(at(6) < at(0));
 });
 
-// One shot by the computer from behind its baseline.
 function com_shot(com, { ball, setup, you } = {}) {
   const port = situation({ rally_cnt: 2, ...setup }, { you, com, random: () => 0.5 });
   Object.assign(port.root.mcPlayer1, { stat: 3, cnt: 2, stroke_type: FORE, hit_x1: -60, hit_x2: 10, hit_y1: -80, hit_y2: 120, vx: 0, vy: -340 });
@@ -811,14 +799,13 @@ test('after a game the last point is shown again, then the charts, and Space goe
     assert.deepEqual([root.gpoint, root.point], [[2, 0], [4, 0]]);
     pressSpace(port);
     // The next game starts as if nothing had been shown.
-    assert.deepEqual([root.server, root.rally_cnt, root.mcPlayer1.stat, root.mcPlayer0.stat], [1, 0, root.mcPlayer1.stat, 1]);
+    assert.deepEqual([root.server, root.rally_cnt, root.mcPlayer1.stat, root.mcPlayer0.stat], [1, 0, PS_SERVE, 1]);
     assert.deepEqual([root.mcPlayer0.vy, root.mcPlayer0._y, root.mcPlayer1.vy], [380, 490, -380]);
     run(port, 60);
     assert.ok(root.rally_cnt >= 1, 'the computer serves');
   }
 });
 
-// The texts drawn over the players.
 const written = ({ root }) => {
   const texts = new Set();
   root.mcOver.paint(new Proxy({}, { get: (_, name) => (...args) => { if (name === 'fillText') texts.add(args[0]); return { addColorStop() {} }; }, set: () => true }), [1, 0, 0, 1, 0, 0]);
@@ -838,6 +825,7 @@ test('it says why a point ended: by how much a ball was out, or what was wrong w
   assert.equal(out({ vy: 40 }), 'NET');
   assert.equal(out({ vy: 370, side: 1 }), 'LONG 33 CM');
   assert.equal(out({}), '');
+  assert.equal(out({ vy: -380 }, { rally_cnt: 0 }), '', 'a toss that nobody hit');
   assert.equal(out({ vx: 0, vy: -230 }, { rally_cnt: 1, serve_pos: 1 }), 'LONG 99 CM');
 
   const swing = (vy, vx = 20, vh = 40) => {
@@ -850,4 +838,104 @@ test('it says why a point ended: by how much a ball was out, or what was wrong w
     return written(port);
   };
   assert.deepEqual([swing(100), swing(440), swing(320, 150), swing(320, 20, 200)], ['TOO EARLY', 'TOO LATE', 'TOO FAR', 'TOO HIGH']);
+});
+
+test('the computer sees a ball fly just as it does, with spin, wind and both bounces', () => {
+  for (const surface of ['hard', 'clay', 'grass']) for (const [spin, weather] of [[6, null], [10, { kind: 'windy', kmh: 40, angle: 1 }], [2, { kind: 'windy', kmh: 30, angle: 4 }]]) {
+    const court = COURTS[surface];
+    const port = situation({ rally_cnt: 2 }, { court, weather, modern: true });
+    const { mcBall } = port.root;
+    Object.assign(mcBall, { moving: 1, side: 1, bound: 0, spin, kick: 1.1, vx: -40, vy: -300, vh: 40, ax: 1.5, ay: 14, up: 12, down: 0 });
+    const path = flight(mcBall, in_weather(court, weather));
+    assert.equal(path.at(-1).bound, 2);
+    path.slice(1).forEach((seen, i) => {
+      port.step();
+      for (const key of ['vx', 'vy', 'vh', 'bound']) assert.ok(Math.abs(seen[key] - mcBall[key]) < 1e-9, `${surface}, spin ${spin}, step ${i + 1}, ${key}`);
+    });
+  }
+});
+
+test('effects are drawing only: a match plays the same with them on and off', () => {
+  const [on, off] = [true, false].map((effects) => {
+    let drawn = 0;
+    const own = seeded(7), bot = seeded(9);
+    const [near, far] = [ROSTER[1], ROSTER[6]].map((player) => ({ ...player, skills: player.sets[1] }));
+    const port = portedMatch({ pname: ['A', 'B'], players: [near, far], court: COURTS.clay, modern: true, random: () => { drawn++; return own(); }, settings: { effects, opponent: 'hard' } });
+    const act = createBot(port.root, COURTS.clay, bot, port.key, 8);
+    return Array.from({ length: 2500 }, () => {
+      act();
+      port.step();
+      return [drawn, port.root.score_txt, ...Object.values(pick(port.root.mcBall, 'vx vy vh')), ...Object.values(pick(port.root.mcPlayer0, 'vx vy stat')), ...Object.values(pick(port.root.mcPlayer1, 'vx vy stat'))].join();
+    });
+  });
+  assert.ok(on.at(-1).split(',')[0] > 100);
+  assert.deepEqual(on, off);
+});
+
+test('a winner who celebrates keeps the size of their place on the court', () => {
+  for (const [near, vy] of [[0, 380], [1, -380]]) {
+    const port = situation({}, { modern: true });
+    const mc = port.root[`mcPlayer${near}`];
+    Object.assign(mc, { stat: 7, vy, look: { cheer: 'jump' } });
+    mc.gotoAndStop('win');
+    run(port, 3);
+    assert.ok(!('weary' in mc.act)); // celebrating
+    assert.ok(Math.abs(Math.abs(mc._m[3]) - 0.6 * (1 + vy / 3600)) < 1e-6, String(mc._m[3]));
+  }
+});
+
+test('rain and ice slow the players, and heat tires them', () => {
+  const ran = (kind, rally_cnt = 0) => {
+    const port = situation({ rally_cnt }, { modern: true, weather: { kind, kmh: 0, angle: 0 } });
+    const { mcPlayer0 } = port.root;
+    Object.assign(mcPlayer0, { stat: 1, vx: 0 });
+    port.key(RIGHT, true);
+    port.step();
+    return mcPlayer0.vx;
+  };
+  assert.ok(ran('rain') < ran('sunny') && ran('icy') < ran('sunny'), `${ran('rain')} ${ran('sunny')}`);
+  assert.equal(ran('hot'), ran('sunny'));
+  assert.ok(ran('hot', 8) < ran('sunny', 8));
+});
+
+test('the computer lets a long ball go, and plays one that is in', () => {
+  const swings = (vx) => {
+    const port = situation({ rally_cnt: 3 }, { modern: true });
+    const { mcBall, mcPlayer1 } = port.root;
+    Object.assign(mcPlayer1, { stat: 6, cnt: 0, vx: 0, vy: -380 });
+    // your shot from the baseline
+    Object.assign(mcBall, { moving: 1, side: 0, bound: 0, spin: 6, kick: 1, vx: 0, vy: 360, vh: 40, ax: 0, ay: vx, up: 14, down: 0, _visible: true, dx: 0, dy: -300 });
+    let hit = false;
+    for (let i = 0; i < 80 && !port.root.play_result; i++) { port.step(); hit ||= mcPlayer1.stat === 3; }
+    return [hit, port.root.play_result, port.root.play_winner];
+  };
+  assert.deepEqual([swings(-15)[0], swings(-20)], [true, [false, 2, 1]]);
+});
+
+test('the report does not mix up your numbers and the computer\'s', () => {
+  const port = situation({}, { modern: true });
+  const { root } = port;
+  let told;
+  root._parent.show_news = (it) => { told = it; };
+  Object.assign(root, { rally_cnt: 1 });
+  Object.assign(root.mcBall, { moving: 1, side: 0, bound: 1, vx: 0, vy: -200, vh: 0, ax: 0, ay: 0, up: 0, down: 5 });
+  port.step(); // your ace
+  Object.assign(root, { gpoint: [0, 1], point: [0, 3], play_winner: 1 });
+  root.start_score();
+  Object.assign(root, { gpoint: [3, 2], match_winner: 0 });
+  root.after_match();
+  assert.deepEqual([told.won, told.you.aces, told.them.aces, told.was_behind], [true, 1, 0, true]);
+});
+
+
+test('the computer plays its drop shots softly', () => {
+  const random = seeded(6);
+  const { movie: { root }, step } = bot_match(game, screens, { players: [ROSTER[1], ROSTER[6]].map((player) => ({ ...player, skills: player.sets[1] })), court: COURTS.clay, random, slowness: 8, options: { random, settings: { opponent: 'normal' } } });
+  let soft = 0, shot = 0;
+  for (let i = 0; i < 6000; i++) {
+    step();
+    if (root.rally_cnt !== shot && root.mcBall.side === 1 && root.rally_cnt > 1 && Math.hypot(root.mcBall.ax, root.mcBall.ay) < 15) soft++;
+    shot = root.rally_cnt;
+  }
+  assert.ok(soft > 5, `${soft}`);
 });

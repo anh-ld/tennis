@@ -3,7 +3,8 @@
 import { board, cell, dots } from './boards.js';
 
 // height and speed are factors on the bounce, run on the running speed, and stamina is added to both players'.
-// often is how many times it comes against the others. wind is how hard it can blow, in km/h, as [least, most]. tint colours the ground. sound is heard all through the match.
+// often is its weight when one is drawn: 2 comes twice as often as 1. wind is how hard it can blow, in km/h, as [least, most].
+// tint colours the ground. sound is heard all through the match.
 export const WEATHER = {
   sunny: { name: 'Sunny', often: 5, wind: [0, 12] },
   hot: { name: 'Hot', often: 2, wind: [0, 8], height: 1.06, stamina: -3, tint: '#ffb04022' },
@@ -22,12 +23,6 @@ export function draw_weather(random) {
 }
 
 export const weather_text = ({ kind, kmh }) => `${WEATHER[kind].name}, ${kmh ? `wind ${kmh} km/h` : 'no wind'}`;
-
-// What the newspaper says of it.
-export const forecast = ({ kind }) => ({
-  sunny: 'sunny, with a chance of aces', hot: 'hot, so bring two towels', cloudy: 'cloudy, but the ball was bright', windy: 'hold on to your hat',
-  rain: 'wet, like both pairs of socks', icy: 'icy, and so were the stares',
-})[kind];
 
 // The court as it plays in this weather.
 export function in_weather(court, weather) {
@@ -77,7 +72,6 @@ export function createSky(weather, effects) {
     }
   }
 
-  // The board at the top right: the weather, where the wind blows to and how hard.
   function badge(ctx, world) {
     ctx.setTransform(...world);
     ctx.globalAlpha = 1;

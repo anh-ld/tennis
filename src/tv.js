@@ -1,10 +1,10 @@
-// What television adds after a game: the last point again in slow motion, then a shot map and the momentum.
 import { board, cell, dots, ORANGE, write, YELLOW } from './boards.js';
+import { inner } from './figures.js';
+import { COURT_H, COURT_W } from './rules.js';
 
 const KEPT = 170; // steps of the last point
-const SLOW = 0.5; // steps shown per step
+const SLOW = 0.5; // steps of the point shown in one step of the replay
 const WAIT = 25; // steps before the replay starts, so that the result is read first
-const COURT_W = 180, COURT_H = 360;
 
 export function createTv({ t, players, shadows, court, winner }) {
   const { mcBall, mcBallShadow } = t;
@@ -14,7 +14,6 @@ export function createTv({ t, players, shadows, court, winner }) {
   let film = [];
   let at = 0, waited = 0, state = 'live'; // live, wait, replay, charts
 
-  const inner = (mc) => [...mc._children.values()].find((child) => child._sprite);
   const shoot = () => ({
     players: players.map((mc) => ({ frame: mc._currentframe, inner: inner(mc)?._currentframe, m: [...mc._m], motion: mc.motion })),
     clips: clips.map((clip) => ({ m: [...clip._m], seen: clip._visible })),
@@ -39,11 +38,8 @@ export function createTv({ t, players, shadows, court, winner }) {
   }
 
   return {
-    // The match stands still while the television is on.
     on: () => state === 'replay' || state === 'charts',
     replaying: () => state === 'replay',
-    state: () => state,
-    shots, momentum,
     landed(x, y, side) { shots.push({ x, y, side }); },
     point(won_by) { momentum.push(momentum.at(-1) + (won_by === 0 ? 1 : -1)); },
     new_point() {

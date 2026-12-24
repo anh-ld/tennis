@@ -14,6 +14,7 @@ const FN_ARROWS = { Home: 37, PageUp: 38, End: 39, PageDown: 40 };
 
 const canvas = document.querySelector('canvas');
 const [leave, fullscreen] = document.querySelectorAll('button');
+const problem = document.querySelector('p');
 
 async function load(file) {
   const response = await fetch(`assets/${file}`);
@@ -27,8 +28,8 @@ await Promise.all(
     document.fonts.add(await new FontFace(`f${id}`, await (await load(file)).arrayBuffer(), { weight }).load());
   }),
 );
-// Waking up the sound takes a browser up to half a second in which it draws nothing, so it comes after the first picture.
-// Until then its calls wait in line.
+// Starting the sound takes a browser up to half a second in which it draws nothing, so it comes after the first picture.
+// Until then the calls to it are queued.
 let audio = null;
 const early = [];
 const sound = (name) => (...args) => {
@@ -54,7 +55,6 @@ const movie = new Movie(game, ROOT, {
   },
 });
 
-// The canvas fills the window. The stage is the largest square that fits, in the middle.
 const ctx = canvas.getContext('2d', { alpha: false }); // black from here on, so not while loading
 const stage = { scale: 1, x: 0, y: 0 };
 let resized = true;
@@ -84,7 +84,7 @@ function release(code) {
   if (held.delete(code)) movie.keyUp(code);
 }
 addEventListener('keyup', (event) => release(KEYS[event.code] ?? FN_ARROWS[event.code]));
-// Keys let go in another window, in the browser's menu or while a Mac's Cmd is down never report it.
+// The page is not told about keys let go in another window, in the browser's menu or while a Mac's Cmd is down.
 function release_all() { held.forEach(release); }
 addEventListener('blur', release_all);
 addEventListener('contextmenu', release_all);
@@ -108,6 +108,9 @@ fullscreen.addEventListener('click', () => {
   fullscreen.blur(); // so that Space plays tennis again
 });
 
+// A press that slides off a button must not leave it focused, or the next Space would click it.
+for (const button of [leave, fullscreen]) button.addEventListener('mousedown', (event) => event.preventDefault());
+
 const match = () => [...movie.root._children.values()].find((clip) => clip.end_match_quit);
 leave.addEventListener('click', () => {
   movie.act(() => match()?.end_match_quit());
@@ -117,15 +120,23 @@ leave.addEventListener('click', () => {
 movie.step(); // the original's first frame is empty
 const clock = createClock();
 function frame(now) {
+  requestAnimationFrame(frame); // first, so that one bad picture does not end the game
   const steps = clock(now);
   for (let i = 0; i < steps; i++) movie.step();
   if (steps) leave.hidden = !match();
   if (steps || resized || settings.smooth) {
     resized = false;
-    movie.draw(ctx, stage.scale, stage.x, stage.y, settings.smooth ? clock.part() : 1);
+    try {
+      movie.draw(ctx, stage.scale, stage.x, stage.y, settings.smooth ? clock.part() : 1);
+      problem.hidden = true;
+    } catch (error) {
+      if (problem.hidden) console.error(error);
+      problem.textContent = error.message;
+      problem.hidden = false;
+      resize(); // a clean canvas for the next try
+    }
     canvas.style.cursor = movie.hovered ? 'pointer' : 'default';
   }
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 requestAnimationFrame(() => setTimeout(start_audio));

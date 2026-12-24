@@ -7,14 +7,13 @@ import { COURTS, draw_form, EVENTS, FORMS, ROSTER } from '../src/players.js';
 import { ROOT, buttons, scripts } from '../src/screens.js';
 import { NAVY } from '../src/boards.js';
 import { weather_text } from '../src/weather.js';
+import { seeded } from '../src/util.js';
 
 const game = JSON.parse(readFileSync(new URL('../assets/game.json', import.meta.url)));
 const SPACE = 32;
 const EIGHT = [0, 1, 2, 3, 4, 5, 6, 7];
 const [HARD, CLAY, GRASS] = [425, 426, 427]; // the court cards
-// A player as the match or the bracket has them, without the form of the day.
 const without_form = ({ skills, ...player }) => player;
-const seeded = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 function start(seed = 1, options) {
   const cues = [];
@@ -28,7 +27,6 @@ function start(seed = 1, options) {
     movie, root, cues, run,
     screen: () => Object.entries(game.sprites[ROOT].labels).find(([, f]) => f === root._currentframe)?.[0],
     child: (id) => [...root._children.values()].find((c) => c._id === id),
-    // Clicks the middle of a clip, such as a skill bar value.
     press: (clip, x = 70, y = 15) => {
       const [a, , , d, tx, ty] = clip._m;
       movie.mouseMove(tx + a * x, ty + d * y);
@@ -43,23 +41,19 @@ function start(seed = 1, options) {
       movie.mouseDown();
       movie.mouseUp();
     },
-    // What the page's button beside Full screen does.
     leave: () => movie.act(() => g.child(282).end_match_quit()),
-    // Picks a title item and then, where there is a court step, a court.
     enter: (item, court = HARD) => {
       g.click(31, item);
       if (item === 400) return;
       g.click(420, court);
     },
     press_space: () => { movie.keyDown(SPACE); movie.keyUp(SPACE); run(13); },
-    // Goes on, past the VS card and the front page.
     space: () => {
       g.press_space();
       if (!['versus', 'news'].includes(g.screen())) return;
       run(1);
       g.press_space();
     },
-    // Decides the current match at 3-0 or 0-3 on its next point.
     finish: (winner) => {
       const match = g.child(282);
       Object.assign(match, { gpoint: winner ? [0, 2] : [2, 0], point: winner ? [0, 3] : [3, 0], play_winner: winner });
@@ -89,7 +83,6 @@ test('exhibition: title, setup, match, title again', () => {
   assert.deepEqual(g.root.players.map(without_form), [{ name: 'YOU' }, { name: 'COM' }]);
   assert.equal(g.root.court, COURTS.hard);
   assert.equal(g.root.modern, true);
-  // Then the same two play again, until you go back.
   const { players, weather } = g.root;
   g.finish(0);
   assert.equal(g.screen(), 'play');
@@ -99,15 +92,6 @@ test('exhibition: title, setup, match, title again', () => {
   g.run(1);
   assert.equal(g.screen(), 'title');
   assert.deepEqual(g.cues.filter((c) => ![3, 4, 49].includes(c)), [13, 'stop 13', 14, 'stop 14', 13]);
-});
-
-test('the back button leaves a match', () => {
-  const g = start();
-  g.enter(23);
-  g.run(1);
-  g.space();
-  g.leave();
-  assert.equal(g.screen(), 'title');
 });
 
 test('tournament: four wins lead to the ending with four results', () => {
@@ -128,6 +112,7 @@ test('tournament: four wins lead to the ending with four results', () => {
     g.finish(0);
   }
   assert.equal(g.screen(), 'ending');
+  assert.equal(g.movie.career.cups, 1);
   assert.equal(g.root.result_txt.length, 4);
   assert.match(g.root.result_txt[3], /^ALCARAZ 3 - 0 [A-Z]+$/);
 
@@ -196,7 +181,6 @@ test('the roster has 16 players with three sets of eight skills, stability, rati
   for (const p of ROSTER) {
     assert.deepEqual([p.sets.map((set) => set.length), p.ratings.length], [[8, 8, 8], 3], p.name);
     assert.ok([...p.sets.flat(), ...p.ratings, p.stability].every((n) => Number.isInteger(n) && n >= 1 && n <= 10), p.name);
-    // A better-rated court has a clearly better set.
     const totals = p.sets.map((set) => set.reduce((sum, skill) => sum + skill));
     p.ratings.forEach((a, i) => p.ratings.forEach((b, j) => {
       if (a > b) assert.ok(totals[i] - totals[j] >= 2 * (a - b), `${p.name}: ${totals} against ${p.ratings}`);
@@ -230,7 +214,6 @@ test('each title item leads to its screens: the court step comes before Exhibiti
     assert.deepEqual([0, 1, 2].map((i) => [court[`court${i}`], court[`note${i}`]]), [
       ['Hard', 'Medium, even bounce'], ['Clay', 'Slow, high bounce'], ['Grass', 'Fast, low bounce'],
     ]);
-    // Each picture is the match's ground and net in that court's colours, behind a mask.
     const grounds = [0, 1, 2].map((i) => {
       const { mcGround, mcNet } = court[`mcPic${i}`];
       assert.deepEqual([mcGround._id, mcNet._id], [52, 19]);
@@ -281,7 +264,7 @@ test('Auto makes the next opponent harder after a win, says so and remembers it'
   g.run(1);
   g.press_space();
   assert.equal(g.screen(), 'news');
-  assert.deepEqual([g.movie.settings.level, g.root.paper.level, saves], [5, 5, 1]);
+  assert.deepEqual([g.movie.settings.level, g.root.report.level, saves], [5, 5, 1]);
 });
 
 test('a quick match is two presses away, against someone else, in some weather', () => {
@@ -323,7 +306,6 @@ test('every court card sets its court, and the court reaches the setup screen an
   }
 });
 
-// The court lit on the player select's ratings board, checked against its ball.
 const chosen = ({ mcBoard }) => {
   const lit = [0, 1, 2].filter((i) => !mcBoard[`mcRating${i}`].colour);
   assert.deepEqual([lit.length, mcBoard.mcMark._x], [1, 17 + 74 * lit[0]]);
@@ -344,7 +326,6 @@ test('the tournament court is marked on player select and reaches the bracket an
   assert.equal(g.root.court, COURTS.grass);
 });
 
-// Starts a season as ALCARAZ.
 function season(seed) {
   const g = start(seed);
   g.enter(400);
@@ -352,14 +333,12 @@ function season(seed) {
   g.click(316, 283 + 6);
   return g;
 }
-// Plays the match on the bracket, won (0) or lost (1).
 const play = (g, winner) => {
   assert.equal(g.screen(), 'tournament');
   g.run(1);
   g.space();
   g.finish(winner);
 };
-// The ending's fixed line and its scrolling lines.
 function watchEnding(g) {
   assert.equal(g.screen(), 'ending');
   const ending = g.child(351);
@@ -385,6 +364,8 @@ test('a season visits the four events in order, and winning all 16 matches is a 
     }
     assert.equal(g.root.season.titles.length, i + 1);
   }
+  const { titles, slams, cups } = g.movie.career;
+  assert.deepEqual([titles, slams, cups], [[1, 1, 1, 1], 1, 0]);
   assert.deepEqual(headers, [
     'MELBOURNE - HARD  1/4     TITLES 0', 'PARIS - CLAY  2/4     TITLES 1',
     'LONDON - GRASS  3/4     TITLES 2', 'NEW YORK - HARD NIGHT  4/4     TITLES 3',
@@ -410,10 +391,11 @@ test('a season goes on after a loss, keeps its titles and does not claim a lost 
   ]]);
 });
 
-test('a season without a title returns to the title screen', () => {
+test('a season without a title returns to the title screen, and does not wait', () => {
   const g = season(2);
   for (let event = 0; event < 4; event++) play(g, 1);
   assert.equal(g.screen(), 'title');
+  assert.equal(g.movie.career.season, null);
 });
 
 test('a season you left waits for you, and a new one starts afresh', () => {
@@ -445,12 +427,6 @@ test('a season you left waits for you, and a new one starts afresh', () => {
   assert.equal(next.child(337).event_txt, 'MELBOURNE - HARD  1/4     TITLES 0');
 });
 
-test('a finished season does not wait', () => {
-  const g = season(2);
-  for (let event = 0; event < 4; event++) play(g, 1);
-  assert.equal(g.movie.career.season, null);
-});
-
 test('a tournament after a season ends after its one event', () => {
   for (const winners of [[1], [0, 0, 0, 0]]) {
     const g = season();
@@ -469,7 +445,6 @@ test('a tournament after a season ends after its one event', () => {
 });
 
 const NADAL_PN = 1;
-// Puts the mouse on a button, as hovering does.
 const hover = (g, clip, id) => {
   const m = [...clip._children.values()].find((c) => c._id === id)._world();
   g.movie.mouseMove(m[4] + 8, m[5] + 8);
@@ -536,7 +511,6 @@ test('the season tabs start at hard and change only what is shown', () => {
   hover(g, select, 283 + NADAL_PN);
   g.run(4);
   assert.deepEqual(shown(select), [...nadal.sets[0], nadal.stability]);
-  // Players crossed on the way down to the tabs do not take over.
   for (const pn of [4, 5, 6, 7]) {
     hover(g, select, 283 + pn);
     g.run(2);
@@ -583,7 +557,6 @@ test('steady players are nearly always Normal and unstable ones often swing', ()
   const [steady, wild] = [tally(9), tally(4)];
   assert.ok(steady.Normal > 2000 * 0.83, JSON.stringify(steady));
   assert.ok(wild.Normal < 2000 * 0.55, JSON.stringify(wild));
-  // Of the matches that are not Normal, 30% are On fire, 35% Good and 35% an Off day.
   for (const [name, share] of [['On fire', 0.3], ['Good', 0.35], ['Off day', 0.35]]) {
     assert.ok(Math.abs(wild[name] / (2000 - wild.Normal) - share) < 0.05, `${name}: ${wild[name]}`);
   }
@@ -611,7 +584,6 @@ test('a form moves the right number of skills the right way, within 1 to 10', ()
   assert.deepEqual([...steps].sort((a, b) => a - b), [-3, -2, -1, 1, 2, 3]);
 });
 
-// What the bracket's board says of player i, against what the match is given.
 function form_row(g, i) {
   const board = g.child(337).mcBoard;
   const read = (clip) => ({ txt: clip.txt, colour: clip.colour?.('#ffff00ff') });
@@ -638,7 +610,6 @@ test('each tournament match draws a fresh form for both players, shows it, and g
         const room = base.filter((n) => (form.by[0] > 0 ? n < 10 : n > 1)).length;
         assert.equal(changes.filter(Boolean).length, Math.min(form.count, room), form.name);
         assert.deepEqual(cells.map(({ txt }) => txt), changes.map((n) => (n > 0 ? `+${n}` : n || '')));
-        // What went down is orange, the rest stays yellow.
         assert.deepEqual(cells.map(({ colour }) => colour), changes.map((n) => (n < 0 ? '#ff6600' : undefined)));
         assert.equal(shown_form.colour, changes.some((n) => n < 0) ? '#ff6600' : undefined);
         seen[i].add(form.name);
@@ -714,7 +685,6 @@ test('the settings screen changes and shows each setting, keeps the music on, an
   g.enter(23, CLAY);
   g.run(1);
   g.space();
-  // Only the score is left at the top.
   const texts = [];
   const ctx = new Proxy({}, { get: (_, name) => (...args) => { if (name === 'fillText') texts.push(args[0]); return { width: 0, addColorStop() {} }; }, set: () => true });
   g.child(282).mcScore.paint(ctx, [1, 0, 0, 1, 0, 0], 1);
@@ -729,7 +699,6 @@ test('scoreboards stand out on every court: none has the colours of a court or i
   assert.ok(boards.includes(NAVY[0]));
 });
 
-// Into the first match of a tournament as Alcaraz, stopping at the VS card.
 function versus(options) {
   const g = start(1, options);
   g.enter(24, CLAY);
@@ -741,7 +710,7 @@ function versus(options) {
   return g;
 }
 
-test('the VS card comes between the bracket and the match, and the front page after it, which counts the match', () => {
+test('the VS card comes between the bracket and the match, and the report after it, which counts the match', () => {
   let saves = 0;
   const g = versus({ onCareer: () => { saves++; } });
   const { career } = g.movie;
@@ -756,7 +725,7 @@ test('the VS card comes between the bracket and the match, and the front page af
   g.run(1);
   g.press_space();
   assert.equal(g.screen(), 'news');
-  assert.ok(g.root.paper.headline.length > 5);
+  assert.ok(g.root.report.headline.length > 5);
   assert.deepEqual([career.played, career.won, career.rivals[rival], saves], [1, 1, { won: 1, lost: 0 }, 1]);
   g.run(1);
   g.press_space();
@@ -783,7 +752,7 @@ test('the umpire calls the score, and the music follows the match', () => {
   assert.equal(moods.at(-1), 'groove');
 });
 
-test('an exhibition gets a front page but no VS card, and does not count', () => {
+test('an exhibition gets a report but no VS card, and does not count', () => {
   const g = start();
   g.enter(23);
   g.run(1);
@@ -858,7 +827,6 @@ test('every screen before and after a match has a way back', () => {
   g.enter(23, CLAY);
   assert.equal(back(g, 51), 'court');
   assert.equal(back(g, 420), 'title');
-  // Choosing another court on the way counts.
   g.enter(24, CLAY);
   assert.equal(back(g, 316), 'court');
   g.click(420, GRASS);
@@ -881,4 +849,85 @@ test('every screen before and after a match has a way back', () => {
   g.press_space();
   assert.equal(g.screen(), 'news');
   assert.equal(back(g, 602), 'title');
+});
+
+// Plays the match on the bracket as far as its report, and leaves there. low is the loser's games.
+function leave_at_report(g, winner, low = 0) {
+  g.run(1);
+  g.space();
+  const match = g.child(282), games = low < 2 ? 2 : low + 1; // of the winner, before the last one
+  Object.assign(match, { gpoint: winner ? [low, games] : [games, low], point: winner ? [0, 3] : [3, 0], play_winner: winner });
+  match.start_score();
+  g.run(1);
+  g.press_space();
+  g.run(winner ? 32 : 1);
+  g.press_space();
+  assert.equal(g.screen(), 'news');
+  g.run(1);
+  g.click(602, 620);
+  g.run(1);
+  assert.equal(g.screen(), 'title');
+}
+// Another visit, which goes on with the saved season.
+function come_back(g) {
+  const next = start(9, { career: load_career(() => ({ getItem: () => JSON.stringify(g.movie.career) })) });
+  next.enter(400);
+  if (next.screen() !== 'resume') return next;
+  next.run(1);
+  next.press_space();
+  next.run(1);
+  return next;
+}
+
+test('a season match left at its report has been played, however long it was', () => {
+  const at = (g) => [g.child(337).event_txt, g.child(337).match_txt];
+  const g = season();
+  const [, first] = g.child(337).vs_txt.split(' vs ');
+  leave_at_report(g, 0, 3); // 5-3
+  const next = come_back(g);
+  assert.deepEqual(at(next), ['MELBOURNE - HARD  1/4     TITLES 0', '2nd MATCH']);
+  assert.equal(next.root.season.rival, first);
+  assert.equal(next.root.rounds[0][0].low, 3);
+
+  leave_at_report(next, 1);
+  const paris = come_back(next);
+  assert.deepEqual(at(paris), ['PARIS - CLAY  2/4     TITLES 0', '1st MATCH']);
+  for (let round = 0; round < 3; round++) play(paris, 0);
+  leave_at_report(paris, 0);
+  const london = come_back(paris);
+  assert.deepEqual(at(london), ['LONDON - GRASS  3/4     TITLES 1', '1st MATCH']);
+  assert.deepEqual([london.movie.career.titles, london.movie.career.played], [[0, 1, 0, 0], 6]);
+  play(london, 1);
+  leave_at_report(london, 1); // the season's last match
+  assert.equal(come_back(london).screen(), 'tournament_init');
+});
+
+test('music stops when its screen is left', () => {
+  const playing = new Set();
+  let mood = '';
+  const g = start(1, { onSound: (id, { loops, stop }) => (stop ? playing.delete(id) : loops > 1 && playing.add(id)), onMood: (name) => { if (name !== 'fanfare') mood = name; } });
+  g.enter(23);
+  assert.deepEqual([...playing], [14]);
+  g.run(1);
+  g.click(51, 620);
+  assert.deepEqual([...playing], [13]);
+  g.click(420, HARD);
+  g.run(1);
+  g.click(51, 620);
+  g.click(420, 620);
+  g.enter(24);
+  g.run(1);
+  g.click(316, 283);
+  for (let round = 0; round < 4; round++) play(g, 0);
+  assert.deepEqual([g.screen(), mood], ['ending', '']);
+});
+
+test('only Space goes on from a screen', () => {
+  const g = start();
+  g.click(31, 576);
+  g.movie.keyDown(39);
+  g.run(20);
+  assert.equal(g.screen(), 'settings');
+  g.press_space();
+  assert.equal(g.screen(), 'title');
 });

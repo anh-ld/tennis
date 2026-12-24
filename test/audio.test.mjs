@@ -1,16 +1,23 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { createAudio } from '../src/audio.js';
 
 const MUSIC = 13, HIT = 3;
 
+after(() => { delete globalThis.document; });
+
 // A browser that stays silent until resume(), as with autoplay rules.
-async function silentPage() {
+async function silentPage(broken) {
   const started = [];
-  const heard = []; // the volume of each sound
+  const heard = [];
   let context;
+  const page = {};
+  globalThis.document = { hidden: false, addEventListener: (name, listener) => { page[name] = listener; } };
   globalThis.AudioContext = class {
     state = 'suspended';
+    sampleRate = 100;
+    createBuffer = () => ({ copyToChannel() {} });
+    suspend = async () => { this.state = 'suspended'; };
     constructor() { context = this; }
     decodeAudioData = async (data) => data;
     resume = async () => { this.state = 'running'; this.onstatechange?.(); };
@@ -18,8 +25,12 @@ async function silentPage() {
     createBufferSource = () => ({ connect(node) { heard.push(node?.gain.value ?? 1); }, start() { started.push(this.buffer); }, stop() { started.push(`stop ${this.buffer}`); } });
   };
   const sounds = { [MUSIC]: { file: 'music', music: true, skip: 0, length: 1 }, [HIT]: { file: 'hit', skip: 0, length: 1 } };
-  const audio = await createAudio(sounds, async (file) => ({ arrayBuffer: async () => file }));
-  return { audio, started, context, heard };
+  const audio = await createAudio(sounds, async (file) => {
+    if (file === broken) throw new Error('missing');
+    return { arrayBuffer: async () => file };
+  });
+  const show = (shown) => { document.hidden = !shown; page.visibilitychange(); };
+  return { audio, started, context, heard, show };
 }
 const loop = { loops: 99, stop: false }, once = { loops: 1, stop: false }, stop = { loops: 0, stop: true };
 
@@ -67,4 +78,27 @@ test('music and sounds have their own volume, silent at 0', async () => {
   audio.play(MUSIC, loop);
   audio.play(HIT, once);
   assert.deepEqual(heard, [0, 0.25]);
+});
+
+test('a sound file that is missing silences only itself', async () => {
+  const { warn } = console;
+  console.warn = () => {};
+  const { audio, started } = await silentPage('music');
+  console.warn = warn;
+  audio.unlock();
+  audio.play(MUSIC, loop);
+  audio.play(HIT, once);
+  assert.deepEqual(started, ['hit']);
+});
+
+test('a hidden tab is silent, and one that was never clicked stays so', async () => {
+  const { audio, context, show } = await silentPage();
+  show(false);
+  show(true);
+  assert.equal(context.state, 'suspended');
+  audio.unlock();
+  show(false);
+  assert.equal(context.state, 'suspended');
+  show(true);
+  assert.equal(context.state, 'running');
 });

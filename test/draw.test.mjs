@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { check_season, path_of, play_round, still_in } from '../src/draw.js';
 import { ROSTER } from '../src/players.js';
+import { winner_games } from '../src/rules.js';
 
 const names = ROSTER.map(({ name }) => name);
 const all = (rounds) => { while (still_in(rounds).length > 1) play_round(rounds, (place) => place, () => 0.5, { won: true, low: 1 }); return rounds; };
@@ -22,8 +23,14 @@ test('a saved season is taken only if it is whole', () => {
   const rounds = all([]).slice(0, 2);
   const good = { event: 1, kaisen: 2, titles: [0], draw: names, rounds, rival: names[3] };
   assert.deepEqual(check_season(good, names), good);
+  const long = { ...good, rounds: [rounds[0].with(0, { ...rounds[0][0], low: 3 }), rounds[1]] }; // won 5-3
+  assert.deepEqual(check_season(long, names), long);
   const odd = [null, 5, {}, { ...good, event: 4 }, { ...good, kaisen: 1 }, { ...good, titles: [1] }, { ...good, titles: 'x' }, { ...good, draw: names.with(2, 'NOBODY') },
     { ...good, draw: names.with(2, names[3]) }, { ...good, rounds: [rounds[0], null] }, { ...good, rounds: [rounds[0], rounds[0]] }, { ...good, rounds: [rounds[0].with(1, null), rounds[1]] }];
   for (const saved of odd) assert.equal(check_season(saved, names), null);
   assert.equal(check_season({ ...good, rival: 'NOBODY' }, names).rival, null);
+});
+
+test('a match goes on until someone leads by two games', () => {
+  for (const [low, high] of [[0, 3], [1, 3], [2, 4], [3, 5]]) assert.equal(winner_games(low), high);
 });

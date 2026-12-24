@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createBrain, flight, next_level, strength } from '../src/brain.js';
 import { COURTS } from '../src/players.js';
+import { seeded } from '../src/util.js';
 
-const seeded = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const brain = (level = 6, style) => createBrain({ level, style, court: COURTS.hard, random: seeded(5) });
 
 // A hit from the middle of its baseline, a little simpler than the match's own.
@@ -50,7 +50,7 @@ test('it learns where you like to hit and to serve, and leans that way', () => {
   assert.deepEqual([fresh.lean, fresh.saw], [0, false]);
 });
 
-test('being stretched, rushed or tired costs it its aim', () => {
+test('being stretched, rushed or tired makes its aim worse', () => {
   const calm = { stretch: 0, late: 0, tired: 0 };
   for (const level of [4, 6, 8, 10]) {
     const { strain } = brain(level);

@@ -1,5 +1,3 @@
-// Every fact about the players, courts and events. src/match.js turns them into numbers.
-
 // Skills run from 1 to 10: forehand, backhand, serve, speed, net, control, spin, stamina. Each player has a set of
 // them per surface (hard, clay, grass). Stability, 1 to 10, is how rarely their form strays. Ratings (hard, clay,
 // grass) only sum the sets up for the player select. The men have shorts, the women play in a dress.
@@ -46,9 +44,9 @@ const STYLES = {
   OSAKA: { net: 0, backhand: 0.5, risk: 0.8, drop: 0, deep: -0.3 }, SWIATEK: { net: 0.1, backhand: 0.9, risk: 0.4, drop: 0.3, deep: 0.3 },
   SABALENKA: { net: 0.3, backhand: 0.5, risk: 1, drop: 0.5, deep: -0.2 }, GAUFF: { net: 0.4, backhand: 0.7, risk: 0.2, drop: 0.3, deep: 0.7 },
 };
-// How to know them on court. band, cap and visor are colours to wear, tail and curls are long hair in the hair's colour,
-// one_hand plays the backhand with one hand,
-// cut is how short hair falls, beard how thick one is (0 to 1), skin below 1 is darker, build is width and height, and cheer is what they do after winning (CHEERS in src/match.js).
+// What tells them apart on court. band, cap and visor are the colours of what they wear. tail and curls are long hair in the
+// hair's colour, and cut is how short hair falls. beard is its thickness (0 to 1), skin below 1 is darker, and build is width
+// and height. one_hand plays the backhand with one hand. cheer is what they do after winning (CHEERS in src/match.js).
 const LOOKS = {
   FEDERER: { one_hand: true, hair: DARK_HAIR, band: '#ffffff', cut: 'swept', beard: 0.1, cheer: 'fist' },
   NADAL: { hair: DARK_HAIR, band: '#ff7a1a', cut: 'messy', beard: 0.14, skin: 0.9, build: [1.08, 1], cheer: 'jump' },
@@ -69,7 +67,7 @@ const LOOKS = {
 };
 for (const one of ROSTER) Object.assign(one, { style: STYLES[one.name], look: LOOKS[one.name] });
 
-// What to try against a player, for the VS card. It follows from how the computer plays them, so it holds true.
+// What to try against a player, for the VS card. It is worked out from the numbers the computer plays them with.
 export function tip_against({ style, skills: [forehand, backhand, , , , , , stamina] }) {
   if (style.net >= 0.8) return 'Comes to the net: pass them down the sides';
   if (style.deep >= 0.6) return 'Waits far back: hit short, with the down arrow';
@@ -85,8 +83,8 @@ export const HOME = { outfit: '#f6f6ec', racket: '#5e6acf', shorts: NAVY, look: 
 
 // surface picks the set of skills. height and speed are what the ball keeps at its first bounce, as [numerator, denominator].
 // bounce is how the ball sounds on it: rate changes the pitch.
-// ground recolours the court and its surrounds, walls are the light and the dark of the stadium, and note describes the bounce on the court step.
-// ground gives other colours to the ones the grass court is drawn in. #6cac00 is its mown stripes, which no other court has.
+// walls are the light and the dark of the stadium, and note describes the bounce on the court step.
+// ground replaces the colours that the grass court is drawn in. #6cac00 is its mown stripes, which no other court has.
 const hard = {
   name: 'Hard', note: 'Medium, even bounce', surface: 0, height: [2, 3], speed: [3, 5], bounce: { rate: 1, volume: 1 },
   ground: { '#78bf00': '#3f8fd2', '#5f9700': '#2a6aa8', '#6cac00': null, '#3f5300': '#17395c' },
@@ -111,6 +109,11 @@ export const EVENTS = [
   { name: 'LONDON', court: 'grass', boards: ['SLAZENGER', 'ROLEX', 'EVIAN'], city: { crowd: ['#ffffff', '#f4f4f4', '#e6dcf5', '#cfe3f7', '#f7d9e3'], hats: 0.12, hat: '#ffffff', wall: ['#1f5a2a', '#b48cf0'] } },
   { name: 'NEW YORK', court: 'night', boards: ['WILSON', 'IBM', 'EMIRATES'], city: { crowd: ['#ffd23c', '#ff5fa2', '#46d3ff', '#ffffff', '#8c7bff'], hats: 0.2, hat: '#ffd23c' } },
 ];
+
+// How a player looks in a match. Those of an Exhibition have no look of their own.
+export const look_of = (player, side) => (player.outfit ? player : [HOME, VISITOR][side]);
+// The two greens the court is drawn in, as this one has them.
+export const turf_of = ({ ground }) => ['#78bf00', '#5f9700'].map((color) => ground?.[color] ?? color);
 
 // The form a player turns up in for one match: how many skills it moves, and by how much.
 export const FORMS = {
