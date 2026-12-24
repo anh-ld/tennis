@@ -690,7 +690,8 @@ test('the VS card comes between the bracket and the match, and the report after 
   g.press_space();
   assert.equal(g.screen(), 'news');
   assert.ok(g.root.report.headline.length > 5);
-  assert.deepEqual([career.played, career.won, career.rivals[rival], saves], [1, 1, { won: 1, lost: 0 }, 1]);
+  const { memory, ...result } = career.rivals[rival];
+  assert.deepEqual([career.played, career.won, result, memory.length, saves], [1, 1, { won: 1, lost: 0 }, 5, 1]);
   g.run(1);
   g.press_space();
   assert.equal(g.screen(), 'tournament');

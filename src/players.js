@@ -34,36 +34,38 @@ export const ROSTER = [
 
 // How each likes to play when the computer plays them, from 0 to 1: coming to the net, going after your backhand,
 // going for the lines, and drop shots. deep is how far behind the baseline they wait: below 0 is inside it.
+// heavy, slice and wall are shots of their own: a high bounce, a low one, and everything close to the baseline.
 const STYLES = {
-  FEDERER: { net: 0.9, backhand: 0.5, risk: 0.6, drop: 0.7, deep: -0.5 }, NADAL: { net: 0.3, backhand: 1, risk: 0.2, drop: 0.5, deep: 1 },
-  DJOKOVIC: { net: 0.3, backhand: 0.6, risk: 0.3, drop: 0.8, deep: 0 }, MURRAY: { net: 0.3, backhand: 0.4, risk: 0.1, drop: 1, deep: 0.5 },
-  WAWRINKA: { net: 0.2, backhand: 0.5, risk: 0.9, drop: 0.2, deep: 0.6 }, MEDVEDEV: { net: 0, backhand: 0.4, risk: 0, drop: 0.1, deep: 1 },
-  ALCARAZ: { net: 0.8, backhand: 0.5, risk: 0.8, drop: 1, deep: 0.1 }, SINNER: { net: 0.2, backhand: 0.6, risk: 0.6, drop: 0.3, deep: -0.1 },
+  FEDERER: { net: 0.9, backhand: 0.5, risk: 0.6, drop: 0.7, deep: -0.5, slice: 0.6 }, NADAL: { net: 0.3, backhand: 1, risk: 0.2, drop: 0.5, deep: 1, heavy: 1 },
+  DJOKOVIC: { net: 0.3, backhand: 0.6, risk: 0.3, drop: 0.8, deep: 0, wall: 0.6 }, MURRAY: { net: 0.3, backhand: 0.4, risk: 0.1, drop: 1, deep: 0.5, slice: 0.5 },
+  WAWRINKA: { net: 0.2, backhand: 0.5, risk: 0.9, drop: 0.2, deep: 0.6, heavy: 0.3 }, MEDVEDEV: { net: 0, backhand: 0.4, risk: 0, drop: 0.1, deep: 1, wall: 1 },
+  ALCARAZ: { net: 0.8, backhand: 0.5, risk: 0.8, drop: 1, deep: 0.1, heavy: 0.4 }, SINNER: { net: 0.2, backhand: 0.6, risk: 0.6, drop: 0.3, deep: -0.1 },
   SERENA: { net: 0.4, backhand: 0.6, risk: 0.8, drop: 0.1, deep: -0.3 }, VENUS: { net: 0.8, backhand: 0.3, risk: 0.7, drop: 0.1, deep: -0.2 },
-  HENIN: { net: 0.8, backhand: 0.5, risk: 0.5, drop: 0.8, deep: 0 }, SHARAPOVA: { net: 0, backhand: 0.6, risk: 0.9, drop: 0.1, deep: -0.4 },
-  OSAKA: { net: 0, backhand: 0.5, risk: 0.8, drop: 0, deep: -0.3 }, SWIATEK: { net: 0.1, backhand: 0.9, risk: 0.4, drop: 0.3, deep: 0.3 },
-  SABALENKA: { net: 0.3, backhand: 0.5, risk: 1, drop: 0.5, deep: -0.2 }, GAUFF: { net: 0.4, backhand: 0.7, risk: 0.2, drop: 0.3, deep: 0.7 },
+  HENIN: { net: 0.8, backhand: 0.5, risk: 0.5, drop: 0.8, deep: 0, slice: 1 }, SHARAPOVA: { net: 0, backhand: 0.6, risk: 0.9, drop: 0.1, deep: -0.4 },
+  OSAKA: { net: 0, backhand: 0.5, risk: 0.8, drop: 0, deep: -0.3 }, SWIATEK: { net: 0.1, backhand: 0.9, risk: 0.4, drop: 0.3, deep: 0.3, heavy: 0.8 },
+  SABALENKA: { net: 0.3, backhand: 0.5, risk: 1, drop: 0.5, deep: -0.2 }, GAUFF: { net: 0.4, backhand: 0.7, risk: 0.2, drop: 0.3, deep: 0.7, wall: 0.5 },
 };
 // What tells them apart on court. band, cap and visor are the colours of what they wear. tail and curls are long hair in the
 // hair's colour, and cut is how short hair falls. beard is its thickness (0 to 1), skin below 1 is darker, and build is width
 // and height. one_hand plays the backhand with one hand. cheer is what they do after winning (CHEERS in src/match.js).
+// fore and back are how they finish a stroke, and save is how they get to a ball they can hardly reach (src/poses.js).
 const LOOKS = {
-  FEDERER: { one_hand: true, hair: DARK_HAIR, band: '#ffffff', cut: 'swept', beard: 0.1, cheer: 'fist' },
-  NADAL: { hair: DARK_HAIR, band: '#ff7a1a', cut: 'messy', beard: 0.14, skin: 0.9, build: [1.08, 1], cheer: 'jump' },
-  DJOKOVIC: { hair: BLACK_HAIR, cut: 'quiff', beard: 0.16, build: [0.96, 1.02], cheer: 'bow' },
-  MURRAY: { hair: BROWN_HAIR, beard: 0.5, eyes: '#4a7fb0', cap: '#ffffff', build: [1, 1.03], cheer: 'fist' },
-  WAWRINKA: { one_hand: true, hair: BROWN_HAIR, cut: 'messy', beard: 0.42, build: [1.1, 0.98], cheer: 'point' },
-  MEDVEDEV: { hair: '#7a5430', cut: 'receding', beard: 0.38, eyes: '#5a86a8', build: [0.97, 1.08], cheer: 'still' },
-  ALCARAZ: { hair: BLACK_HAIR, cut: 'messy', band: '#ffd100', beard: 0.1, skin: 0.92, build: [1.06, 1], cheer: 'point' },
-  SINNER: { hair: RED_HAIR, eyes: '#5c8a4a', cap: '#ffffff', build: [0.93, 1.06], cheer: 'fist' },
-  SERENA: { hair: BLACK_HAIR, curls: true, band: '#e6007e', skin: 0.62, build: [1.1, 1], cheer: 'spin' },
-  VENUS: { hair: BLACK_HAIR, tail: true, visor: '#ffffff', skin: 0.62, build: [0.94, 1.09], cheer: 'spin' },
-  HENIN: { one_hand: true, hair: BLOND_HAIR, eyes: '#4a86c0', tail: true, cap: '#ffffff', build: [0.94, 0.94], cheer: 'fist' },
-  SHARAPOVA: { hair: BLOND_HAIR, eyes: '#4f9a6a', tail: true, visor: '#ffffff', build: [0.95, 1.08], cheer: 'bow' },
-  OSAKA: { hair: '#8a5a2c', curls: true, visor: '#141414', skin: 0.72, cheer: 'bow' },
-  SWIATEK: { hair: BROWN_HAIR, tail: true, cap: '#f7f7f4', build: [0.97, 1.02], cheer: 'jump' },
-  SABALENKA: { hair: BLOND_HAIR, eyes: '#4a86c0', tail: true, band: '#101010', build: [1.05, 1.05], cheer: 'dance' },
-  GAUFF: { hair: BLACK_HAIR, tail: true, band: '#ffffff', skin: 0.66, cheer: 'jump' },
+  FEDERER: { one_hand: true, hair: DARK_HAIR, band: '#ffffff', cut: 'swept', beard: 0.1, cheer: 'fist', save: 'slide' },
+  NADAL: { hair: DARK_HAIR, band: '#ff7a1a', cut: 'messy', beard: 0.14, skin: 0.9, build: [1.08, 1], cheer: 'jump', fore: 'fore_lasso', save: 'slide' },
+  DJOKOVIC: { hair: BLACK_HAIR, cut: 'quiff', beard: 0.16, build: [0.96, 1.02], cheer: 'bow', save: 'slide' },
+  MURRAY: { hair: BROWN_HAIR, beard: 0.5, eyes: '#4a7fb0', cap: '#ffffff', build: [1, 1.03], cheer: 'fist', save: 'dive' },
+  WAWRINKA: { one_hand: true, hair: BROWN_HAIR, cut: 'messy', beard: 0.42, build: [1.1, 0.98], cheer: 'point', fore: 'fore_jump', save: 'dive' },
+  MEDVEDEV: { hair: '#7a5430', cut: 'receding', beard: 0.38, eyes: '#5a86a8', build: [0.97, 1.08], cheer: 'still', fore: 'fore_wide', save: 'dive' },
+  ALCARAZ: { hair: BLACK_HAIR, cut: 'messy', band: '#ffd100', beard: 0.1, skin: 0.92, build: [1.06, 1], cheer: 'point', fore: 'fore_jump', back: 'back2_jump', save: 'dive' },
+  SINNER: { hair: RED_HAIR, eyes: '#5c8a4a', cap: '#ffffff', build: [0.93, 1.06], cheer: 'fist', back: 'back2_jump', save: 'slide' },
+  SERENA: { hair: BLACK_HAIR, curls: true, band: '#e6007e', skin: 0.62, build: [1.1, 1], cheer: 'spin', fore: 'fore_jump', save: 'dive' },
+  VENUS: { hair: BLACK_HAIR, tail: true, visor: '#ffffff', skin: 0.62, build: [0.94, 1.09], cheer: 'spin', fore: 'fore_wide', save: 'dive' },
+  HENIN: { one_hand: true, hair: BLOND_HAIR, eyes: '#4a86c0', tail: true, cap: '#ffffff', build: [0.94, 0.94], cheer: 'fist', save: 'slide' },
+  SHARAPOVA: { hair: BLOND_HAIR, eyes: '#4f9a6a', tail: true, visor: '#ffffff', build: [0.95, 1.08], cheer: 'bow', fore: 'fore_lasso', save: 'dive' },
+  OSAKA: { hair: '#8a5a2c', curls: true, visor: '#141414', skin: 0.72, cheer: 'bow', back: 'back2_jump', save: 'dive' },
+  SWIATEK: { hair: BROWN_HAIR, tail: true, cap: '#f7f7f4', build: [0.97, 1.02], cheer: 'jump', fore: 'fore_jump', save: 'slide' },
+  SABALENKA: { hair: BLOND_HAIR, eyes: '#4a86c0', tail: true, band: '#101010', build: [1.05, 1.05], cheer: 'dance', fore: 'fore_jump', back: 'back2_jump', save: 'dive' },
+  GAUFF: { hair: BLACK_HAIR, tail: true, band: '#ffffff', skin: 0.66, cheer: 'jump', fore: 'fore_lasso', save: 'slide' },
 };
 for (const one of ROSTER) Object.assign(one, { style: STYLES[one.name], look: LOOKS[one.name] });
 

@@ -25,23 +25,27 @@ export function animation({ _currentframe: now, _sprite: { labels } }) {
 // Its motion (src/motion.js) says where it runs and where it meets the ball.
 export function createFigure(clip, player, back, ground, ball) {
   const kit = { ...player, look: { ...player.look, build: [1, 1], head: 0.84 } }; // the clip itself is scaled by the build, and a smaller head looks more like an athlete's
-  const backhand = player.look?.one_hand ? 'back' : 'back2';
+  const { one_hand, fore = 'fore', back: back_look, save } = player.look ?? {};
+  const backhand = one_hand ? 'back' : 'back2', strokes = { fore, back: back_look ?? backhand };
   let swoosh = null;
   let label = null, from = null, since = 0, shown = null;
 
-  function pose(way, now) {
+  // What the clip shows now, or what it showed at a step that was filmed.
+  const live = (way) => {
+    const drawing = inner(clip), plain = animation(clip);
+    // Between the frame before and this one, unless the animation stands still.
+    const frame = drawing ? Math.max(plain === 'left' || plain === 'right' ? 0 : 1, drawing._currentframe - (drawing._playing ? 1 - way : 0)) : 1;
+    return { plain, frame, motion: clip.motion };
+  };
+
+  function pose({ plain, frame, motion }, now) {
     const { mood, weary = 0 } = clip.act ?? {};
-    const plain = animation(clip);
     const next = plain === 'wait' && mood ? mood : plain;
     if (next !== label) [label, from, since] = [next, shown, now];
-    const drawing = inner(clip);
-    // Between the frame before and this one, unless the animation stands still.
-    const frame = drawing ? Math.max(next === 'left' || next === 'right' ? 0 : 1, drawing._currentframe - (drawing._playing ? 1 - way : 0)) : 1;
-    const { motion } = clip;
-    const stroke = STROKES.includes(label), name = label === 'back' ? backhand : label;
+    const stroke = STROKES.includes(label), name = strokes[label] ?? label;
     const at = (frame) => {
       const plain = pose_at(name, frame, now / STEP, motion && (motion.ux || motion.uz) ? Math.atan2(motion.ux, motion.uz) : null);
-      return motion && stroke && motion.met ? meet(plain, name, frame, motion) : plain;
+      return motion && stroke && motion.met ? meet(plain, name, frame, { ...motion, save }) : plain;
     };
     let target = at(frame);
     swoosh = motion && stroke && frame > 2.4 && frame < 9 ? Array.from({ length: 13 }, (_, i) => strings(at(Math.max(1.6, frame - 2.6 * (1 - i / 12))))) : null;
@@ -112,6 +116,11 @@ export function createFigure(clip, player, back, ground, ball) {
   };
 
   return {
+    // For the TV camera, which draws the figure in its own way: the player as at a filmed moment.
+    filmed(moment) {
+      const now = performance.now();
+      return { pose: pose(moment, now), swoosh, kit: { ...kit, left: clip.hand < 0 } };
+    },
     paint(ctx, world, way = 1) {
       const [a, , , d, x, y] = world;
       const foot = y + FOOT * d;
@@ -126,7 +135,7 @@ export function createFigure(clip, player, back, ground, ball) {
       own.scale(Math.abs(a / d), 1);
       const now = performance.now();
       const { turn = 0, bow = 0 } = clip.act ?? {};
-      let held = pose(way, now);
+      let held = pose(live(way), now);
       if (bow) held = { ...held, chest: [held.chest[0], held.chest[1] + 9 * bow, 15 * bow], nod: bow };
       held.gaze = label === 'win' || label === 'lose' ? 0 : watch(held.twist ?? 0, a < 0, turn + (back ? Math.PI : 0), now);
       // A clip that is mirrored shows a left-hander, seen from the front or from behind.

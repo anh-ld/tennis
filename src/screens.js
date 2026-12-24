@@ -1,6 +1,7 @@
 // The screens around the match: title, player select, court, bracket and ending.
 // Ported from the original frame scripts; the numbers are its sprite and frame IDs (400 and up are new).
-import { challenge_of, dressed, match_words, OUTFITS, record_match, record_title, rivalry } from './career.js';
+import { habit_text } from './brain.js';
+import { challenge_of, dressed, match_words, OUTFITS, record_match, record_title, remember, rivalry } from './career.js';
 import { createDemo } from './demo.js';
 import { path_of, play_round, REVENGE, still_in } from './draw.js';
 import { after, matchScripts, stop } from './match.js';
@@ -68,6 +69,7 @@ const main = {
       t.pname = t.players.map(({ name }) => name);
       t.gotoAndStop('versus');
     };
+    t.memory = () => rivalry(career, t.pname[1]).memory;
     t.tdat_shuffle = (pn) => {
       const { tdat } = t;
       [tdat[0], tdat[pn]] = [tdat[pn], tdat[0]];
@@ -115,6 +117,8 @@ const main = {
         if (season) career.season = season_after(match.won);
         movie.onCareer();
       } else {
+        remember(career, { ...match, opponent: match.names[1] });
+        movie.onCareer();
         then = () => {
           t.weather = draw_weather(random, t.sky);
           movie.onMood('');
@@ -485,7 +489,7 @@ const versus = {
     const time = ticks(t.mcPage);
     t.mcPage.paint = versus_page({
       round: quick ? 'QUICK MATCH' : ROUNDS[kaisen], place: `${where}${season?.rival === players[1].name ? ' - REMATCH' : ''} - ${weather_text(weather)}`, court, players, forms,
-      past: rivalry(career, players[1].name), challenge: !quick && challenge_of(day).text, done: career.last_challenge === day, level: settings.opponent, tip: tip_against(players[1]), time, effects: settings.effects,
+      past: rivalry(career, players[1].name), challenge: !quick && challenge_of(day).text, done: career.last_challenge === day, level: settings.opponent, tip: tip_against(players[1]), habit: habit_text(rivalry(career, players[1].name).memory), time, effects: settings.effects,
     });
     t.after_space = () => {
       movie.onMood('');

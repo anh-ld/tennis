@@ -65,7 +65,7 @@ test('a match draws on every court, with its replay, charts and end', () => {
         if (n % 40) continue;
         figures = 0;
         movie.draw(page, 1.5, 250, 0, 0.5);
-        assert.ok(figures >= 2, 'both players');
+        assert.ok(figures >= (movie.root.mcPlayer0._visible ? 2 : 1), 'both players, or those the TV camera sees');
       }
     };
     watch(300, step);
@@ -74,6 +74,27 @@ test('a match draws on every court, with its replay, charts and end', () => {
     movie.root.start_score();
     watch(500, () => movie.step());
   }
+});
+
+test('a replay left to finish shows the charts', () => {
+  const court = COURTS.clay, random = seeded(3);
+  const players = ROSTER.slice(0, 2).map((p) => ({ ...p, skills: p.sets[court.surface] }));
+  const { movie, step } = bot_match(game, scripts, { players, court, random, slowness: 8, options: { random, pictures, settings: DEFAULTS } });
+  const { root } = movie;
+  for (let i = 0; i < 300; i++) step();
+  Object.assign(root, { gpoint: [1, 0], point: [3, 0], play_winner: 0, play_result: 3 });
+  root.start_score();
+  const charts = () => {
+    texts.length = 0;
+    movie.draw(page, 1.5, 250, 0);
+    return texts.includes('SHOT MAP') && texts.includes('MOMENTUM');
+  };
+  while (root.mcPlayer0._visible) movie.step();
+  assert.ok(!charts(), 'not during the replay');
+  let steps = 0;
+  while (!root.mcPlayer0._visible && steps < 600) { movie.step(); steps++; }
+  assert.ok(steps < 600, 'the replay ends');
+  assert.ok(charts());
 });
 
 test('every screen draws', () => {

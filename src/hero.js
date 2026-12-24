@@ -6,7 +6,7 @@ import { add, cross, frame, length, mix, render, times, unit } from './shapes3d.
 const SKIN = '#f0b088', BLINK = 118, SHUT = 4; // steps from one blink to the next, and how long the eyes stay shut
 const THIGH = 18.8, SHIN = 18.8, UPPER_ARM = 14.4, FOREARM = 13.6;
 // The room a figure needs around its feet.
-export const ROOM = { side: 100, above: 182, below: 36 };
+export const ROOM = { side: 152, above: 182, below: 36 };
 const HEAD = [12.4, 13.6, 12.2];
 const UP = [0, 1, 0];
 

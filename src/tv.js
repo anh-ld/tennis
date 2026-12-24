@@ -1,40 +1,93 @@
 import { board, cell, dots, ORANGE, write, YELLOW } from './boards.js';
-import { inner } from './figures.js';
+import { animation, inner } from './figures.js';
 import { COURT_H, COURT_W } from './rules.js';
+import { clamp } from './util.js';
 
 const KEPT = 170; // steps of the last point
-const SLOW = 0.5; // steps of the point shown in one step of the replay
 const WAIT = 25; // steps before the replay starts, so that the result is read first
+const SLOW = 0.5, SLOWEST = 0.16; // steps of the point shown in one step of the replay, and around the last hit
+const CLOSE = 3; // how many steps before and after the last hit are the slowest
+const TRAIL = 7;
 
-export function createTv({ t, players, shadows, court, winner }) {
+const mix = (a, b, k) => a + (b - a) * k;
+
+// Which part of a film to show, from which place. A match point is seen again from two more.
+// Each cut is { angle, start, end, slow }, with the winner's last hit at the step `last` of the film.
+export function direct(film, big, winner) {
+  const hits = film.flatMap(({ count }, i) => (i && count > film[i - 1].count ? [i] : []));
+  if (!hits.length) return null;
+  const last = hits.findLast((i) => film[i].side === winner) ?? hits.at(-1), over = film.findIndex(({ result }, i) => i >= last && result);
+  const end = Math.min(film.length - 1, last + 42, Math.max(over < 0 ? film.length - 1 : over, last + 14) + 4);
+  const start = Math.max(0, (hits[hits.indexOf(last) - 1] ?? last) - 6), turn = Math.max(start, last - 9);
+  const cuts = [{ angle: 'net', start, end: turn, slow: SLOW }, { angle: 'behind', start: turn, end, slow: SLOW }].filter((cut) => cut.end > cut.start);
+  if (big) cuts.push({ angle: 'facing', start: last - 7, end: Math.min(end, last + 13), slow: 0.45 }, { angle: 'close', start: last - 5, end: Math.min(end, last + 12), slow: 0.4 });
+  for (const it of cuts) it.start = Math.max(0, it.start);
+  return { cuts, last };
+}
+
+// Where the camera stands for an angle, and what it looks at. back is how far behind the net the hitter is by now. hitter and ball are places at that moment, and way is 1 if the hitter is at the bottom.
+export function place(angle, { hitter, ball, way, back = 0 }) {
+  const side = hitter.x > 0 ? -1 : 1;
+  if (angle === 'behind') return { from: [hitter.x + side * 62, 58, way * Math.min(590, Math.max(Math.abs(hitter.y), back) + 165)], to: [mix(hitter.x, ball.x, 0.6), 30, way * 60], zoom: 0.95 };
+  if (angle === 'facing') return { from: [hitter.x * 0.5 - 50 * side, 58, -way * 45], to: [hitter.x + clamp((ball.x - hitter.x) * 0.5, -45, 45), 28 + Math.min(30, ball.h * 0.3), hitter.y], zoom: 1.7 };
+  if (angle === 'close') return { from: [hitter.x + side * 95, 20, way * (Math.abs(hitter.y) - 120)], to: [hitter.x - side * 8, 34, hitter.y], zoom: 1.05 };
+  return { from: [290, 62, way * -30], to: [ball.x * 0.7, 20 + ball.h * 0.5, ball.y * 0.85], zoom: 1.05 };
+}
+
+// make_camera gives the painter of src/camera.js, called once it is needed. big() says whether the match is over.
+export function createTv({ t, players, shadows, court, winner, figures, make_camera, big }) {
   const { mcBall, mcBallShadow } = t;
-  const clips = [mcBall, mcBallShadow, ...shadows];
   const shots = []; // where each shot of the match came down: { x, y, side }
   const momentum = [0]; // points won minus points lost, after each point
-  let film = [];
-  let at = 0, waited = 0, state = 'live'; // live, wait, replay, charts
+  let film = [], plan = null, cut = 0, camera = null;
+  let at = 0, before = 0, waited = 0, clock = 0, state = 'live'; // live, wait, replay, charts
 
   const shoot = () => ({
-    players: players.map((mc) => ({ frame: mc._currentframe, inner: inner(mc)?._currentframe, m: [...mc._m], motion: mc.motion })),
-    clips: clips.map((clip) => ({ m: [...clip._m], seen: clip._visible })),
+    ball: { x: mcBall.vx, y: mcBall.vy, h: Math.max(0, mcBall.vh), seen: mcBall._visible }, count: t.rally_cnt, side: mcBall.side, result: t.play_result,
+    players: players.map((mc) => ({ x: mc.vx, y: mc.vy, plain: animation(mc), frame: inner(mc)?._currentframe ?? 1, motion: mc.motion })),
   });
-  const between = (a, b, part) => a.map((v, i) => v + (b[i] - v) * part);
+  const between = (a, b, part) => a && Object.fromEntries(Object.keys(a).map((key) => [key, typeof a[key] === 'number' ? mix(a[key], b[key], part) : a[key]]));
+  const moment = (position) => {
+    const i = Math.min(film.length - 1, Math.max(0, Math.floor(position))), next = Math.min(film.length - 1, i + 1), part = clamp(position - i, 0, 1);
+    return { now: film[i], next: film[next], part };
+  };
+  const ball_at = (position) => {
+    const { now, next, part } = moment(position);
+    return between(now.ball, next.ball, part);
+  };
+  // The camera follows the ball softly.
+  const followed = (position) => {
+    const sum = { x: 0, y: 0, h: 0 };
+    for (let i = -8; i <= 8; i++) for (const key in sum) sum[key] += ball_at(position + i)[key] / 17;
+    return sum;
+  };
 
-  function show(position) {
-    const [now, next] = [film[Math.floor(position)], film[Math.ceil(position)]];
-    const part = position % 1;
-    players.forEach((mc, i) => {
-      const { frame, inner: pose, m } = now.players[i];
-      if (mc._currentframe !== frame) mc.gotoAndStop(frame);
-      if (pose) inner(mc)?.gotoAndStop(pose);
-      mc._m = between(m, next.players[i].m, part);
-      const [a, b] = [now.players[i].motion, next.players[i].motion];
-      mc.motion = a && Object.fromEntries(Object.keys(a).map((key) => [key, a[key] + (b[key] - a[key]) * part]));
+  function draw_replay(ctx, part) {
+    const position = mix(before, at, part), { now, next, part: k } = moment(position);
+    const cast = players.map((mc, i) => {
+      const [a, b] = [now.players[i], next.players[i]];
+      const run = a.plain === 'left' || a.plain === 'right';
+      const frame = a.frame + (b.plain === a.plain ? (b.frame >= a.frame ? b.frame - a.frame : run ? 1 : 0) * k : 0);
+      const { pose, swoosh, kit } = figures[i].filmed({ plain: a.plain, frame, motion: a.motion && between(a.motion, b.motion, k) });
+      const [x, y] = [mix(a.x, b.x, k), mix(a.y, b.y, k)], near = i === 0;
+      const away = Math.atan2(now.ball.x - x, now.ball.y - y) - (near ? Math.PI : 0);
+      const gaze = clamp(Math.atan2(Math.sin(away), Math.cos(away)), -1, 1) * (mc.hand < 0 ? 1 : -1) - (pose.twist ?? 0) * 0.35;
+      return { x, y, near, hand: mc.hand, kit, swoosh, pose: { ...pose, gaze } };
     });
-    clips.forEach((clip, i) => {
-      clip._m = between(now.clips[i].m, next.clips[i].m, part);
-      clip._visible = now.clips[i].seen;
-    });
+    const { side } = film[plan.last], hitter = film[plan.last].players[side];
+    const shot = place(plan.cuts[cut].angle, { hitter, ball: followed(position), way: side === 0 ? 1 : -1, back: Math.abs(cast[side].y) });
+    const ball = ball_at(position);
+    const trail = now.count ? Array.from({ length: TRAIL * 2 }, (_, i) => ball_at(position - (i + 1) / 2)).map(({ x, h, y }) => [x, h + 3.6, y]) : [];
+    camera(ctx, shot, { ball: { ...ball, trail }, players: cast, cheer: now.result ? 1 : 0, time: clock + part });
+  }
+
+  const hide = (hidden) => [...players, ...shadows, mcBall, mcBallShadow].forEach((clip) => { clip._visible = !hidden; });
+
+  function show_charts() {
+    state = 'charts';
+    hide(false);
+    players.forEach((mc, i) => mc.gotoAndStop(i === winner() ? 'win' : 'lose'));
+    mcBall._visible = mcBallShadow._visible = false;
   }
 
   return {
@@ -43,44 +96,60 @@ export function createTv({ t, players, shadows, court, winner }) {
     landed(x, y, side) { shots.push({ x, y, side }); },
     point(won_by) { momentum.push(momentum.at(-1) + (won_by === 0 ? 1 : -1)); },
     new_point() {
+      if (state === 'replay') hide(false); // skipped with Space
       film = [];
       state = 'live';
     },
+    // Space at the end of the match, where no new point ends the replay.
+    skip() { if (state === 'replay') show_charts(); },
     game_over() {
       state = 'wait';
       waited = 0;
     },
     step() {
+      clock++;
       if (state === 'live') {
         film.push(shoot());
         if (film.length > KEPT) film.shift();
       } else if (state === 'wait' && ++waited > WAIT) {
-        state = film.length > 10 ? 'replay' : 'charts';
-        at = 0;
+        plan = direct(film, big(), winner());
+        state = plan ? 'replay' : 'charts';
+        if (!plan) return;
+        cut = 0;
+        before = at = plan.cuts[0].start;
+        hide(true);
       } else if (state === 'replay') {
-        show(at);
-        at += SLOW;
-        if (at <= film.length - 1) return;
-        state = 'charts';
-        players.forEach((mc, i) => mc.gotoAndStop(i === winner() ? 'win' : 'lose'));
-        mcBall._visible = mcBallShadow._visible = false;
+        const { end, slow } = plan.cuts[cut];
+        before = at;
+        at += Math.abs(at - plan.last) < CLOSE ? SLOWEST : slow;
+        if (at < end) return;
+        if (++cut < plan.cuts.length) {
+          before = at = plan.cuts[cut].start;
+          return;
+        }
+        show_charts();
       }
     },
-    paint(ctx, world) {
+    paint(ctx, world, part = 1) {
+      if (state !== 'live') camera ??= make_camera(); // while waiting, as the replay must not start with a pause
       if (state !== 'replay' && state !== 'charts') return;
-      ctx.setTransform(...world);
-      ctx.globalAlpha = 1;
       if (state === 'replay') {
+        draw_replay(ctx, part);
+        ctx.setTransform(...world);
+        ctx.globalAlpha = 1;
         cell(ctx, 474, 46, 100, 24);
-        if (at % 10 < 6) {
+        if (clock % 20 < 12) {
           ctx.fillStyle = '#ff3b30';
           ctx.beginPath();
           ctx.arc(488, 58, 5, 0, 7);
           ctx.fill();
         }
         dots(ctx, 'REPLAY', 500, 64, { size: 17 });
+        write(ctx, 'Space: skip', 524, 84, { size: 11, align: 'center' });
         return;
       }
+      ctx.setTransform(...world);
+      ctx.globalAlpha = 1;
       // On the loser's side of the court, so that the winner's celebration stays in view.
       const top = winner() === 0 ? 65 : 410;
       board(ctx, 45, top, 510, 76);

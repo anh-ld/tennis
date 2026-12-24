@@ -56,6 +56,21 @@ test('a stroke reaches the ball, near or wide, low or high, with both feet on le
   assert.ok(meet(pose_at('fore', 3), 'fore', 3, { x: 100, h: 50, z: 15 }).fr[0] > 35); // a long step
 });
 
+test('a player at full stretch dives or slides to the ball, and is back on their feet at the end', () => {
+  for (const save of ['slide', 'dive']) for (const [label, way] of [['fore', 1], ['fore_jump', 1], ['back', -1], ['back2', -1]]) {
+    const at = (frame, far = 98) => meet(pose_at(label, frame), label, frame, { x: way * far, h: 30, z: 15, save });
+    assert.deepEqual(at(3, 60), meet(pose_at(label, 3), label, 3, { x: way * 60, h: 30, z: 15 }));
+    const [x, y] = strings(at(3));
+    assert.ok(Math.hypot(x - way * 98, y - 30) < 8, `${save} ${label}: ${x} ${y}`);
+    assert.ok(at(8).hip[1] > -25 && at(20).hip[1] < -36);
+    for (let frame = 1; frame <= 21; frame += 0.5) {
+      const { hip, fr, fl, chest } = at(frame);
+      for (const [foot, side] of [[fr, 5], [fl, -5]]) assert.ok(Math.hypot(foot[0] - hip[0] - side, foot[1] - hip[1], (foot[2] ?? 0) - (hip[2] ?? 0)) < 46, `${save} ${label} ${frame}`);
+      assert.ok(Math.hypot(chest[0] - hip[0], chest[1] - hip[1]) < 32);
+    }
+  }
+});
+
 test('a player runs the way they go, turns to the side the ball comes on, and knows where it will be met', () => {
   const mc = { vx: 0, vy: 340, hand: 1, stat: 1, cnt: 0 };
   const ball = { vx: 50, vy: 40, vh: 40, ax: 0, ay: 20, up: 0, down: 0, side: 1, moving: 1 };

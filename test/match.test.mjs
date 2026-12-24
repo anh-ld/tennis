@@ -6,7 +6,8 @@ import { flight } from '../src/brain.js';
 import { matchScripts } from '../src/match.js';
 import { Movie } from '../src/player.js';
 import { COURTS, ROSTER } from '../src/players.js';
-import { points_text, PS_SERVE } from '../src/rules.js';
+import { how_far } from '../src/poses.js';
+import { points_text, PS_SERVE, PS_STROKE } from '../src/rules.js';
 import { scripts as screens } from '../src/screens.js';
 import { seeded } from '../src/util.js';
 import { in_weather } from '../src/weather.js';
@@ -793,7 +794,7 @@ test('the effects follow the ball and stay away when switched off', () => {
 });
 
 test('after a game the last point is shown again, then the charts, and Space goes on at any moment', () => {
-  for (const wait of [5, 90, 400]) {
+  for (const wait of [5, 40, 400]) {
     const port = situation({}, { modern: true });
     const { root } = port;
     port.key(SPACE, true);
@@ -806,18 +807,84 @@ test('after a game the last point is shown again, then the charts, and Space goe
     const seen = new Set();
     for (let i = 0; i < wait; i++) {
       port.step();
-      seen.add(`${root.mcPlayer0._currentframe} ${root.mcBall._x} ${root.mcBall._y}`);
+      seen.add(root.mcPlayer0._visible);
     }
-    if (wait === 90) assert.ok(seen.size > 20, `the replay moves: ${seen.size}`);
+    if (wait > 25) assert.ok(seen.has(false), 'the TV camera draws the players');
+    if (wait === 40) assert.equal(root.mcPlayer0._visible, false);
     if (wait === 400) assert.equal(root.mcPlayer0._currentframe, game.sprites[253].labels.win);
     assert.deepEqual([root.gpoint, root.point], [[2, 0], [4, 0]]);
     pressSpace(port);
     // The next game starts as if nothing had been shown.
+    assert.ok(root.mcPlayer0._visible && root.mcPlayer1._visible);
     assert.deepEqual([root.server, root.rally_cnt, root.mcPlayer1.stat, root.mcPlayer0.stat], [1, 0, PS_SERVE, 1]);
     assert.deepEqual([root.mcPlayer0.vy, root.mcPlayer0._y, root.mcPlayer1.vy], [380, 490, -380]);
     run(port, 60);
     assert.ok(root.rally_cnt >= 1, 'the computer serves');
   }
+});
+
+// A rally of the computer's and yours, and then the point that wins the game.
+const game_won = (games) => {
+  const port = situation({}, { modern: true });
+  port.key(SPACE, true);
+  run(port, 20);
+  port.key(SPACE, false);
+  run(port, 25);
+  Object.assign(port.root, { gpoint: games, point: [3, 0], play_winner: 0, play_result: 3 });
+  port.root.start_score();
+  return port;
+};
+// How many steps the replay starts after the point, and how many it takes.
+const replay_of = (games) => {
+  const port = game_won(games), { mcPlayer0 } = port.root;
+  let from = 0, length = 0;
+  while (mcPlayer0._visible) { port.step(); from++; }
+  while (!mcPlayer0._visible) { port.step(); length++; }
+  return { from, length };
+};
+
+test('Space during any angle of a replay starts the next game', () => {
+  const { from, length } = replay_of([1, 0]);
+  for (let part = 0; part < 1; part += 0.1) {
+    const port = game_won([1, 0]), { root } = port;
+    run(port, from + Math.floor(part * length));
+    assert.equal(root.mcPlayer0._visible, false);
+    pressSpace(port);
+    assert.deepEqual([root.server, root.mcPlayer0._visible, root.mcPlayer1._visible], [1, true, true], `at ${part}`);
+  }
+});
+
+test('Space during any angle of the match point replay shows the end of the match', () => {
+  const { from, length } = replay_of([2, 0]);
+  for (let part = 0; part < 1; part += 0.1) {
+    const port = game_won([2, 0]), { root } = port;
+    run(port, from + Math.floor(part * length));
+    assert.equal(root.mcPlayer0._visible, false);
+    pressSpace(port);
+    assert.deepEqual([root.match_winner, root.mcPlayer0._visible, root.mcPlayer1._visible], [0, true, true], `at ${part}`);
+  }
+});
+
+// The loudness of the crowd's murmur at a score.
+const murmur = (score) => {
+  const port = situation({}, { modern: true });
+  port.step();
+  Object.assign(port.root, score);
+  run(port, 2);
+  return port.crowd.findLast(([kind]) => kind === 'level')[1];
+};
+
+test('the crowd is quieter at match point than at an ordinary point', () => {
+  assert.ok(murmur({ gpoint: [2, 0], point: [3, 0] }) < murmur({ gpoint: [0, 0], point: [0, 0] }));
+  assert.ok(murmur({ gpoint: [0, 2], point: [0, 3] }) < murmur({ gpoint: [0, 0], point: [0, 0] }));
+});
+
+test('the crowd is loud again once the match point is decided', () => {
+  assert.ok(murmur({ gpoint: [2, 0], point: [3, 0], play_result: 3 }) > 5 * murmur({ gpoint: [2, 0], point: [3, 0] }));
+});
+
+test('deuce in what may be the last game keeps the crowd as it is', () => {
+  assert.equal(murmur({ gpoint: [2, 0], point: [3, 3] }), murmur({ gpoint: [0, 0], point: [0, 0] }));
 });
 
 const written = ({ root }) => {
@@ -870,6 +937,7 @@ test('the computer sees a ball fly just as it does, with spin, wind and both bou
 });
 
 test('effects are drawing only: a match plays the same with them on and off', () => {
+  let saves = 0;
   const [on, off] = [true, false].map((effects) => {
     let drawn = 0;
     const own = seeded(7), bot = seeded(9);
@@ -879,10 +947,12 @@ test('effects are drawing only: a match plays the same with them on and off', ()
     return Array.from({ length: 2500 }, () => {
       act();
       port.step();
+      for (const mc of [port.root.mcPlayer0, port.root.mcPlayer1]) if (mc.stat === PS_STROKE && mc.cnt === 5 && mc.motion?.met && how_far(mc.motion) === 1) saves++;
       return [drawn, port.root.score_txt, ...Object.values(pick(port.root.mcBall, 'vx vy vh')), ...Object.values(pick(port.root.mcPlayer0, 'vx vy stat')), ...Object.values(pick(port.root.mcPlayer1, 'vx vy stat'))].join();
     });
   });
   assert.ok(on.at(-1).split(',')[0] > 100);
+  assert.ok(saves > 0, 'a player dived or slid for a ball');
   assert.deepEqual(on, off);
 });
 

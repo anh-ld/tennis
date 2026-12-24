@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CHALLENGES, challenge_of, dressed, load_career, match_words, new_career, record_match, record_title, rivalry, save_career, today } from '../src/career.js';
-import { ROSTER } from '../src/players.js';
+import { CHALLENGES, challenge_of, dressed, load_career, match_words, new_career, record_match, record_title, remember, rivalry, save_career, today } from '../src/career.js';
+import { createBrain } from '../src/brain.js';
+import { COURTS, ROSTER } from '../src/players.js';
 
 const side = (change) => ({ aces: 0, faults: 0, winners: 5, fastest: 180, ...change });
 const match = (change) => ({ names: ['NADAL', 'FEDERER'], won: true, score: [3, 1], you: side(), them: side(), longest: 6, points: 22, was_behind: false, surface: 1, night: false, opponent: 'FEDERER', their_form: 'Normal', ...change });
@@ -80,4 +81,44 @@ test('a new outfit and the challenge are told before records, which the report m
   const news = record_match(career, match({ you: side({ aces: 3 }) }), day);
   assert.deepEqual(news.slice(0, 2), ['Challenge of the day done!', 'New outfit: NIGHT']);
   assert.equal(news.length, 5);
+});
+
+test('a rival keeps your habits, and odd ones are not loaded', () => {
+  const memory = Array.from({ length: 5 }, () => [1, 4.5, 1]);
+  const career = new_career();
+  remember(career, { won: true, opponent: 'NADAL', memory });
+  let text;
+  save_career(() => ({ setItem: (_, value) => { text = value; } }), career);
+  assert.deepEqual(load_career(() => ({ getItem: () => text })).rivals.NADAL, { won: 1, lost: 0, memory });
+  for (const odd of [[], 'x', memory.slice(1), [...memory.slice(1), [1, null, 1]], [...memory.slice(1), [1, 1e9, 1]]]) {
+    assert.deepEqual(load_career(() => ({ getItem: () => JSON.stringify({ rivals: { NADAL: { memory: odd } } }) })).rivals.NADAL, { won: 0, lost: 0 });
+  }
+});
+
+// The memory of NADAL after a career with it was saved and loaded.
+const reloaded = (memory) => {
+  const career = new_career();
+  remember(career, { won: true, opponent: 'NADAL', memory });
+  let text;
+  save_career(() => ({ setItem: (_, value) => { text = value; } }), career);
+  return load_career(() => ({ getItem: () => text })).rivals.NADAL.memory;
+};
+
+test('habits from very long matches load again', () => {
+  let memory;
+  for (let match = 0; match < 5; match++) {
+    const brain = createBrain({ opponent: 'hard', court: COURTS.hard, random: () => 0.5, memory });
+    for (let shot = 0; shot < 500; shot++) for (const x of [-150, 0, 150]) brain.watch({ vx: x, vy: 380 }, -150);
+    for (let serve = 0; serve < 500; serve++) for (const side of [1, -1]) brain.watch({ vx: 0, vy: 380 }, -150, side);
+    memory = brain.memory();
+  }
+  assert.ok(Math.max(...memory.flat()) > 10, 'the habits are strong');
+  assert.deepEqual(reloaded(memory), memory);
+});
+
+test('saved habits outside their limits are refused', () => {
+  for (const [count, kept] of [[0.99, false], [1, true], [1.01, true], [19.99, true], [20, false], [20.01, false]]) {
+    const memory = Array.from({ length: 5 }, () => [1, count, 1]);
+    assert.deepEqual(reloaded(memory), kept ? memory : undefined, `a count of ${count}`);
+  }
 });

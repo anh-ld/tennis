@@ -382,5 +382,5 @@ export function createStadium({ t, court, kits, signs, effects, city = {}, sun =
     }
   }
 
-  return { all_for_vietnam, step, paint, paint_over, match_point, rise, fans };
+  return { fan_picture, all_for_vietnam, step, paint, paint_over, match_point, rise, fans };
 }

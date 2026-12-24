@@ -2,15 +2,17 @@
 // Ported function by function from the original (reference/scripts/282-frame_1.as), quirks included.
 // State lives on the clip `t`, as it did in Flash.
 import { call_game, call_score } from './umpire.js';
+import { createCamera } from './camera.js';
 import { createBrain, STRENGTHS } from './brain.js';
 import { createMarks } from './marks.js';
 import { createFigure, FOOT } from './figures.js';
 import { createMotion } from './motion.js';
+import { how_far } from './poses.js';
 import { multiply, recolour } from './player.js';
 import { COURTS, EVENTS, look_of, turf_of } from './players.js';
 import {
   COURT_H, COURT_W, DOWN, GRAVITY, HEIGHT_PER_SPIN, HIT_X1_BACK, HIT_X1_FORE, HIT_X1_SMASH, HIT_X2_BACK, HIT_X2_FORE, HIT_X2_SMASH, HIT_Y1, HIT_Y2, HIT_Z,
-  LEFT, match_over, NEUTRAL, PS_AFTER, PS_FREEZE, PS_SERVE, PS_STROKE, PS_TOSS, PS_WAIT, RIGHT, SERVE_H, SMASH_H, SPACE, SPEED_PER_SPIN, UP,
+  LEFT, NET_H, match_over, NEUTRAL, PS_AFTER, PS_FREEZE, PS_SERVE, PS_STROKE, PS_TOSS, PS_WAIT, RIGHT, SERVE_H, SMASH_H, SPACE, SPEED_PER_SPIN, UP,
   points_text,
 } from './rules.js';
 import { lettering, score_strip, serve_strip } from './boards.js';
@@ -27,7 +29,7 @@ const NERVES = 1.25; // the server's spread on a break point
 const APPLAUSE_ACE = 0.35, APPLAUSE_PER_SHOT = 0.1;
 
 const SCREEN_OX = 300, SCREEN_OY = 300;
-const NET_H = 40, TOSS_H = 50;
+const TOSS_H = 50;
 const ST_FORE = 1, ST_BACK = 2, ST_SMASH = 3;
 const WM_WAIT = 1, WM_MOVE = 2; // the computer standing or running
 const RESULT_FAULT = 1, RESULT_OUT = 2, RESULT_MISS = 3, RESULT_VOLLEY = 4;
@@ -96,7 +98,9 @@ function match(t, movie) {
   const stats = [0, 1].map(() => ({ aces: 0, faults: 0, winners: 0, fastest: 0 }));
   let longest = 0;
   const { mcStats } = t;
-  const tv = modern && effects ? createTv({ t, players, shadows, court, winner: () => t.game_winner }) : null;
+  const tv = modern && effects ? createTv({
+    t, players, shadows, court, figures, winner: () => t.game_winner, big: () => match_over(t.gpoint), make_camera: () => createCamera({ court, signs, ...stadium }),
+  }) : null;
   let points = 0, was_behind = false;
   let brain = null; // the computer's decisions, or null for the original computer
   let expected = false; // it saw your last shot coming
@@ -469,15 +473,15 @@ function match(t, movie) {
     const strain = serve ? 1 : brain.strain({
       stretch: Math.max(0, away - 30) / 30, late: mc.wm === WM_MOVE ? 1 : 0, tired: 1 - freshness(1),
     });
-    const { x, y, pace } = brain.aim({
+    const { x, y, pace, kick } = brain.aim({
       you: { vx: you.vx, vy: you.vy, moving: running, foot: run_speed(0), weak: you.forehand > you.backhand ? -you.hand : you.hand },
       spread: spread_of(1) * strain,
       serve_pos: serve ? t.serve_pos : 0,
       second_serve: t.fault_cnt > 0,
       volleying: volleying(),
-      try_shot: (dx, dy, slower) => ({ vx: mcBall.vx, vy: mcBall.vy, vh: mcBall.vh, down: 0, spin: mc.spin, kick: effect(1, 'bounce'), ...launch(dx, dy, 1, slower) }),
+      try_shot: (dx, dy, slower, kick = 1) => ({ vx: mcBall.vx, vy: mcBall.vy, vh: mcBall.vh, down: 0, spin: mc.spin, kick: effect(1, 'bounce') * kick, ...launch(dx, dy, 1, slower) }),
     });
-    start_move_ball(x, y, 1, pace);
+    start_move_ball(x, y, 1, pace, kick);
   }
 
   function set_ball_dest_com() {
@@ -556,7 +560,7 @@ function match(t, movie) {
     return { ax: sx / steps - x * allow, ay: sy / steps - y * allow, up: (fall - mcBall.vh) / steps, speed };
   }
 
-  function start_move_ball(dx, dy, side, pace = 1) {
+  function start_move_ball(dx, dy, side, pace = 1, kick = 1) {
     const mc = players[side];
     const { ax, ay, up, speed } = launch(dx, dy, side, pace);
     const bounce = effect(side, 'bounce');
@@ -570,7 +574,7 @@ function match(t, movie) {
     mcBall.down = 0;
     mcBall.bound = 0;
     mcBall.spin = mc.spin;
-    mcBall.kick = bounce;
+    mcBall.kick = bounce * kick;
     t.rally_cnt++;
     // Shots played after the point is decided do not count.
     if (!t.play_result) {
@@ -739,6 +743,16 @@ function match(t, movie) {
     });
   }
 
+  // The dust where a player at full stretch slides or lands.
+  function dust_of_saves() {
+    players.forEach((mc, i) => {
+      if (mc.stat !== PS_STROKE || mc.cnt !== 5 || mc.stroke_type === ST_SMASH || !mc.motion?.met || how_far(mc.motion) < 0.5) return;
+      const cloud = t[`mcStep${i}`];
+      Object.assign(cloud, { _x: mc._x + Math.sign(mc.motion.x) * mc.hand * (i ? -1 : 1) * 24, _y: mc._y, _xscale: 130, _yscale: 110 });
+      cloud.gotoAndPlay(2);
+    });
+  }
+
   const joy = [0, 0], weary = [0, 0];
   function celebrate() {
     players.forEach((mc, i) => {
@@ -885,8 +899,9 @@ function match(t, movie) {
   let murmur = 0;
   function crowd_murmurs() {
     const { stat } = players[t.server];
-    const tense = stadium.match_point() ? 0.2 : game_point(0) || game_point(1) ? 0.08 : 0;
-    const level = tense + (t.play_result ? 0.34 : stat === PS_SERVE || stat === PS_TOSS ? 0.08 : Math.min(0.4, 0.14 + 0.02 * t.rally_cnt));
+    const tense = game_point(0) || game_point(1) ? 0.08 : 0;
+    // At match point the stadium holds its breath.
+    const level = !t.play_result && stadium.match_point() ? 0.03 : tense + (t.play_result ? 0.34 : stat === PS_SERVE || stat === PS_TOSS ? 0.08 : Math.min(0.4, 0.14 + 0.02 * t.rally_cnt));
     if (level === murmur) return;
     murmur = level;
     movie.onCrowd('level', level);
@@ -948,6 +963,7 @@ function match(t, movie) {
   function after_game_winner() {
     const { gpoint } = t;
     if (match_over(gpoint)) {
+      tv?.skip();
       if (modern || t._parent.match_mode === 1) play(SND_APPLAUSE_MATCH);
       t.score_txt = '';
       if (gpoint[0] > gpoint[1]) {
@@ -970,7 +986,7 @@ function match(t, movie) {
     if (!_parent.show_news) go_on();
     else _parent.show_news({
       names: pname, won: t.match_winner === 0, score: gpoint, you: stats[0], them: stats[1],
-      longest, points, was_behind, surface: court.surface, night: !!court.night,
+      longest, points, was_behind, surface: court.surface, night: !!court.night, memory: brain?.memory(),
     }, go_on);
   }
 
@@ -1012,12 +1028,14 @@ function match(t, movie) {
   const chalk = recolour(() => '#ffffff');
   t.mcStep0.colour = t.mcStep1.colour = dust;
   // Outside a season the match is played in the city known for the court.
+  const signs = signs_of(event ?? EVENTS.find((it) => COURTS[it.court] === t._parent.court));
   const stadium = createStadium({
-    t, court, effects, sun, day: movie.date(), city: event?.city, signs: signs_of(event ?? EVENTS.find((it) => COURTS[it.court] === t._parent.court)),
+    t, court, effects, sun, day: movie.date(), city: event?.city, signs,
     kits: t._parent.players.map((player, i) => look_of(player, i).outfit),
   });
   t.all_for_vietnam = stadium.all_for_vietnam;
   t.mcStadium.paint = (ctx, world) => {
+    if (tv?.replaying()) return; // the TV camera covers it
     if (effects) paint_surface(ctx, world, court, lines, weather && WEATHER[weather.kind].tint);
     marks.paint(ctx, world);
     stadium.paint(ctx, world);
@@ -1034,6 +1052,7 @@ function match(t, movie) {
     if (noise) movie.onSound(noise, { loops: 0, stop: true });
   };
   t.mcOver.paint = (ctx, world) => {
+    if (tv?.replaying()) return;
     if (modern && effects) {
       bounce_ball(ctx, world);
       if (saw) {
@@ -1078,7 +1097,7 @@ function match(t, movie) {
   const { opponent } = movie.settings;
   // Without one of these strengths it is the original computer, which plays behind the title.
   if (modern && STRENGTHS[opponent]) {
-    brain = createBrain({ opponent, style: t._parent.players[1].style, court, random });
+    brain = createBrain({ opponent, style: t._parent.players[1].style, court, random, memory: t._parent.memory?.() });
   }
   t.server = 0;
   t.receiver = 1;
@@ -1105,6 +1124,7 @@ function match(t, movie) {
     if (modern && effects) shake_net();
     flip_score();
     mark_court();
+    dust_of_saves();
     sky?.step();
     saw = Math.max(0, saw - 1);
     waiting = players[t.server].stat === PS_SERVE ? waiting + 1 : 0;

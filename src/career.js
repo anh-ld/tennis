@@ -39,6 +39,9 @@ export const today = (date = new Date()) => `${date.getFullYear()}-${String(date
 
 const count = (value) => (Number.isInteger(value) && value >= 0 ? value : 0);
 
+const is_memory = (list) => Array.isArray(list) && list.length === 5
+  && list.every((counts) => Array.isArray(counts) && counts.length === 3 && counts.every((n) => Number.isFinite(n) && n >= 1 && n < 20));
+
 // Anything missing or odd in the browser's storage starts from nothing.
 export function load_career(storage) {
   let saved;
@@ -48,7 +51,10 @@ export function load_career(storage) {
   for (const [key, usual] of Object.entries(career)) if (typeof usual === 'number') career[key] = count(saved[key]);
   career.titles = career.titles.map((_, i) => count(saved.titles?.[i]));
   if (typeof saved.last_challenge === 'string') career.last_challenge = saved.last_challenge;
-  for (const [name, rival] of Object.entries(saved.rivals ?? {})) career.rivals[name] = { won: count(rival?.won), lost: count(rival?.lost) };
+  for (const [name, rival] of Object.entries(saved.rivals ?? {})) {
+    career.rivals[name] = { won: count(rival?.won), lost: count(rival?.lost) };
+    if (is_memory(rival?.memory)) career.rivals[name].memory = rival.memory;
+  }
   if (OUTFITS.some(({ id, open }) => id === saved.outfit && open(career))) career.outfit = saved.outfit;
   career.season = check_season(saved.season, ROSTER.map(({ name }) => name));
   return career;
@@ -59,6 +65,13 @@ export function save_career(storage, career) {
 
 export const new_career = fresh;
 export const rivalry = (career, name) => career.rivals[name] ?? { won: 0, lost: 0 };
+
+// What a rival takes home from a match: the result, and your habits.
+export function remember(career, { won, opponent, memory }) {
+  const rival = (career.rivals[opponent] ??= { won: 0, lost: 0 });
+  rival[won ? 'won' : 'lost']++;
+  if (memory) rival.memory = memory;
+}
 
 // Runs a change and returns the names of the outfits it opened.
 function opening(career, change) {
@@ -71,13 +84,12 @@ function opening(career, change) {
 export function record_match(career, match, day) {
   const news = [], records = [];
   const opened = opening(career, () => {
-    const { won, opponent, longest, you } = match;
+    const { won, longest, you } = match;
     career.played++;
     career.won += won ? 1 : 0;
     career.streak = won ? career.streak + 1 : 0;
     career.best_streak = Math.max(career.best_streak, career.streak);
-    const rival = (career.rivals[opponent] ??= { won: 0, lost: 0 });
-    rival[won ? 'won' : 'lost']++;
+    remember(career, match);
     for (const [key, value, text] of [['longest', longest, `Longest rally: ${longest} shots`], ['fastest', you.fastest, `Fastest serve: ${you.fastest} km/h`], ['aces', you.aces, `Most aces: ${you.aces}`]]) {
       if (value <= career[key]) continue;
       if (career.played > 1) records.push(`Record! ${text}`);

@@ -69,11 +69,15 @@ const sigmoid = (x) => 1 / (1 + Math.exp(-x));
 // The share of an even spread of +-half around x that lies between low and high.
 const share_in = (x, half, low, high) => clamp((Math.min(high, x + half) - Math.max(low, x - half)) / (2 * half), 0, 1);
 
-export function createBrain({ opponent, style = {}, court, random }) {
+const FRESH = [1, 1, 1];
+const KEEPS = 0.7; // how much of what it knew about you is left at the next match
+
+// memory is what memory() gave at the end of the last match against you.
+export function createBrain({ opponent, style = {}, court, random, memory }) {
   const { react, blur, serve_blur, edge, reads, errors, guess } = STRENGTHS[opponent];
-  const { net = 0, backhand = 0, risk = 0, drop = 0, deep = 0 } = style;
+  const { net = 0, backhand = 0, risk = 0, drop = 0, deep = 0, heavy = 0, slice = 0, wall = 0 } = style;
   // How often you hit left, middle or right: from each third of the court, and on serve from each side.
-  const habits = Array.from({ length: 5 }, () => [1, 1, 1]);
+  const habits = Array.from({ length: 5 }, (_, from) => (memory?.[from] ?? FRESH).map((n) => 1 + (n - 1) * KEEPS));
   // Points won and played after its shots to each third of your court.
   const results = Array.from({ length: 3 }, () => ({ won: 1, played: 2 }));
   let last = null; // its last shot
@@ -97,7 +101,7 @@ export function createBrain({ opponent, style = {}, court, random }) {
   // Being stretched, rushed or tired widens its shots. This is how you make it miss.
   const strain = ({ stretch, late, tired }) => 1 + errors * (0.5 * stretch + 0.4 * late + 0.6 * tired);
 
-  // Picks a shot by its chance to win the point. try_shot(x, y, pace) gives the ball as that shot would leave.
+  // Picks a shot by its chance to win the point. try_shot(x, y, pace, kick) gives the ball as that shot would leave.
   // you: { vx, vy, moving (-1, 0, 1), foot, weak (-1 or 1: the side of your weaker stroke, or 0) }
   function aim({ you, spread, serve_pos = 0, second_serve = false, volleying = false, try_shot }) {
     const serve = !!serve_pos;
@@ -111,11 +115,16 @@ export function createBrain({ opponent, style = {}, court, random }) {
     const ideas = xs.flatMap((x) => deep.map((y) => ({ x, y, pace: 1 })));
     if (!serve && !volleying) {
       for (const x of [xs[0], xs[1], xs[5], xs[6]]) ideas.push({ x, y: 110, pace: 0.55, kind: 'drop' });
+      // The shots that only some players have: slow with a high bounce, and slower with a low one.
+      for (const x of xs) {
+        if (heavy) ideas.push({ x, y: 280, pace: 0.86, kick: 1.3, kind: 'heavy' });
+        if (slice) ideas.push({ x, y: 270, pace: 0.72, kick: 0.62, kind: 'slice' });
+      }
       if (you.vy < 230) for (const x of [xs[1], xs[3], xs[5]]) ideas.push({ x, y: 310, pace: 0.5, kind: 'lob' });
     }
     for (const idea of ideas) {
       const { x, y, kind } = idea;
-      const path = flight(try_shot(x, y, idea.pace), court);
+      const path = flight(try_shot(x, y, idea.pace, idea.kick), court);
       const falls = (court.wind && path.find((p) => p.bounce)) || { vx: x, vy: y };
       const lands = share_in(falls.vx, half_x, x1, x2) * share_in(falls.vy, half_y, 0, depth);
       // Someone already running one way needs longer to turn back.
@@ -126,8 +135,11 @@ export function createBrain({ opponent, style = {}, court, random }) {
       const hurried = clamp(1 - take.spare / 14, 0, 1);
       const to_weak = you.weak && Math.sign(take.vx - you.vx) === you.weak ? 1 : 0;
       const { won, played } = results[third(x)];
-      let next = 0.38 + 0.2 * pulled + 0.14 * hurried + (0.05 + 0.14 * backhand) * to_weak + reads * 0.25 * (won / played - 0.5);
-      if (kind === 'drop') next += 0.16 * (drop - 0.8);
+      let next = 0.38 + 0.2 * pulled + 0.14 * hurried + (0.05 + 0.2 * backhand) * to_weak + reads * 0.25 * (won / played - 0.5);
+      if (kind === 'drop') next += 0.24 * drop - 0.13;
+      if (kind === 'heavy') next += 0.16 * heavy * (0.5 + to_weak);
+      if (kind === 'slice') next += 0.16 * slice;
+      if (!kind && y >= 300) next += 0.12 * wall;
       if (kind === 'lob') next += 0.05;
       // The higher the risk, the less a miss counts.
       const missing = second_serve ? 1 : serve ? 0.25 : 1 - 0.4 * risk;
@@ -148,7 +160,7 @@ export function createBrain({ opponent, style = {}, court, random }) {
   // Where to wait for your next shot: the middle if that covers everything, or else nearer to where you like to hit.
   // shortcut: it never leans further than it must, because anyone who then aims the other way beats it easily.
   function stand({ you, foot, speed, at_net }) {
-    const y = at_net ? -150 : -COURT_H - 10 - 55 * deep;
+    const y = at_net ? -150 : -COURT_H - 10 - 70 * deep;
     const from = last?.take ?? you;
     const odds = chances(third(from.vx));
     // It counts on only 0.6 of its run, because arriving early beats just reaching the ball.
@@ -188,5 +200,22 @@ export function createBrain({ opponent, style = {}, court, random }) {
     last = null;
   }
 
-  return { react, watch, strain, aim, attack, stand, lean, chase, learn };
+  const memory_of = () => habits.map((list) => list.map((n) => Math.round(n * 100) / 100));
+
+  return { react, memory: memory_of, watch, strain, aim, attack, stand, lean, chase, learn };
+}
+
+// The plainest of your habits in what a rival remembers, in words, or null.
+export function habit_text(memory) {
+  let best = { share: 0.55 }; // a third is chance
+  memory?.forEach((counts, from) => {
+    const seen = counts.map((n) => n - 1), sum = seen.reduce((a, b) => a + b);
+    if (sum < 3) return;
+    seen.forEach((n, to) => { if (n / sum > best.share) best = { share: n / sum, from, to }; });
+  });
+  const { share, from, to } = best;
+  if (from === undefined) return null;
+  const what = from < 3 ? `hit ${['left', 'to the middle', 'right'][to]} from the ${['left', 'middle', 'right'][from]}`
+    : `serve ${to === 1 ? 'at the body' : (to === 0) === (from === 3) ? 'wide' : 'down the middle'} from the ${from === 3 ? 'right' : 'left'}`;
+  return `you ${what} ${Math.round(share * 10)} times out of 10`;
 }

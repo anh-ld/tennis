@@ -186,12 +186,14 @@ const NO_CLIP = [0, 0, 0, 1];
 let bound = null;
 // Draws shapes on a picture of w x h pixels, where (foot_x, foot_y) is the ground under the figure and scale is pixels a unit.
 // shapes are { mesh, at, axes: [x, y, z], size, color, ... }, balls the round parts that give shade, face a picture for shapes with facing.
+const GROW = 512;
 export function render(shapes, { w, h, foot_x, foot_y, scale, stretch = 1, yaw, pitch, balls, face, dat, dx, dy, ground }) {
   if (!gl) start();
   const { canvas } = gl;
   if (canvas.width < w || canvas.height < h) {
-    canvas.width = Math.max(canvas.width, w);
-    canvas.height = Math.max(canvas.height, h);
+    // Grown in large steps, because each one stops the picture for a moment.
+    canvas.width = Math.max(canvas.width, Math.ceil(w / GROW) * GROW);
+    canvas.height = Math.max(canvas.height, Math.ceil(h / GROW) * GROW);
   }
   gl.viewport(0, 0, w, h);
   gl.clearColor(0, 0, 0, 0);

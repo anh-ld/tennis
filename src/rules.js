@@ -1,5 +1,5 @@
 // The numbers and rules shared by the match and by the code that plays it or draws it.
-export const COURT_W = 180, COURT_H = 360, SERVE_H = 200;
+export const COURT_W = 180, COURT_H = 360, SERVE_H = 200, NET_H = 40;
 export const GRAVITY = 0.8;
 export const NEUTRAL = 6; // the skill that changes nothing
 export const HEIGHT_PER_SPIN = 0.03, SPEED_PER_SPIN = 0.02;

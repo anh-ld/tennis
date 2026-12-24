@@ -250,7 +250,7 @@ export const ending_page = ({ name, title, rows, time, effects, court, champion 
 };
 
 const SLAM = 17; // the step at which VS lands
-export const versus_page = ({ round, place, court, players, forms, past, challenge, done, tip, level, time, effects }) => (ctx, world, part = 0) => {
+export const versus_page = ({ round, place, court, players, forms, past, challenge, done, tip, habit, level, time, effects }) => (ctx, world, part = 0) => {
   start(ctx, world);
   const now = effects ? time() + part : Infinity;
   const hit = now - SLAM;
@@ -285,7 +285,8 @@ export const versus_page = ({ round, place, court, players, forms, past, challen
     dots(ctx, value, x + w / 2, 443, { size: 21, align: 'center', color: hot ? ORANGE : YELLOW, width: w - 8 });
   }
   if (tip) write(ctx, tip, 300, 484, { size: 13.5, align: 'center', color: YELLOW, width: 510 });
-  if (challenge) write(ctx, `Challenge of the day: ${challenge}${done ? ' (done)' : ''}`, 300, 503, { size: 11.5, align: 'center', width: 520 });
+  if (habit) write(ctx, `${players[1].name} remembers: ${habit}`, 300, 504, { size: 13, align: 'center', width: 510 });
+  if (challenge) write(ctx, `Challenge of the day: ${challenge}${done ? ' (done)' : ''}`, 300, 568, { size: 11.5, align: 'center', width: 520 });
 };
 
 // The season that waits: who, where, and the cups so far. over() is 0 on Continue and 1 on New season.

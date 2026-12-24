@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createBrain, flight, STRENGTHS } from '../src/brain.js';
+import { createBrain, flight, habit_text, STRENGTHS } from '../src/brain.js';
 import { COURTS } from '../src/players.js';
 import { seeded } from '../src/util.js';
 
@@ -86,4 +86,23 @@ test('each strength is sharper than the one below', () => {
   for (const [below, now] of [[easy, normal], [normal, hard]]) {
     for (const key of ['react', 'blur', 'serve_blur', 'edge', 'errors']) assert.ok(now[key] < below[key], key);
   }
+});
+
+test('some players have shots of their own', () => {
+  const kinds = (style) => shots(brain('normal', style), { you: you({ weak: -1 }) });
+  const share = (list, kind) => list.filter((shot) => shot.kind === kind).length / list.length;
+  assert.equal(share(kinds({}), 'heavy') + share(kinds({}), 'slice'), 0);
+  const heavy = kinds({ heavy: 1, backhand: 1 });
+  assert.ok(share(heavy, 'heavy') > 0.25 && heavy.every(({ kind, kick }) => kind !== 'heavy' || kick > 1));
+  assert.ok(share(kinds({ slice: 1 }), 'slice') > 0.1);
+});
+
+test('a rival comes back with what it learned about you, and can say it', () => {
+  const first = brain();
+  assert.equal(habit_text(first.memory()), null);
+  for (let i = 0; i < 4; i++) first.watch(you(), -150, 1);
+  const memory = first.memory();
+  assert.match(habit_text(memory), /^you serve wide from the right \d+ times out of 10$/);
+  const next = createBrain({ opponent: 'normal', court: COURTS.hard, random: seeded(5), memory });
+  assert.ok(next.lean(1) < -10 && next.lean(1) >= first.lean(1), `${next.lean(1)} ${first.lean(1)}`);
 });
