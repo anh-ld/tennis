@@ -53,17 +53,17 @@ function lens({ from, to, zoom }, width, height) {
   };
 }
 
-export function createCamera({ court, signs, fans, fan_picture }) {
+export function createCamera({ court, signs, fans, fan_sheet }) {
   const random = seeded(31);
   const [light, dark] = court.walls, [inside, outside] = turf_of(court);
-  // All fans on one sheet, which draws far faster than a picture each: small, so that they are out of focus, and paler than the players.
-  const looks = [...new Set(fans.map(fan_picture))];
-  const place_of = new Map(looks.map((look, i) => [look, [(i % 32) * CELL_W, Math.floor(i / 32) * CELL_H]]));
+  // The fans on a sheet of their own: small, so that they are out of focus, and paler than the players.
+  const large = fan_sheet();
+  const place_of = new Map([...large.places.values()].map((place, i) => [place, [(i % 32) * CELL_W, Math.floor(i / 32) * CELL_H]]));
   const sheet = document.createElement('canvas');
-  [sheet.width, sheet.height] = [32 * CELL_W, Math.ceil(looks.length / 32) * CELL_H];
+  [sheet.width, sheet.height] = [32 * CELL_W, Math.ceil(place_of.size / 32) * CELL_H];
   const own = sheet.getContext('2d');
   own.imageSmoothingQuality = 'high';
-  for (const [look, [x, y]] of place_of) own.drawImage(look, x + 1, y + 1, CELL_W - 2, CELL_H - 2);
+  for (const [from, [x, y]] of place_of) own.drawImage(large.canvas, ...from, large.wide, large.high, x + 1, y + 1, CELL_W - 2, CELL_H - 2);
   Object.assign(own, { globalCompositeOperation: 'source-atop', globalAlpha: 0.5, fillStyle: dim(light, 0.62) });
   own.fillRect(0, 0, sheet.width, sheet.height);
 
@@ -74,7 +74,7 @@ export function createCamera({ court, signs, fans, fan_picture }) {
   ].map((stand) => {
     const seats = [];
     for (let row = 0; row < ROWS; row++) for (let a = -stand.long - row * STEP; a < stand.long + row * STEP; a += SEAT) {
-      if (random() > 0.07) seats.push({ p: stand.place(a + random() * 5, 10 + row * STEP, WALL + 4 + row * RISE), look: place_of.get(fan_picture(pick(fans, random))), beat: random() * 6.3 });
+      if (random() > 0.07) seats.push({ p: stand.place(a + random() * 5, 10 + row * STEP, WALL + 4 + row * RISE), look: place_of.get(large.place_of(pick(fans, random))), beat: random() * 6.3 });
     }
     return { ...stand, seats };
   });

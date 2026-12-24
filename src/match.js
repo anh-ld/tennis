@@ -1036,9 +1036,8 @@ function match(t, movie) {
   t.all_for_vietnam = stadium.all_for_vietnam;
   t.mcStadium.paint = (ctx, world) => {
     if (tv?.replaying()) return; // the TV camera covers it
-    if (effects) paint_surface(ctx, world, court, lines, weather && WEATHER[weather.kind].tint);
+    stadium.paint(ctx, world, effects ? (own) => paint_surface(own, world, court, lines, weather && WEATHER[weather.kind].tint) : undefined);
     marks.paint(ctx, world);
-    stadium.paint(ctx, world);
   };
   if (effects) {
     for (const round of mcBallShadow._children.values()) round._visible = false;
@@ -1048,6 +1047,7 @@ function match(t, movie) {
   const noise = weather && WEATHER[weather.kind].sound;
   if (noise) movie.onSound(noise, { loops: Infinity, stop: false });
   t.onUnload = () => {
+    stadium.free();
     if (modern) movie.onCrowd('level', 0);
     if (noise) movie.onSound(noise, { loops: 0, stop: true });
   };

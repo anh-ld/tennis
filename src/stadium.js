@@ -58,7 +58,7 @@ export function createStadium({ t, court, kits, signs, effects, city = {}, sun =
   // The secret of the title: every fan is for Vietnam, and a wave shows the flags.
   function all_for_vietnam() {
     for_vietnam(fans);
-    [wave, kept, fade] = [0, '', 0.12]; // a true red, for there is no ball to follow
+    [wave, kept, seen, sheet, fade] = [0, '', '', null, 0.12]; // a true red, for there is no ball to follow
   }
 
   function step() {
@@ -115,15 +115,8 @@ export function createStadium({ t, court, kits, signs, effects, city = {}, sun =
     const out = i % 2 ? r * 0.4 : r, turn = (i * Math.PI) / 5;
     return [x + out * Math.sin(turn), y - out * Math.cos(turn)];
   }));
-  // A fan is only a body and a head, lit from above: no face, arms or legs. Each set of colours is painted once.
-  const pictures = new Map();
-  function fan_picture({ shirt, skin, top }) {
-    const key = shirt + skin + top;
-    if (pictures.has(key)) return pictures.get(key);
-    const picture = document.createElement('canvas');
-    [picture.width, picture.height] = [FAN_W * 2, FAN_H * 2];
-    const own = picture.getContext('2d');
-    own.scale(2, 2);
+  // A fan is only a body and a head, lit from above: no face, arms or legs.
+  function paint_fan(own, { shirt, skin, top }) {
     own.fillStyle = shirt;
     own.beginPath();
     own.roundRect(2, 13, 16, 21, [7, 7, 4, 4]);
@@ -139,12 +132,28 @@ export function createStadium({ t, court, kits, signs, effects, city = {}, sun =
     [['#ffffff48', 0], ['#ffffff00', 0.4], ['#00000070', 1]].forEach(([color, stop]) => light.addColorStop(stop, color));
     own.fillStyle = light;
     own.fillRect(0, 0, FAN_W, FAN_H);
-    pictures.set(key, picture);
-    return picture;
+    own.globalCompositeOperation = 'source-over';
+  }
+  // Each set of colours is painted once, all on one sheet, which takes less memory and time than a picture each.
+  let sheet = null;
+  function fan_sheet() {
+    if (sheet) return sheet;
+    const looks = [...new Map(fans.map((fan) => [fan.shirt + fan.skin + fan.top, fan])).values()];
+    const [wide, high] = [2 * FAN_W + 4, 2 * FAN_H + 4]; // with a clear edge
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [32 * wide, Math.ceil(looks.length / 32) * high];
+    const own = canvas.getContext('2d'), places = new Map();
+    looks.forEach((fan, i) => {
+      const place = [(i % 32) * wide + 2, Math.floor(i / 32) * high + 2];
+      own.setTransform(2, 0, 0, 2, ...place);
+      paint_fan(own, fan);
+      places.set(fan.shirt + fan.skin + fan.top, place);
+    });
+    return (sheet = { canvas, wide: 2 * FAN_W, high: 2 * FAN_H, places, place_of: ({ shirt, skin, top }) => places.get(shirt + skin + top) });
   }
 
   function draw_fans(ctx, world) {
-    const [scale] = world;
+    const [scale] = world, { canvas, wide, high, place_of } = fan_sheet();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     for (const fan of fans) {
       const px = world[4] + fan.x * scale;
@@ -160,7 +169,7 @@ export function createStadium({ t, court, kits, signs, effects, city = {}, sun =
         ctx.setTransform(1, 0, 0, 1, 0, 0);
       }
       const size = scale * fan.size;
-      ctx.drawImage(fan_picture(fan), px - FAN_W / 2 * size, world[5] + (fan.y + 12 + lift) * scale - FAN_H * size, FAN_W * size, FAN_H * size);
+      ctx.drawImage(canvas, ...place_of(fan), wide, high, px - FAN_W / 2 * size, world[5] + (fan.y + 12 + lift) * scale - FAN_H * size, FAN_W * size, FAN_H * size);
     }
   }
 
@@ -195,11 +204,12 @@ export function createStadium({ t, court, kits, signs, effects, city = {}, sun =
   }
 
   // The stands are kept as one picture, painted again only while the crowd moves.
+  const crowd_now = () => (effects && (cheer || wave >= 0) ? Math.floor(clock / CHEER_STEP) : 'still');
   let stands = null, kept = '';
   function paint_stands(ctx, world) {
     const { width, height } = ctx.canvas;
     const soft = Math.min(1, SHARP / world[0]);
-    const key = `${width} ${height} ${world} ${effects && (cheer || wave >= 0) ? Math.floor(clock / CHEER_STEP) : 'still'}`;
+    const key = `${width} ${height} ${world} ${crowd_now()}`;
     if (key !== kept) {
       kept = key;
       stands ??= document.createElement('canvas');
@@ -209,6 +219,8 @@ export function createStadium({ t, court, kits, signs, effects, city = {}, sun =
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(stands, 0, 0, stands.width / soft, stands.height / soft);
+  }
+  function paint_flashes(ctx, world) {
     ctx.setTransform(...world);
     for (const { x, y, flash } of fans) {
       if (!flash) continue;
@@ -264,8 +276,34 @@ export function createStadium({ t, court, kits, signs, effects, city = {}, sun =
     }
   }
 
-  // Behind the players and the ball.
-  function paint(ctx, world) {
+  // What is behind the players and the ball stands still nearly always, so it is kept as one picture too.
+  let scene = null, seen = '';
+  function paint(ctx, world, paint_ground) {
+    const { width, height } = ctx.canvas;
+    const key = `${width} ${height} ${world} ${crowd_now()} ${sun()}`;
+    if (key !== seen) {
+      seen = key;
+      scene ??= document.createElement('canvas');
+      if (scene.width !== width || scene.height !== height) [scene.width, scene.height] = [width, height];
+      const own = scene.getContext('2d');
+      own.setTransform(1, 0, 0, 1, 0, 0);
+      own.clearRect(0, 0, width, height);
+      paint_ground?.(own);
+      paint_scene(own, world);
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.drawImage(scene, 0, 0);
+    paint_flashes(ctx, world);
+  }
+  // Gives the memory back at once, which can be 20 MB.
+  function free() {
+    for (const picture of [scene, stands]) if (picture) picture.width = picture.height = 0;
+    scene = stands = null;
+    seen = kept = '';
+  }
+
+  function paint_scene(ctx, world) {
     // The front of a wall, darker towards the ground.
     const wall = (...from_to) => {
       const front = ctx.createLinearGradient(...from_to);
@@ -382,5 +420,5 @@ export function createStadium({ t, court, kits, signs, effects, city = {}, sun =
     }
   }
 
-  return { fan_picture, all_for_vietnam, step, paint, paint_over, match_point, rise, fans };
+  return { fan_sheet, free, all_for_vietnam, step, paint, paint_over, match_point, rise, fans };
 }

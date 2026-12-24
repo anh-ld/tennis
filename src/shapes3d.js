@@ -1,19 +1,27 @@
 // A small 3D painter for the figures: round shapes with light, shade and depth, drawn with WebGL on a canvas of its own.
 // x is to the right, y up and z towards the viewer.
+import { recent } from './util.js';
+
 const VERTEX = `
 attribute vec3 p, n; attribute float t;
-uniform vec3 ax, ay, az, at, size; uniform vec4 view; uniform vec2 turn, shift; uniform vec3 dx, dy, dat;
-varying vec3 world, normal, own; varying vec2 decal;
+attribute vec3 ax, ay, az, at, size, paint, stripe, stripe_paint; attribute vec4 cut, kind;
+uniform vec4 view; uniform vec2 turn, shift; uniform vec3 dx, dy, dat;
+varying vec4 world_gloss, normal_facing, own_strings, clip; varying vec3 decal_head, color, band, band_color;
 vec3 spin(vec3 v) { return vec3(v.x * turn.x + v.z * turn.y, v.y, v.z * turn.x - v.x * turn.y); }
 void main() {
   vec3 q = p * mix(size.x, size.y, t) + vec3(0., t * size.z, 0.);
-  own = q;
+  own_strings = vec4(q, kind.z);
+  clip = cut;
+  color = paint;
+  band = stripe;
+  band_color = stripe_paint;
   vec3 m = at + ax * q.x + ay * q.y + az * q.z;
   // The side of a limb that gets thinner faces its end a little.
   float tip = size.z > 0. ? (size.x - size.y) / size.z * (1. - abs(n.y)) : 0.;
-  normal = spin(ax * n.x / dot(ax, ax) + ay * (n.y + tip) / dot(ay, ay) + az * n.z / dot(az, az));
-  decal = vec2(dot(m - dat, dx), dot(m - dat, dy));
-  world = spin(m);
+  normal_facing = vec4(spin(ax * n.x / dot(ax, ax) + ay * (n.y + tip) / dot(ay, ay) + az * n.z / dot(az, az)), kind.y);
+  decal_head = vec3(dot(m - dat, dx), dot(m - dat, dy), kind.w);
+  vec3 world = spin(m);
+  world_gloss = vec4(world, kind.x);
   float up = world.y * view.w - world.z * view.z, near = world.z * view.w + world.y * view.z;
   gl_Position = vec4(world.x * view.x, up * view.y, -near / 300., 1.);
   gl_Position.xy += shift;
@@ -21,12 +29,15 @@ void main() {
 const FRAGMENT = `
 #extension GL_OES_standard_derivatives : enable
 precision highp float;
-varying vec3 world, normal, own; varying vec2 decal;
-uniform vec4 color, stripe, clip, ball[7]; uniform vec3 stripe_color, eye, ground; uniform float gloss, facing, strings, head;
+varying vec4 world_gloss, normal_facing, own_strings, clip; varying vec3 decal_head, color, band, band_color;
+uniform vec4 ball[7]; uniform vec3 eye, ground;
 uniform sampler2D face;
 const vec3 SUN = vec3(-.52, .70, .49);
 vec3 linear(vec3 c) { return c * c; }
 void main() {
+  vec3 world = world_gloss.xyz, normal = normal_facing.xyz, own = own_strings.xyz;
+  vec2 decal = decal_head.xy;
+  float gloss = world_gloss.w, facing = normal_facing.w, strings = own_strings.w, head = decal_head.z;
   if (dot(own, clip.xyz) > clip.w) discard;
   vec3 N = normalize(normal);
   if (dot(N, eye) < 0.) N = -N;
@@ -35,11 +46,11 @@ void main() {
     vec2 near = abs(fract(g) - .5);
     float line = max(1. - smoothstep(0., 1., near.x / w.x), 1. - smoothstep(0., 1., near.y / w.y));
     float a = .16 + .75 * line;
-    gl_FragColor = vec4(color.rgb * a, a);
+    gl_FragColor = vec4(color * a, a);
     return;
   }
-  vec3 base = color.rgb;
-  if (stripe.z > 0.) base = mix(base, stripe_color, 1. - smoothstep(stripe.z - .02, stripe.z + .02, abs(own.y - stripe.y)));
+  vec3 base = color;
+  if (band.z > 0.) base = mix(base, band_color, 1. - smoothstep(band.z - .02, band.z + .02, abs(own.y - band.y)));
   if (facing > 0. && dot(N, N) > 0.) {
     vec4 ink = texture2D(face, decal * .5 + .5);
     if (abs(decal.x) < 1. && abs(decal.y) < 1.) base = mix(base, ink.rgb / max(ink.a, .001), ink.a * facing);
@@ -140,7 +151,12 @@ const MESHES = {
   band: ring(0.16),
   disc: grid(8, 32, (i, j) => { const a = (j / 32) * 2 * Math.PI, r = i / 8; return [Math.cos(a) * r, Math.sin(a) * r, 0, 0, 0, 1, 0]; }),
 };
-const UNIFORMS = ['ax', 'ay', 'az', 'at', 'size', 'view', 'turn', 'shift', 'dx', 'dy', 'dat', 'color', 'stripe', 'clip', 'ball', 'stripe_color', 'eye', 'ground', 'gloss', 'facing', 'strings', 'head', 'face'];
+const UNIFORMS = ['view', 'turn', 'shift', 'dx', 'dy', 'dat', 'ball', 'eye', 'ground', 'face'];
+// What each point of a mesh has, and what each shape has. All shapes of one mesh are drawn in one call, as a call costs more than the drawing.
+const POINT = [['p', 3], ['n', 3], ['t', 1]];
+const SHAPE = [['ax', 3], ['ay', 3], ['az', 3], ['at', 3], ['size', 3], ['paint', 3], ['stripe', 3], ['stripe_paint', 3], ['cut', 4], ['kind', 4]];
+const FLOATS = SHAPE.reduce((sum, [, count]) => sum + count, 0);
+const FACES = 40; // face pictures kept on the graphics card: a screen full of players, some of them blinking
 
 const rgb = new Map();
 const channels = (color) => {
@@ -148,7 +164,7 @@ const channels = (color) => {
   return rgb.get(color);
 };
 
-let gl = null, u, buffers, textures;
+let gl = null, many, u, buffers, textures, shape_buffer, data = new Float32Array(0);
 function start() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 16;
@@ -156,6 +172,7 @@ function start() {
   if (!gl) throw new Error('The players are drawn with WebGL, which this browser has turned off.');
   canvas.addEventListener('webglcontextlost', () => { gl = null; }); // the next figure starts anew
   gl.getExtension('OES_standard_derivatives');
+  many = gl.getExtension('ANGLE_instanced_arrays');
   const program = gl.createProgram();
   for (const [kind, text] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
     const shader = gl.createShader(kind);
@@ -164,7 +181,7 @@ function start() {
     gl.attachShader(program, shader);
     if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(shader));
   }
-  ['p', 'n', 't'].forEach((name, i) => gl.bindAttribLocation(program, i, name));
+  [...POINT, ...SHAPE].forEach(([name], i) => gl.bindAttribLocation(program, i, name));
   gl.linkProgram(program);
   gl.useProgram(program);
   u = Object.fromEntries(UNIFORMS.map((name) => [name, gl.getUniformLocation(program, name)]));
@@ -179,11 +196,46 @@ function start() {
   textures = new Map();
   gl.enable(gl.DEPTH_TEST);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  for (const i of [0, 1, 2]) gl.enableVertexAttribArray(i);
+  shape_buffer = gl.createBuffer();
+  [...POINT, ...SHAPE].forEach((_, i) => {
+    gl.enableVertexAttribArray(i);
+    many.vertexAttribDivisorANGLE(i, i < POINT.length ? 0 : 1);
+  });
 }
 
 const NO_CLIP = [0, 0, 0, 1];
-let bound = null;
+// Says where in the bound buffer the parts of each point or shape are.
+function lay_out(parts, first, from) {
+  const stride = 4 * parts.reduce((sum, [, count]) => sum + count, 0);
+  let at = from;
+  parts.forEach(([, count], i) => {
+    gl.vertexAttribPointer(first + i, count, gl.FLOAT, false, stride, at);
+    at += 4 * count;
+  });
+}
+function draw_all(shapes) {
+  const groups = Object.entries(Object.groupBy(shapes, ({ mesh = 'ball' }) => mesh));
+  if (data.length < shapes.length * FLOATS) data = new Float32Array(shapes.length * FLOATS);
+  let at = 0;
+  const write = (list) => { data.set(list, at); at += list.length; };
+  for (const [, group] of groups) for (const { at: place, axes, size = [1, 1, 0], color, gloss = 0.12, stripe = [0, 0, 0], stripe_color = '#ffffff', clip = NO_CLIP, facing = 0, strings = 0, head = 0 } of group) {
+    for (const list of [...axes, place, size, channels(color), stripe, channels(stripe_color), clip, [gloss, facing, strings, head]]) write(list);
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER, shape_buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, at), gl.DYNAMIC_DRAW);
+  let first = 0;
+  for (const [mesh, group] of groups) {
+    const { points, faces, count } = buffers[mesh];
+    gl.bindBuffer(gl.ARRAY_BUFFER, shape_buffer);
+    lay_out(SHAPE, POINT.length, first * FLOATS * 4);
+    gl.bindBuffer(gl.ARRAY_BUFFER, points);
+    lay_out(POINT, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, faces);
+    many.drawElementsInstancedANGLE(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0, group.length);
+    first += group.length;
+  }
+}
+
 // Draws shapes on a picture of w x h pixels, where (foot_x, foot_y) is the ground under the figure and scale is pixels a unit.
 // shapes are { mesh, at, axes: [x, y, z], size, color, ... }, balls the round parts that give shade, face a picture for shapes with facing.
 const GROW = 512;
@@ -209,7 +261,7 @@ export function render(shapes, { w, h, foot_x, foot_y, scale, stretch = 1, yaw, 
   gl.uniform3fv(u.dat, dat);
   gl.uniform3fv(u.dx, dx);
   gl.uniform3fv(u.dy, dy);
-  if (!textures.has(face)) {
+  gl.bindTexture(gl.TEXTURE_2D, recent(textures, face, FACES, () => {
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
@@ -218,36 +270,14 @@ export function render(shapes, { w, h, foot_x, foot_y, scale, stretch = 1, yaw, 
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
-    textures.set(face, texture);
-  }
-  gl.bindTexture(gl.TEXTURE_2D, textures.get(face));
-  bound = null;
-  for (const { mesh = 'ball', at, axes: [x, y, z], size = [1, 1, 0], color, gloss = 0.12, stripe, stripe_color = '#ffffff', clip = NO_CLIP, facing = 0, strings = 0, head = 0 } of shapes) {
-    const { points, faces, count } = buffers[mesh];
-    if (bound !== mesh) {
-      gl.bindBuffer(gl.ARRAY_BUFFER, points);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, faces);
-      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
-      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 28, 12);
-      gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 28, 24);
-      bound = mesh;
-    }
-    gl.uniform3fv(u.at, at);
-    gl.uniform3fv(u.ax, x);
-    gl.uniform3fv(u.ay, y);
-    gl.uniform3fv(u.az, z);
-    gl.uniform3fv(u.size, size);
-    gl.uniform4f(u.color, ...channels(color), 1);
-    gl.uniform4fv(u.stripe, stripe ? [...stripe, 0] : [0, 0, 0, 0]);
-    gl.uniform3fv(u.stripe_color, channels(stripe_color));
-    gl.uniform4fv(u.clip, clip);
-    gl.uniform1f(u.gloss, gloss);
-    gl.uniform1f(u.facing, facing);
-    gl.uniform1f(u.strings, strings);
-    gl.uniform1f(u.head, head);
-    if (strings) gl.enable(gl.BLEND);
-    gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
-    if (strings) gl.disable(gl.BLEND);
+    return texture;
+  }, (old) => gl.deleteTexture(old)));
+  draw_all(shapes.filter(({ strings }) => !strings));
+  const see_through = shapes.filter(({ strings }) => strings);
+  if (see_through.length) {
+    gl.enable(gl.BLEND);
+    draw_all(see_through);
+    gl.disable(gl.BLEND);
   }
   return { canvas, x: 0, y: canvas.height - h };
 }

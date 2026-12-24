@@ -210,6 +210,7 @@ const title = {
     const demo = createDemo(movie, scripts);
     demo.step(); // so that the first picture has it, and not the menu on white
     for (const depth of [16, 17]) t._children.get(depth)._visible = false;
+    t.onUnload = demo.end;
     t.secret = demo.all_for_vietnam;
     t.mcDemo.paint = (...canvas) => {
       demo.paint(...canvas);

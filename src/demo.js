@@ -8,7 +8,9 @@ const DAY = Object.values(COURTS).filter(({ night }) => !night);
 
 export function createDemo({ game, settings }, scripts) {
   let movie, step, vietnam = false;
+  const end = () => movie?.root._remove(); // gives its pictures back
   function begin() {
+    end();
     const court = pick(DAY, Math.random);
     const near = pick(ROSTER, Math.random);
     const far = pick(ROSTER.filter((player) => player !== near), Math.random);
@@ -17,6 +19,7 @@ export function createDemo({ game, settings }, scripts) {
     if (vietnam) movie.root.all_for_vietnam();
   }
   return {
+    end,
     all_for_vietnam() {
       vietnam = true;
       movie.root.all_for_vietnam();

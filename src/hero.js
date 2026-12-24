@@ -2,6 +2,7 @@
 // the joints of src/poses.js. Sizes are for a player 100 tall who stands on y = 0. Drawing only.
 import { pose_at } from './poses.js';
 import { add, cross, frame, length, mix, render, times, unit } from './shapes3d.js';
+import { recent } from './util.js';
 
 const SKIN = '#f0b088', BLINK = 118, SHUT = 4; // steps from one blink to the next, and how long the eyes stay shut
 const THIGH = 18.8, SHIN = 18.8, UPPER_ARM = 14.4, FOREARM = 13.6;
@@ -22,11 +23,12 @@ function bend(a, b, one, two, pole) {
   return [add(add(a, along, t), z, off), add(a, along, d)];
 }
 
-// Eyes, brows, mouth and beard, painted on the front of the head. Pictures are kept, as there are few.
 const faces = new Map();
-function face_of({ hair, eyes, beard = 0, woman, skin }, mood, shut, side) {
-  const key = [hair, eyes, beard, woman, skin, mood, shut, side].join();
-  if (faces.has(key)) return faces.get(key);
+const FACES = 40; // kept: a screen full of players, some of them blinking
+const face_of = (look, mood, shut, side) => recent(faces, [look.hair, look.eyes, look.beard, look.woman, look.skin, mood, shut, side].join(), FACES, () => paint_face(look, mood, shut, side));
+
+// Eyes, brows, mouth and beard, painted on the front of the head.
+function paint_face({ hair, eyes, beard = 0, woman, skin }, mood, shut, side) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = side;
   const ctx = canvas.getContext('2d');
@@ -110,7 +112,6 @@ function face_of({ hair, eyes, beard = 0, woman, skin }, mood, shut, side) {
     oval('#ffffff', 0, 8.5, 1.7, 0.6);
   } else if (woman) line('#b8404e', 1.35, () => { ctx.moveTo(-2.9, 8.8); ctx.quadraticCurveTo(0, 10.5, 2.9, 8.8); });
   else line(dim(skin, 0.45), 0.95, () => { ctx.moveTo(-3.3, 9.2); ctx.quadraticCurveTo(0, 10.6, 3.3, 9.2); });
-  faces.set(key, canvas);
   return canvas;
 }
 
@@ -330,7 +331,7 @@ export function paint_hero(ctx, x, y, size, kit, { time = 0, pose = pose_at('sta
   const [from_x, from_y] = [Math.floor(px - ROOM.side * scale * stretch), Math.floor(py - ROOM.above * scale)];
   const w = Math.ceil(2 * ROOM.side * scale * stretch) + 2, h = Math.ceil((ROOM.above + ROOM.below) * scale) + 2;
   const { shapes, skin, ...rest } = build(kit, pose, time, pitch);
-  const face = face_of({ hair, eyes, beard, woman: !kit.shorts, skin }, pose.happy ? 'happy' : pose.sad ? 'sad' : pose.effort ? 'effort' : '', time % BLINK >= BLINK - SHUT, scale < 0.9 ? 128 : 512);
+  const face = face_of({ hair, eyes, beard, woman: !kit.shorts, skin }, pose.happy ? 'happy' : pose.sad ? 'sad' : pose.effort ? 'effort' : '', time % BLINK >= BLINK - SHUT, scale < 0.9 ? 128 : scale < 3 ? 256 : 512);
   const picture = render(shapes, { ...rest, face, w, h, foot_x: px - from_x, foot_y: py - from_y, scale: scale / Math.cos(pitch), stretch, yaw: yaw + (back ? Math.PI : 0), pitch, ground });
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);

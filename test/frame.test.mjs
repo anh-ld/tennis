@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, test } from 'node:test';
+import { paint_hero } from '../src/hero.js';
 import { bot_match } from '../src/bot.js';
 import { Movie } from '../src/player.js';
 import { COURTS, look_of, ROSTER } from '../src/players.js';
@@ -12,12 +13,15 @@ import { seeded } from '../src/util.js';
 const game = JSON.parse(readFileSync(new URL('../assets/game.json', import.meta.url)));
 
 // Draws nothing, but takes no number that is not finite, no empty picture and no figure without a size.
-let figures = 0;
+let figures = 0, kept_faces = 0;
 const texts = [];
 const finite = (name, args) => { for (const v of args.flat()) assert.ok((v !== undefined || name.endsWith('Text')) && !Number.isNaN(v) && Math.abs(v) !== Infinity, `${name}(${args})`); };
 const gl = new Proxy({ canvas: null }, {
   get: (own, name) => (name === 'canvas' ? own.canvas : /^[A-Z_\d]+$/.test(name) ? name : (...args) => {
-    if (name.startsWith('uniform')) finite(name, args);
+    if (name.startsWith('uniform') || name === 'bufferData') finite(name, args.map((it) => (ArrayBuffer.isView(it) ? [...it] : it)));
+    if (name === 'getExtension') return gl;
+    if (name === 'createTexture') kept_faces++;
+    if (name === 'deleteTexture') kept_faces--;
     if (args[0] === 'view') { figures++; assert.ok(args[1] > 0 && args[2] > 0, `a figure of size ${args}`); }
     return name === 'getUniformLocation' ? args[1] : name === 'getShaderParameter' ? true : name === 'isContextLost' ? false : {};
   }),
@@ -47,7 +51,8 @@ function canvas(width = 300, height = 150) {
   it.getContext = (kind) => { if (kind !== 'webgl') return ctx; gl.canvas = it; return gl; };
   return it;
 }
-const page_parts = { document: { createElement: () => canvas() }, Path2D: class { addPath() {} }, DOMMatrix: class { inverse() { return this; } multiply() { return this; } } };
+const made = [];
+const page_parts = { document: { createElement: () => { made.push(canvas()); return made.at(-1); } }, Path2D: class { addPath() {} }, DOMMatrix: class { inverse() { return this; } multiply() { return this; } } };
 const before = Object.fromEntries(Object.keys(page_parts).map((name) => [name, globalThis[name]]));
 Object.assign(globalThis, page_parts);
 after(() => Object.assign(globalThis, before));
@@ -95,6 +100,27 @@ test('a replay left to finish shows the charts', () => {
   while (!root.mcPlayer0._visible && steps < 600) { movie.step(); steps++; }
   assert.ok(steps < 600, 'the replay ends');
   assert.ok(charts());
+});
+
+test('what stands still in a match is painted once, and its picture is given back at the end', () => {
+  const random = seeded(3), court = COURTS.hard;
+  const players = ROSTER.slice(0, 2).map((p) => ({ ...p, skills: p.sets[court.surface] }));
+  const { movie, step } = bot_match(game, scripts, { players, court, random, slowness: 8, options: { random, pictures, settings: DEFAULTS } });
+  const window_sized = () => made.filter(({ width, height }) => width === 1400 && height === 900).length;
+  const before_it = window_sized();
+  texts.length = 0;
+  for (let i = 0; i < 20; i++) { step(); movie.draw(page, 1.5, 250, 0); }
+  assert.equal(texts.filter((text) => text === 'ANH-LD').length, 1);
+  movie.draw(page, 1.6, 250, 0); // another size
+  assert.equal(texts.filter((text) => text === 'ANH-LD').length, 2);
+  assert.equal(window_sized(), before_it + 1);
+  movie.root._remove();
+  assert.equal(window_sized(), before_it);
+});
+
+test('faces do not pile up on the graphics card', () => {
+  for (let i = 0; i < 100; i++) paint_hero(page, 300, 300, 100, { outfit: '#ffffff', shorts: '#222222', look: { eyes: `#0000${(i + 16).toString(16)}` } });
+  assert.ok(kept_faces > 10 && kept_faces <= 40, `${kept_faces}`);
 });
 
 test('every screen draws', () => {

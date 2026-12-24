@@ -109,10 +109,15 @@ export function createFigure(clip, player, back, ground, ball) {
   }
 
   let picture = null, dark = null, scale = 0, at = [0, 0];
-  const room = (canvas, size) => {
-    canvas.width = Math.ceil(2 * ROOM.side * size) + 2;
-    canvas.height = Math.ceil((ROOM.above + ROOM.below) * size) + 2;
-    return canvas.getContext('2d');
+  let box = [0, 0]; // the part of the two canvases in use
+  // Wiped, and made again only when it is too small, as that is slow.
+  const room = (canvas) => {
+    const [w, h] = box, own = canvas.getContext('2d');
+    if (canvas.width < w || canvas.height < h) [canvas.width, canvas.height] = [w + 32, h + 32];
+    own.setTransform(1, 0, 0, 1, 0, 0);
+    own.globalCompositeOperation = 'source-over';
+    own.clearRect(0, 0, canvas.width, canvas.height);
+    return own;
   };
 
   return {
@@ -128,7 +133,8 @@ export function createFigure(clip, player, back, ground, ball) {
       if (!picture) [picture, dark] = [document.createElement('canvas'), document.createElement('canvas')];
       // Drawn on whole pixels of its own, so that it stays sharp.
       const left = Math.floor(x - ROOM.side * size), top = Math.floor(foot - ROOM.above * size);
-      const own = room(picture, size);
+      box = [Math.ceil(2 * ROOM.side * size) + 2, Math.ceil((ROOM.above + ROOM.below) * size) + 2];
+      const own = room(picture);
       at = [x - left, foot - top];
       scale = size;
       own.translate(...at);
@@ -143,20 +149,20 @@ export function createFigure(clip, player, back, ground, ball) {
       if (swoosh) draw_swoosh(ctx, x, foot, Math.abs(a) * TALL / 100, size, Math.sign(a) * (back ? 1 : -1));
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1;
-      ctx.drawImage(picture, left, top);
+      ctx.drawImage(picture, 0, 0, ...box, left, top, ...box);
     },
     // The figure as last drawn, laid on the ground in one colour. ground has its origin at the feet.
     shadow(ctx, ground, colour) {
       if (!scale) return;
-      const own = room(dark, scale);
-      own.drawImage(picture, 0, 0);
+      const own = room(dark), [w, h] = box;
+      own.drawImage(picture, 0, 0, w, h, 0, 0, w, h);
       own.globalCompositeOperation = 'source-in';
       own.fillStyle = colour;
-      own.fillRect(0, 0, dark.width, dark.height);
+      own.fillRect(0, 0, w, h);
       const [a] = ground;
       ctx.setTransform(...ground);
       ctx.globalAlpha = 1;
-      ctx.drawImage(dark, -at[0] / a, -at[1] / a, dark.width / a, dark.height / a);
+      ctx.drawImage(dark, 0, 0, w, h, -at[0] / a, -at[1] / a, w / a, h / a);
     },
   };
 }
