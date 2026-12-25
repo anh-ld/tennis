@@ -1,11 +1,7 @@
-import { COURTS } from '../courts.js';
 import { bot_match } from '../match/bot.js';
-import { ROSTER } from '../players.js';
-import { pick } from '../util.js';
+import { next_scene, this_scene } from './backdrop.js';
 
 const FIRST_BOARD = 62; // from this depth up there are only boards, messages and buttons
-// By daylight, like most matches.
-const DAY = Object.values(COURTS).filter(({ night }) => !night);
 
 // The match behind the title: two of the players, played by the computer, and then the next two.
 export function create_demo(game, settings) {
@@ -13,11 +9,8 @@ export function create_demo(game, settings) {
   const end = () => movie?.root._remove(); // gives its pictures back
   function begin() {
     end();
-    const court = pick(DAY, Math.random);
-    const near = pick(ROSTER, Math.random);
-    const far = pick(ROSTER.filter((player) => player !== near), Math.random);
-    const players = [near, far].map((player) => ({ ...player, skills: player.sets[court.surface] }));
-    ({ movie, step } = bot_match(game, { players, court }, { random: Math.random, slowness: 12, app: { settings: { ...settings, serve_board: false, tips: false } } }));
+    const scene = movie ? next_scene() : this_scene(); // back from another screen, the court stays the same
+    ({ movie, step } = bot_match(game, scene, { random: Math.random, slowness: 12, app: { settings: { ...settings, serve_board: false, tips: false } } }));
     if (vietnam) movie.root.all_for_vietnam();
   }
   return {

@@ -1,5 +1,6 @@
 // A small Flash-like movie player: just the features this game's file uses.
 // Clip properties and methods keep their Flash names (_x, gotoAndStop, ...) so the ported scripts read like the originals.
+import { navy } from './grain.js';
 import { heading, lettering, write } from './ink.js';
 import { clamp } from './util.js';
 
@@ -141,7 +142,7 @@ class Clip extends Node {
 export class Movie {
   // scripts: { spriteId: { frame(clip, movie) } }
   // buttons: { buttonId: { release(clip, movie), rollOver(clip, movie) } }, where clip is the one the button is in
-  // pictures: { shapeId: draw(ctx, world) } draws a shape in code
+  // pictures: { shapeId: draw(ctx, world, game) } draws a shape in code
   // app is for the scripts. The movie itself needs its on_sound(id, { loops, stop }), and settings.smooth to draw between steps.
   constructor(game, root_id, { scripts = {}, buttons = {}, pictures = {}, app }) {
     Object.assign(this, { game, scripts, buttons, pictures, app });
@@ -343,7 +344,7 @@ function draw_kept(view, clip, m, alpha, tint) {
 // A character with no state of its own: a shape, fixed text, or (in buttons) a one-frame sprite.
 function draw_still(view, id, m, alpha, tint) {
   const { game, ctx, pictures } = view;
-  if (pictures[id]) pictures[id](ctx, m);
+  if (pictures[id]) pictures[id](ctx, m, game);
   else if (id in game.shapes) draw_shape(ctx, shape_paths(game, id), m, alpha, tint);
   else if (id in game.texts) {
     const text = game.texts[id];
@@ -376,7 +377,7 @@ function draw_shape(ctx, paths, m, alpha, tint) {
   for (const p of paths) {
     ctx.setTransform(...multiply(m, p.grad ? p.grad.m : TWIP));
     if (p.fill || p.grad) {
-      const paint = p.grad ? gradient(ctx, p, tint) : tint(p.fill);
+      const paint = p.grad ? gradient(ctx, p, tint) : p.fill === 'navy' ? navy(ctx, 20) : tint(p.fill); // paths count in twentieths
       if (paint) {
         ctx.globalAlpha = alpha * (p.fa ?? 1);
         ctx.fillStyle = paint;

@@ -5,7 +5,7 @@ import { load_career } from '../src/career.js';
 import { COURTS, EVENTS, SURFACES } from '../src/courts.js';
 import { event_of } from '../src/cup.js';
 import { create_game } from '../src/game.js';
-import { NAVY } from '../src/ink.js';
+import { NAVY } from '../src/grain.js';
 import { Movie } from '../src/movie.js';
 import { draw_form, FORMS, ROSTER } from '../src/players.js';
 import { ROOT } from '../src/screens/screens.js';
@@ -656,9 +656,9 @@ test('the settings screen changes and shows each setting, keeps the music on, an
 });
 
 test('scoreboards stand out on every court: none has the colors of a court or its stadium', () => {
-  const boards = JSON.stringify([NAVY, ...[257, 511, 521, 563, 581, 592].map((id) => game.shapes[id])]);
+  for (const id of [32, 257, 511, 521, 563, 581, 592]) assert.ok(game.shapes[id].paths.some(({ fill }) => fill === 'navy'), `${id}`);
   for (const { ground = {}, walls } of Object.values(COURTS)) {
-    for (const color of [...Object.values(ground), ...walls]) assert.ok(!boards.includes(color), color);
+    for (const color of [...Object.values(ground), ...walls]) assert.notEqual(color, NAVY);
   }
 });
 
@@ -764,8 +764,9 @@ test('a match plays behind the title, except with effects off', () => {
   const g = start();
   const now = () => { const { mcPlayer0, mcPlayer1, mcBall } = match_behind(g); return [mcPlayer0.stat, mcPlayer1.stat, mcBall.vy]; };
   const before = now();
-  g.run(60);
-  assert.notDeepEqual(now(), before);
+  // At any one moment the players can stand as they did at first, so look at all of them.
+  const moments = Array.from({ length: 60 }, () => (g.run(1), String(now())));
+  assert.ok(moments.some((moment) => moment !== String(before)));
   assert.equal(g.child(31)._children.get(16)._visible, false);
   g.app.settings.effects = false;
   g.enter(QUICK);

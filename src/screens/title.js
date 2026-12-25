@@ -66,7 +66,7 @@ const screen = {
     if (!app.settings.effects) return;
     const demo = create_demo(movie.game, app.settings);
     demo.step(); // so that the first picture has it, and not the menu on white
-    for (const child of scenery_of(t)) child._visible = false;
+    scenery_of(t)._visible = false;
     t.onUnload = demo.end;
     t.secret = demo.all_for_vietnam;
     t.mcDemo.paint = (...canvas) => {

@@ -5,7 +5,7 @@ import { pose_at } from '../figure/poses.js';
 import { board, cell, dots, heading, lettering, ORANGE, start, YELLOW } from '../ink.js';
 import { winner_games } from '../score.js';
 import { ENDING_MUSIC } from '../sound/ids.js';
-import { podium, ticks, trophy } from './pieces.js';
+import { hide_net, podium, ticks, trophy } from './pieces.js';
 
 // Paper falling over a champion, `time` steps after it began.
 const PAPER_COLORS = ['#ffe000', '#ff7a00', '#ff5fa2', '#46d3ff', '#9be03c', '#ffffff'];
@@ -72,6 +72,7 @@ export const ending = {
   id: 351,
   script: {
     1: (t, { app }) => {
+      hide_net(t);
       app.on_mood(''); // the ending has its own music
       next_after(30)(t);
     },

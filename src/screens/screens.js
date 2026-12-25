@@ -9,7 +9,7 @@ import { court_select } from './court_select.js';
 import { ending } from './ending.js';
 import { main_clip } from './flow.js';
 import { news } from './news.js';
-import { BACKDROP, scenery_of } from './pieces.js';
+import { BACKDROP, hide_net, scenery_of } from './pieces.js';
 import { player_select } from './player_select.js';
 import { resume } from './resume.js';
 import { settings_screen } from './settings.js';
@@ -21,7 +21,8 @@ export const ROOT = 352;
 
 // The board of a screen comes up from below, in front of the scenery. Keys and clicks work from the start.
 function entering(t, { app }) {
-  for (const child of scenery_of(t)) child.still = true;
+  scenery_of(t).still = true;
+  hide_net(t);
   if (app.settings.effects && t._id !== title.id) t.entering = ENTER;
 }
 const with_scenery = ({ id, script }) => [id, {

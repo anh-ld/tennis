@@ -1,6 +1,7 @@
 // Text, boards and plain shapes, as every picture of the game uses them.
+import { navy } from './grain.js';
+
 export const LABEL = 'f1', DOTS = 'f258'; // fonts of game.json
-export const NAVY = ['#2b3fa8', '#121a55'];
 const SHADED = 14; // labels from this size up have a shadow
 export const YELLOW = '#ffff00', AMBER = '#ff9900', ORANGE = '#ff6600', NIGHT = '#0c1240';
 // Colors from the top of the letters to the bottom. cold is for a lost match, and flash for the blinking text of a won one.
@@ -23,9 +24,7 @@ export function board(ctx, x, y, w, h) {
   ctx.fillStyle = '#00000080';
   box(4);
   ctx.fill();
-  const paint = ctx.createRadialGradient(x + w / 2, y + h / 2, 0, x + w / 2, y + h / 2, w * 0.6);
-  NAVY.forEach((color, i) => paint.addColorStop(i, color));
-  ctx.fillStyle = paint;
+  ctx.fillStyle = navy(ctx);
   box(0);
   ctx.fill();
   Object.assign(ctx, { strokeStyle: '#ffffff', lineWidth: 2 });

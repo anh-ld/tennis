@@ -8,7 +8,10 @@ import { clamp } from '../util.js';
 // The scenery is behind the board of every screen.
 export const BACKDROP = 16;
 const NET = 19;
-export const scenery_of = (screen) => [...screen._children.values()].filter(({ _id }) => _id === BACKDROP || _id === NET);
+const part_of = (screen, id) => [...screen._children.values()].find(({ _id }) => _id === id);
+export const scenery_of = (screen) => part_of(screen, BACKDROP);
+// The court of the scenery has a net of its own.
+export const hide_net = (screen) => { part_of(screen, NET)._visible = false; };
 
 // Counts the steps a clip has been there.
 export function ticks(clip) {
