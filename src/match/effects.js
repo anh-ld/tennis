@@ -103,7 +103,8 @@ export function create_effects(t, court, played, figures, light) {
   return {
     struck({ side }) {
       const smash = players[side].stroke_type === SMASH;
-      burst(mcSpark, mcBall, smash ? 160 : 100);
+      const { motion } = players[side], saved = !smash && motion?.met && how_far(motion) > 0.5;
+      burst(mcSpark, mcBall, smash ? 160 : saved ? 65 : 100);
       mcTrail.tint = smash ? HOT : mcBall.spin >= MUCH_SPIN ? SPINNING : null;
     },
     expected() { saw = SEEN; },

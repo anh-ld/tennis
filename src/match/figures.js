@@ -2,12 +2,13 @@
 // Drawing only: the clips go on through their frames as in the original, and a figure only reads them.
 import { paint_hero, ROOM } from '../figure/hero.js';
 import { STEP } from '../clock.js';
-import { blend, gaze_at, meet, pose_at, prepare, strings } from '../figure/poses.js';
+import { blend, follow, gaze_at, how_far, meet, pose_at, prepare, strings } from '../figure/poses.js';
 import { CLIP_TALL, FOOT, PITCH } from './stage.js';
 
 const LOOK_TIME = 90; // the ms a head takes to follow the ball
+const TURN_TIME = 30; // and a body to turn to another aim
 const STROKES = ['fore', 'back', 'smash'];
-const SETTLE = 110, SWING = 60; // ms a change of animation takes to look smooth
+const SETTLE = 110, SWING = 60, LUNGE = 25; // ms a change of animation takes to look smooth
 
 // The clip inside a player's clip that holds the drawings of a stroke.
 const inner = (clip) => [...clip._children.values()].find((child) => child._sprite);
@@ -27,6 +28,7 @@ export function create_figure(clip, player, { back, ground, ball }) {
   const backhand = one_hand ? 'back' : 'back2', strokes = { fore, back: back_look ?? backhand };
   let swoosh = null;
   let label = null, from = null, since = 0, shown = null;
+  let aim = 0, aimed = 0;
 
   // What the clip shows now, or what it showed at a step that was filmed.
   const live = (way) => {
@@ -36,21 +38,32 @@ export function create_figure(clip, player, { back, ground, ball }) {
     return { plain, frame, motion: clip.motion };
   };
 
+  function stroke_name({ over, volley, cut } = {}) {
+    if (over > 0.5 || label === 'smash') return 'smash';
+    if (volley > 0.5) return `${label}_volley`;
+    return cut > 0.5 ? `${label === 'back' ? backhand : label}_cut` : strokes[label];
+  }
+
   function pose({ plain, frame, motion }, now) {
     const { mood, weary = 0 } = clip.act ?? {};
     const next = plain === 'wait' && mood ? mood : plain;
     if (next !== label) [label, from, since] = [next, shown, now];
-    const stroke = STROKES.includes(label), name = strokes[label] ?? label;
+    const stroke = STROKES.includes(label), name = stroke ? stroke_name(motion) : label;
+    // The body turns over to a new aim, as when the arrow changes in the middle of a swing.
+    if (since === now) aim = motion?.aim ?? 0;
+    else aim += ((motion?.aim ?? 0) - aim) * (1 - Math.exp(-Math.max(0, now - aimed) / TURN_TIME));
+    aimed = now;
     const at = (frame) => {
       const plain = pose_at(name, frame, now / STEP, motion && (motion.ux || motion.uz) ? Math.atan2(motion.ux, motion.uz) : null);
-      return motion && stroke && motion.met ? meet(plain, name, frame, { ...motion, save }) : plain;
+      return motion && stroke ? follow(motion.met ? meet(plain, name, frame, { ...motion, save }) : plain, frame, aim, motion.from) : plain;
     };
+    const lunge = stroke && name !== 'smash' && save && motion?.met && how_far(motion) > 0.5; // a save, whose swing is all in its first frames
     let target = at(frame);
-    swoosh = motion && stroke && frame > 2.4 && frame < 9 ? Array.from({ length: 13 }, (_, i) => strings(at(Math.max(1.6, frame - 2.6 * (1 - i / 12))))) : null;
-    if (motion && (plain === 'left' || plain === 'right' || label === 'wait')) target = prepare(target, motion.ready, backhand);
+    swoosh = motion && stroke && frame > 2.4 && frame < 9 ? Array.from({ length: 13 }, (_, i) => strings(at(Math.max(lunge ? 1 : 1.6, frame - 2.6 * (1 - i / 12))))) : null;
+    if (motion && (plain === 'left' || plain === 'right' || label === 'wait')) target = follow(prepare(target, motion.ready, backhand, motion.over, motion.volley), 1, 0, motion.from * (1 - 0.6 * (target.stride ?? 0)));
     if (motion && label === 'wait') target = settle(target, motion);
     if (motion && (plain === 'left' || plain === 'right')) target = drive(target, motion);
-    const done = (now - since) / (STROKES.includes(label) ? SWING : SETTLE);
+    const done = (now - since) / (lunge ? LUNGE : stroke ? SWING : SETTLE);
     shown = from && done < 1 ? blend(from, target, done) : target;
     const out = { ...shown, effort: STROKES.includes(label) && frame < 7 };
     if (weary && (label === 'wait' || label === 'serve')) {

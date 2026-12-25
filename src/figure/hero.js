@@ -8,7 +8,7 @@ import { add, between, length, unit, cross, times } from '../vectors.js';
 const SKIN = '#f0b088', BLINK = 118, SHUT = 4; // steps from one blink to the next, and how long the eyes stay shut
 const THIGH = 18.8, SHIN = 18.8, UPPER_ARM = 14.4, FOREARM = 13.6;
 // The room a figure needs around its feet.
-export const ROOM = { side: 152, above: 182, below: 36 };
+export const ROOM = { side: 152, above: 206, below: 36 };
 const HEAD = [12.4, 13.6, 12.2];
 const UP = [0, 1, 0];
 
@@ -136,16 +136,21 @@ function build({ outfit, racket, shorts, look = {}, left }, pose, time, pitch) {
   const hand_side = left ? 1 : -1;
   const point = ([px, py, pz = 0]) => [px * hand_side, -py, pz];
   const heading = (turn) => [Math.sin(turn) * hand_side, 0, Math.cos(turn)];
-  const { twist, chin, nod, gaze = 0, way = 0, stride = 0, both = 0 } = pose, stance = stance_of(pose);
+  const { twist, chin, nod, gaze = 0, way = 0, stride = 0, both = 0, prone = 0 } = pose, stance = stance_of(pose);
   const hip = point(pose.hip), chest = point(pose.chest);
-  const front = heading(twist), forward = heading(stance);
+  // A body that lies on its front faces the ground.
+  const facing = (turn) => unit(add(times(heading(turn), 1 - prone), UP, -prone));
+  const front = facing(twist), forward = facing(stance);
   const body = frame(add(chest, hip, -1), front);
   const across = (axes, side) => times(axes.x, side); // side 1 is the viewer's right on a figure that faces them
-  const pelvis = frame(UP, forward);
+  const upright = unit(add(times(UP, 1 - prone), body.y, prone)), pelvis = frame(upright, forward);
+  // The line of the shoulders, which may slope.
+  const sloped = (angle) => ({ ...body, x: add(times(body.x, Math.cos(angle)), body.y, -Math.sin(angle)) });
+  const slope = (pose.dip ?? 0) * hand_side, yoke = sloped(slope);
 
   for (const [side, foot] of [[hand_side, pose.fr], [-hand_side, pose.fl]]) {
     const top = add(hip, across(pelvis, side), 5);
-    const pointing = unit(add(heading(stance * (1 + 0.23 * stride)), [side * 0.42 * (1 - stride), 0, 0]));
+    const pointing = unit(add(facing(stance * (1 + 0.23 * stride)), [side * 0.42 * (1 - stride), 0, 0]));
     const [knee, ankle] = bend(top, point(foot), THIGH, SHIN, add(pointing, [side * (pose.squat ?? 0.25), 0, 0]));
     const mid = between(top, knee, 0.5);
     limb(top, mid, 5.7, 4.9, shorts ?? outfit, { gloss: 0.04 });
@@ -170,11 +175,12 @@ function build({ outfit, racket, shorts, look = {}, left }, pose, time, pitch) {
   const waist = add(hip, body.y, 5);
   if (woman) {
     const sway = [-way * hand_side * 3.4 + Math.sin(time / 13) * 0.4, 0, 0];
-    tube('skirt', add(add(hip, UP, -10.4), sway), add(hip, body.y, 8), 15.4, 13.6, outfit, { gloss: 0.06, stripe: [1, 0.05, 0.045], stripe_color: accent }, forward);
-  } else oval(add(hip, UP, 0.8), [9.4, 6.4, 6.8], shorts, { gloss: 0.04 }, pelvis);
+    tube('skirt', add(add(hip, upright, -10.4), sway), add(hip, body.y, 8), 15.4, 13.6, outfit, { gloss: 0.06, stripe: [1, 0.05, 0.045], stripe_color: accent }, forward);
+  } else oval(add(hip, upright, 0.8), [9.4, 6.4, 6.8], shorts, { gloss: 0.04 }, pelvis);
 
   const neck = add(chest, body.y, 3.6);
-  tube(woman ? 'bodice' : 'shirt', add(waist, body.y, woman ? 0 : -6.5), neck, woman ? 10.6 : 13, woman ? 8 : 9.2, outfit, { gloss: 0.07, ...(woman ? { stripe: [1, 0.05, 0.05] } : { stripe: [1, 0.62, 0.045] }), stripe_color: accent }, front);
+  const hem = add(waist, body.y, woman ? 0 : -6.5);
+  put(woman ? 'bodice' : 'shirt', hem, sloped(slope * 0.4), [woman ? 10.6 : 13, length(add(neck, hem, -1)), woman ? 8 : 9.2], outfit, { gloss: 0.07, ...(woman ? { stripe: [1, 0.05, 0.05] } : { stripe: [1, 0.62, 0.045] }), stripe_color: accent });
   const skull = add(add(chest, body.y, 20.2 - nod * 5), front, 0.8 + nod * 4);
   limb(add(chest, body.y, 1), between(chest, skull, 0.6), woman ? 4.3 : 5.5, woman ? 4 : 5.2, skin);
   if (!woman) {
@@ -185,7 +191,7 @@ function build({ outfit, racket, shorts, look = {}, left }, pose, time, pitch) {
   const shaft = unit([Math.sin(pose.turn) * hand_side, Math.cos(pose.turn), pose.tip]);
   const hold = {};
   for (const [side, to, key] of [[hand_side, pose.r, 'r'], [-hand_side, pose.l, 'l']]) {
-    const shoulder = add(add(chest, across(body, side), woman ? 10.2 : 11.8), body.y, -0.6);
+    const shoulder = add(add(chest, across(yoke, side), woman ? 10.2 : 11.8), body.y, -0.6);
     // The other hand of a two-handed backhand holds the racket above the first.
     const goal = key === 'l' && both ? between(point(to), add(hold.r.hand, shaft, 6.4), both) : point(to);
     const [elbow, hand] = bend(shoulder, goal, UPPER_ARM, FOREARM, pose.akimbo && key === 'l' ? [side, 0, -0.3] : [side * 0.55, -0.8, -0.45]);
