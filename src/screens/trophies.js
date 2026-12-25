@@ -84,6 +84,8 @@ export const trophies = {
       t.mcPage.paint = (ctx, world) => trophies_page(ctx, world, {
         career, challenge: challenge_of(day).text, done: career.last_challenge === day, over: under(), time: app.settings.effects ? time() : undefined,
       });
+      t.mcOutfits.cells = OUTFITS.map((_, i) => [i * OUTFIT_STEP, 0, OUTFIT_STEP - 7, 58]);
+      t.mcOutfits.at = () => OUTFITS.findIndex(({ id }) => id === career.outfit);
       t.mcOutfits.onPress = () => {
         const { id, open } = OUTFITS[under()];
         if (!open(career)) return;

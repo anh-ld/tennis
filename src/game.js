@@ -2,6 +2,7 @@
 import { create_app } from './app.js';
 import { start } from './ink.js';
 import { Movie } from './movie.js';
+import { create_menu_keys } from './screens/menu_keys.js';
 import { buttons, pictures, ROOT, scripts } from './screens/screens.js';
 
 const JOLT = 4; // how far a smash shakes the picture
@@ -10,7 +11,21 @@ const JOLT = 4; // how far a smash shakes the picture
 export function create_game(file, services) {
   const movie = new Movie(file, ROOT, { scripts, buttons, pictures, app: create_app(services) });
   const { root } = movie, { labels } = file.sprites[ROOT];
-  const draw = movie.draw.bind(movie);
+  const [step, draw, key_down, mouse_move] = ['step', 'draw', 'key_down', 'mouse_move'].map((name) => movie[name].bind(movie));
+  const in_match = () => root._currentframe === labels.play;
+  const menu = create_menu_keys(movie, {
+    pass: key_down,
+    press() {
+      movie.mouse_down();
+      movie.mouse_up();
+    },
+    point(place, quiet) {
+      movie.quiet = quiet;
+      movie.mouse = place;
+      movie._hover();
+      movie.quiet = false;
+    },
+  });
   // The finished picture is moved a little, so that nothing in it is painted again.
   function shake(ctx, scale, part) {
     const left = [...root._children.values()].find((screen) => screen.jolt)?.jolt() ?? 0;
@@ -20,9 +35,19 @@ export function create_game(file, services) {
     ctx.drawImage(ctx.canvas, size * Math.sin(left * 2.6), size * Math.cos(left * 3.1));
   }
   return Object.assign(movie, {
-    in_match: () => root._currentframe === labels.play,
+    in_match,
+    step() {
+      step();
+      menu.update();
+    },
+    key_down(code) { (movie.in_match() ? key_down : menu.key)(code); },
+    mouse_move(x, y) {
+      menu.mouse();
+      mouse_move(x, y);
+    },
     draw(ctx, scale, x = 0, y = 0, part = 1) {
       draw(ctx, scale, x, y, part);
+      menu.paint(ctx, [scale, 0, 0, scale, x, y]);
       shake(ctx, scale, part);
     },
     // The tips of the match (src/match/tips.js) while they teach, or undefined.

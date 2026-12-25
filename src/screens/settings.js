@@ -1,10 +1,7 @@
 import { BOUNCE, HIT } from '../sound/ids.js';
 import { new_lesson } from '../match/lesson.js';
-import { OPPONENTS } from '../settings.js';
 import { clamp } from '../util.js';
-import { UNLIT } from './pieces.js';
-
-const LEVEL_STEP = 106.7; // from one strength of the computer to the next
+import { strength_picker, UNLIT } from './pieces.js';
 
 export const settings_screen = {
   id: 570,
@@ -30,13 +27,13 @@ export const settings_screen = {
           mcOn.tint = settings[key] ? null : UNLIT;
           mcOff.tint = settings[key] ? UNLIT : null;
         }
-        OPPONENTS.forEach((level, i) => { t.mcOpponent[`mcLevel${i}`].tint = level === settings.opponent ? null : UNLIT; });
       };
       for (const [key, bar] of Object.entries(bars)) {
+        Object.assign(bar, { slides: true, at: () => settings[key], cells: Array.from({ length: 11 }, (_, i) => [i * 20 - 6, -6, 12, 32]) });
         bar.onPress = () => change(key, clamp(Math.round(bar._xmouse / 20), 0, 10), key === 'sound' && HIT);
       }
       for (const [key, clip] of Object.entries(switches)) clip.onPress = () => change(key, !settings[key], BOUNCE);
-      t.mcOpponent.onPress = () => change('opponent', OPPONENTS[clamp(Math.floor((t.mcOpponent._xmouse - 6) / LEVEL_STEP), 0, OPPONENTS.length - 1)], BOUNCE);
+      strength_picker(t.mcOpponent, app);
       t.after_space = () => t._parent.gotoAndStop('title');
       show();
     },

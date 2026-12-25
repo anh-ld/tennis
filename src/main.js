@@ -3,6 +3,7 @@ import { create_clock, create_thinner, create_watch } from './clock.js';
 import { draw_faster } from './figure/shapes3d.js';
 import { create_game } from './game.js';
 import { DOWN, LEFT, RIGHT, SPACE, UP } from './keys.js';
+import { load_picks, save_picks } from './picks.js';
 import { load_settings, save_settings } from './settings.js';
 import { create_audio, loudness } from './sound/audio.js';
 import { say } from './sound/umpire.js';
@@ -14,7 +15,7 @@ const KEYS = { ArrowLeft: LEFT, ArrowUp: UP, ArrowRight: RIGHT, ArrowDown: DOWN,
 const FN_ARROWS = { Home: LEFT, PageUp: UP, End: RIGHT, PageDown: DOWN };
 
 const canvas = document.querySelector('canvas');
-const [leave, skip, fullscreen, info, about, start] = ['#leave', '#skip', '#fullscreen', '#info', '#about', '#start'].map((id) => document.querySelector(id));
+const [leave, skip, fullscreen, info, about, start, pause] = ['#leave', '#skip', '#fullscreen', '#info', '#about', '#start', '#pause'].map((id) => document.querySelector(id));
 const problem = document.querySelector('[role=alert]');
 
 async function load(file) {
@@ -47,11 +48,12 @@ function start_audio() {
 }
 const storage = () => localStorage; // reading it can already fail, so it is read where that is caught
 const career = load_career(storage);
+const picks = load_picks(storage);
 const settings = load_settings(storage, career.played);
 save_settings(storage, settings); // so that a new player still gets the tips after a first match and a reload
 set_volumes(settings);
 const game = create_game(file, {
-  settings, career, on_career: () => save_career(storage, career), on_sound: sound('play'), on_murmur: sound('murmur'), on_mood: sound('mood'),
+  settings, career, picks, on_career: () => save_career(storage, career), on_picks: () => save_picks(storage, picks), on_sound: sound('play'), on_murmur: sound('murmur'), on_mood: sound('mood'),
   on_fanfare: sound('fanfare'),
   on_say: (text) => { if (settings.umpire || !text) say(text, loudness(settings.sound)); },
   on_settings: () => {
@@ -102,6 +104,10 @@ addEventListener('keydown', (event) => {
   if (held.has(code)) return; // the keyboard repeats a held key, which must not skip a replay or a screen
   game.tips()?.pressed(code);
   held.add(code);
+  if (!pause.hidden) {
+    pause.hidden = true;
+    if (code === SPACE) return; // it only goes on, and does not swing
+  }
   fresh.add(code);
   late.delete(code);
   game.key_down(code);
@@ -121,7 +127,11 @@ function stepped() {
 addEventListener('keyup', (event) => release(KEYS[event.code] ?? FN_ARROWS[event.code]));
 // The page is not told about keys let go in another window, in the browser's menu or while a Mac's Cmd is down.
 function release_all() { held.forEach(release); }
-addEventListener('blur', release_all);
+addEventListener('blur', () => {
+  release_all();
+  if (game.in_match()) pause.hidden = false; // no point is lost to another window
+});
+pause.addEventListener('click', () => { pause.hidden = true; });
 addEventListener('contextmenu', release_all);
 
 const pointer = (event) => {
@@ -174,7 +184,8 @@ const pace = () => game.tips()?.pace() ?? 1;
 let stale = true; // a step has not been drawn yet
 function frame(now) {
   requestAnimationFrame(frame); // first, so that one bad picture does not end the game
-  const due = clock(now, pace()), steps = reading ? 0 : due;
+  const still = reading || !pause.hidden;
+  const due = clock(now, pace()), steps = still ? 0 : due;
   for (let i = 0; i < steps && pace(); i++) {
     game.step();
     stepped();
@@ -184,7 +195,7 @@ function frame(now) {
   const slow = pace() < 1; // so few steps a second would jerk
   const smooth = settings.smooth || slow, draws = wanted(now);
   if (steps) stale = true;
-  if (resized || (smooth ? draws && (stale || (!reading && pace())) : stale)) {
+  if (resized || (smooth ? draws && (stale || (!still && pace())) : stale)) {
     resized = stale = false;
     const began = performance.now();
     try {

@@ -1,6 +1,9 @@
 // Pictures that more than one screen shows, and what their scripts share.
 import { turf_of } from '../courts.js';
 import { disc, NIGHT, ORANGE, write } from '../ink.js';
+import { OPPONENTS } from '../settings.js';
+import { BOUNCE } from '../sound/ids.js';
+import { clamp } from '../util.js';
 
 // The scenery is behind the board of every screen.
 export const BACKDROP = 16;
@@ -138,4 +141,19 @@ export function trophy(ctx, x, y, won, time) {
       ctx.lineTo(x - 11 + r * Math.cos(turn), y + 9 + r * Math.sin(turn));
     }
   });
+}
+
+// The three strengths of the computer, on the settings screen and before a quick match.
+const LEVEL_STEP = 106.7; // from one strength to the next
+export function strength_picker(clip, app) {
+  const { settings } = app;
+  const show = () => OPPONENTS.forEach((level, i) => { clip[`mcLevel${i}`].tint = level === settings.opponent ? null : UNLIT; });
+  Object.assign(clip, { slides: true, at: () => OPPONENTS.indexOf(settings.opponent), cells: OPPONENTS.map((_, i) => [6 + i * LEVEL_STEP, 5, LEVEL_STEP - 2, 32]) });
+  clip.onPress = () => {
+    settings.opponent = OPPONENTS[clamp(Math.floor((clip._xmouse - 6) / LEVEL_STEP), 0, OPPONENTS.length - 1)];
+    show();
+    app.on_settings();
+    app.on_sound(BOUNCE, {});
+  };
+  show();
 }

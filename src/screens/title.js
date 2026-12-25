@@ -60,6 +60,7 @@ const screen = {
     app.on_say('');
     music(main, 'title');
     const items = [...t._children.values()].filter((child) => child._id in movie.game.buttons);
+    t.focus = () => items[0];
     const page = title_page(() => items.indexOf(movie.hovered));
     t.mcDemo.paint = page.paint;
     if (!app.settings.effects) return;

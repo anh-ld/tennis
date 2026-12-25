@@ -7,8 +7,8 @@ const game = JSON.parse(readFileSync(new URL('../assets/game.json', import.meta.
 
 // The page, as far as src/main.js needs it. on holds its listeners, and log what reaches the game.
 const on = {}, frames = [], log = [], said = [], saved = [];
-const element = (name) => ({ style: {}, hidden: true, blur() {}, getContext: () => ({}), addEventListener: (event, listener) => { on[`${name} ${event}`] = listener; } });
-const NAMES = { canvas: 'canvas', '[role=alert]': 'p', '#leave': 'leave', '#skip': 'skip', '#fullscreen': 'fullscreen', '#info': 'info', '#about': 'about', '#start': 'start' };
+const element = (name) => ({ style: {}, hidden: true, blur() {}, getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }), addEventListener: (event, listener) => { on[`${name} ${event}`] = listener; } });
+const NAMES = { canvas: 'canvas', '[role=alert]': 'p', '#leave': 'leave', '#skip': 'skip', '#fullscreen': 'fullscreen', '#info': 'info', '#about': 'about', '#start': 'start', '#pause': 'pause' };
 const elements = Object.fromEntries(Object.entries(NAMES).map(([selector, name]) => [selector, element(name)]));
 const problem = elements['[role=alert]'], leave = elements['#leave'];
 let broken = false, movie;
@@ -38,6 +38,9 @@ const picture = () => {
   for (const frame of frames.splice(0)) frame(now);
 };
 picture();
+const { in_match } = movie;
+movie.in_match = () => true; // in the menus the keys move a ring instead
+after(() => { movie.in_match = in_match; });
 const key = (code, more) => ({ code, preventDefault() {}, ...more });
 
 test('a key let go anywhere is let go in the game, and shortcuts are not for it', () => {
@@ -57,6 +60,32 @@ test('a key let go anywhere is let go in the game, and shortcuts are not for it'
   on.keydown(key('Space', { ctrlKey: true }));
   on.keydown(key('Space', { target: leave }));
   assert.deepEqual(log, []);
+});
+
+test('a match waits when the window loses the focus, and the Space that goes on does not swing', () => {
+  const pause = elements['#pause'], still = () => { log.length = 0; picture(); return !log.includes('draw'); };
+  pause.hidden = true;
+  assert.ok(!still());
+  on.blur();
+  assert.ok(!pause.hidden && still());
+  log.length = 0;
+  on.keydown(key('Space'));
+  on.keydown(key('Space')); // the keyboard repeats it
+  assert.deepEqual([pause.hidden, log.includes('+32')], [true, false]);
+  on.keyup(key('Space'));
+  assert.ok(!still());
+  on.blur();
+  log.length = 0;
+  on.keydown(key('ArrowLeft'));
+  on.keyup(key('ArrowLeft'));
+  assert.deepEqual([pause.hidden, ...log], [true, '+37', '-37']); // an arrow runs at once
+  on.blur();
+  on['pause click']();
+  assert.ok(!still());
+  movie.in_match = () => false;
+  on.blur();
+  assert.ok(pause.hidden, 'the menus do not wait');
+  movie.in_match = () => true;
 });
 
 test('while the window about the game is open, held keys are let go and the game ignores keys', () => {

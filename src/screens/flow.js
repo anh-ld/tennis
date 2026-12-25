@@ -20,8 +20,8 @@ export const main_clip = {
   ...Object.fromEntries([12, 20, 24, 34, 41, 42, 43, 44, 45, 46].map((frame) => [frame, stop])),
 };
 
-export function begin_quick_match(main) {
-  main.quick = { picks: [], sky: null };
+export function begin_quick_match(main, { picks }) {
+  main.quick = { picks: [], sky: picks.sky };
   music(main, 'title_end');
   main.gotoAndStop('tournament_init');
 }
@@ -41,8 +41,10 @@ export function continue_season(main, { career }) {
 
 export function choose_court(main, app, court) {
   music(main, main.quick ? 'start_end' : 'title_end');
+  pick(app, { court: court.surface });
   if (main.quick) {
-    const weather = draw_weather(app.random, main.quick.sky);
+    const { picks: [you, them], sky } = main.quick, weather = draw_weather(app.random, sky);
+    pick(app, { you: you.name, them: them.name, sky });
     set_fixture(main, app, { players: turn_up(main.quick.picks, court, app), court, weather, place: court_name(court) });
     main.gotoAndStop('versus');
   } else {
@@ -56,8 +58,14 @@ export const court_of = ({ cup }) => (cup ? event_of(cup).court : COURTS.hard);
 
 export function choose_player(main, app, player) {
   music(main, 'select_end');
+  pick(app, { you: player.name });
   keep(main, app, enter(main.cup, player.name, app.random));
   main.gotoAndStop('tournament');
+}
+
+function pick(app, picks) {
+  Object.assign(app.picks, picks);
+  app.on_picks();
 }
 
 function keep(main, { career, on_career }, cup) {

@@ -20,12 +20,12 @@
   #leave { right: 108px; }
   #skip { bottom: 60px; width: auto; padding: 0 14px; font: 15px f1, sans-serif; }
   button:hover { background: #ff0; }
-  #start:not([hidden]) {
+  .cover:not([hidden]) {
     inset: 0; z-index: 1; display: grid; place-items: center; width: 100%; height: 100%;
     border-radius: 0; background: #0c124099; box-shadow: none; font: 32px f1, sans-serif;
   }
-  #start span { padding: 14px 32px; border-radius: 10px; background: #ff0; box-shadow: 0 5px #b89b00; }
-  #start:hover span { background: #fff; box-shadow: 0 5px #8d93b8; }
+  .cover span { padding: 14px 32px; border-radius: 10px; background: #ff0; box-shadow: 0 5px #b89b00; }
+  .cover:hover span { background: #fff; box-shadow: 0 5px #8d93b8; }
   #about {
     box-sizing: border-box; width: min(380px, 100% - 24px); padding: 24px; border: 3px solid #fff; border-radius: 14px;
     background: radial-gradient(#2b3fa8, #121a55); box-shadow: 0 6px #0006; color: #fff; font: 18px/1.4 f1, sans-serif;
@@ -74,7 +74,8 @@
     <dd><a href="https://freesound.org/s/746442" target="_blank" rel="noopener">Applause</a> and <a href="https://freesound.org/s/746444" target="_blank" rel="noopener">murmur</a> by imagefilm.berlin, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></dd>
   </dl>
 </div>
-<button type="button" id="start" hidden><span>Click to start</span></button>
+<button type="button" id="pause" class="cover" hidden><span>Paused: press Space</span></button>
+<button type="button" id="start" class="cover" hidden><span>Click to start</span></button>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

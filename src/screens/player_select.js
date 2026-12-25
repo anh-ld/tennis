@@ -44,10 +44,20 @@ export const player_select = {
         SURFACES.forEach((name, i) => { mcBoard[`mcRating${i}`].txt = ratings[name]; });
         t.trait_txt = trait.text;
       };
+      // Whom you picked the last time for what is asked now, or -1.
+      const last = () => ROSTER.findIndex((player) => player.name === app.picks[picks.length ? 'them' : 'you'] && !picks.includes(player));
+      t.turn = () => picks.length;
+      t.focus = () => {
+        const pn = last() < 0 ? ROSTER.findIndex((player) => !picks.includes(player)) : last();
+        return [...t._children.values()].find(({ _id }) => _id === FIRST_BUTTON + pn);
+      };
       // A quick match picks you and then your opponent on this same screen.
       const begin = () => {
         t.logo608 = picks.length ? 'SELECT OPPONENT' : 'SELECT YOUR PLAYER';
         age = 0;
+        if (last() < 0 || picks.length === 2) return;
+        shown = last();
+        t.figure = { player: ROSTER[shown], time: 0 };
       };
       t.on_over = (pn) => {
         over = pn;
@@ -55,7 +65,7 @@ export const player_select = {
       };
       // Only a player the mouse rests on shows, so that those crossed on the way to the tabs do not.
       t.onEnterFrame = () => {
-        age++;
+        if (++age === 1 && shown !== null) show(); // by now the bars are there
         t.figure.time++;
         if (++rested !== REST || movie.hovered?._id !== FIRST_BUTTON + over) return;
         shown = over;
@@ -93,7 +103,7 @@ export const player_select = {
       };
       mcTabs._visible = !!quick || is_season(main.cup);
       begin();
-      show();
+      if (shown === null) show();
       music(main, 'select');
     },
   },

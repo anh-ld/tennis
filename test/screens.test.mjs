@@ -101,6 +101,8 @@ test('quick match: you, an opponent, the weather and the court, then the match a
   const { mcSky, heading } = g.child(420);
   assert.equal(heading, 'COURT AND WEATHER');
   g.press(mcSky, 5 * 75 + 20);
+  g.press(g.child(420).mcOpponent, 280);
+  assert.equal(g.app.settings.opponent, 'hard');
   g.click(420, CLAY);
   assert.equal(g.screen(), 'versus');
   assert.deepEqual(g.players.map(without_form), [ROSTER[6], ROSTER[1]]);
@@ -223,7 +225,7 @@ test('each title item leads to its screens, and the court step of a Tournament h
     assert.equal(g.screen(), 'court');
     g.run(1);
     const court = g.child(420);
-    assert.equal(court.mcSky._visible, false);
+    assert.deepEqual([court.mcSky._visible, court.mcOpponent._visible], [false, false]);
     assert.deepEqual([0, 1, 2].map((i) => [court[`court${i}`], court[`note${i}`]]), [
       ['Hard', 'Medium, even bounce'], ['Clay', 'Slow, high bounce'], ['Grass', 'Fast, low bounce'],
     ]);

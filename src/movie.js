@@ -150,6 +150,7 @@ export class Movie {
     this.mouse = null; // until it moves
     this.hovered = null;
     this.pressed = null;
+    this.quiet = false; // buttons make no sound
     this.root = new Clip(this, null, { id: root_id, m: [1, 0, 0, 1, 0, 0], alpha: 256 });
     this.clips.push(this.root);
     this.root._enter(1);
@@ -235,7 +236,7 @@ export class Movie {
   }
   _button_sound(button, key) {
     const sound = this.game.buttons[button._id][key];
-    if (sound) this.app.on_sound(sound, {});
+    if (sound && !this.quiet) this.app.on_sound(sound, {});
   }
 
   // The topmost button, or clip with an onPress, under the mouse.

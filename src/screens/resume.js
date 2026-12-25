@@ -31,6 +31,7 @@ export const resume = {
       t.stop();
       const player = dressed(player_named(season.draw[0]), app.career);
       t.mcPage.paint = resume_page({ season, player, time: ticks(t.mcPage), over: () => [t.mcGo, t.mcNew].indexOf(movie.hovered) });
+      t.focus = () => t.mcGo;
       t.after_space = () => continue_season(t._parent, app);
       t.mcGo.onPress = t.after_space;
       t.mcNew.onPress = () => begin_season(t._parent);
