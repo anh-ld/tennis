@@ -950,3 +950,40 @@ test('the top row shows the games won, on the side of the player who won them', 
   const text = drawn.join(' ');
   assert.ok(text.includes([pname[server], [2, 1][server]].join(' ').toUpperCase()) && text.includes([[2, 1][receiver], pname[receiver]].join(' ').toUpperCase()), text);
 });
+
+test('a save at full stretch goes back softer than a ball within reach', () => {
+  const at = (stroke, vx, vh = 15) => {
+    const { hit, speed } = rally_shot(athlete(), { stroke, ball: { vx, vh } });
+    assert.ok(hit);
+    return speed;
+  };
+  for (const [stroke, way] of [[FORE, 1], [BACK, -1]]) {
+    assert.ok(at(stroke, way * 55) < 0.8 * at(stroke, way * 30), `${stroke}: ${at(stroke, way * 55)} ${at(stroke, way * 30)}`);
+    assert.ok(at(stroke, way * 55, 60) > 0.85 * at(stroke, way * 30, 60)); // a high one is not a save
+  }
+});
+
+test('a swing shows from its start where the shot will go, yours by the arrows and the computer by its choice', () => {
+  for (const [key, way] of [[LEFT, -1], [RIGHT, 1], [null, 0]]) {
+    const port = situation({ rally_cnt: 2 }), { mcPlayer0: me } = port.root;
+    Object.assign(me, { stat: 1, vx: 0, vy: 340 });
+    port.key(SPACE, true);
+    port.step();
+    if (key) port.key(key, true);
+    port.step();
+    assert.equal(me.stat, 3);
+    assert.equal(Math.sign(me.plan.x), way);
+  }
+  let same = 0, all = 0, plan;
+  const seeds = [3, 4].map(seeded);
+  const { movie: { root }, step } = bot_match(game, { players: [ROSTER[1], ROSTER[0]].map((player) => ({ ...player, skills: player.sets.hard })), court: COURTS.hard, opponent: 'normal' }, { random: seeds[0], slowness: 8, app: { random: seeds[1] } });
+  for (let i = 0, cnt = 0; i < 9000 && all < 120; i++) {
+    const { mcPlayer1: com, mcBall } = root, shots = root.rally_cnt;
+    plan = com.stat === 3 && com.cnt === 0 ? com.plan : plan;
+    step();
+    if (root.rally_cnt !== shots + 1 || mcBall.side !== 1 || !plan) continue;
+    all++;
+    if (Math.abs(plan.x - mcBall.dx) < 60) same++;
+  }
+  assert.ok(all > 60 && same > 0.85 * all, `${same} of ${all}`);
+});

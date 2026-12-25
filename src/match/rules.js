@@ -2,13 +2,12 @@
 // is for the others in this folder.
 // Ported function by function from the original Flash game, quirks included.
 // State lives on the clip `t`, as it did in Flash.
+import { how_far } from '../figure/poses.js';
 import { DOWN, LEFT, RIGHT, SPACE, UP } from '../keys.js';
 import { game_point, match_over } from '../score.js';
 import { create_brain } from './brain.js';
-import {
-  airborne_at_hit, BACK, COURT_H, COURT_W, FORE, HIT_Y1, HIT_Y2, launch, meets, move, NEUTRAL, SERVE_H, service_half, SMASH, stroke_at, SWING, target_area,
-} from './physics.js';
-import { NET_Y, place_ball, place_player } from './stage.js';
+import { airborne_at_hit, BACK, COURT_H, COURT_W, flight, FORE, HIT_Y1, HIT_Y2, launch, meets, move, NEUTRAL, SERVE_H, service_half, SMASH, stroke_at, SWING, target_area } from './physics.js';
+import { NET_Y, place_ball, place_player, TALL } from './stage.js';
 import {
   PS_AFTER, PS_FREEZE, PS_SERVE, PS_STROKE, PS_TOSS, PS_WAIT, RESULT_FAULT, RESULT_MISS, RESULT_OUT, RESULT_VOLLEY,
 } from './states.js';
@@ -17,6 +16,7 @@ import {
 const SPREAD_PER_CONTROL = 0.12;
 const REACH_PER_NET = 3, POWER_PER_NET = 0.03;
 const TIRED_PER_SHOT = 0.02, TIRED_FLOOR = 0.7; // running lost per shot once a rally is longer than the stamina
+const SAVED = 0.45; // the speed a shot loses in a save at full stretch
 const NERVES = 1.25; // the server's spread on a break point
 
 const TOSS_H = 50;
@@ -60,7 +60,8 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
   let running = 0, last_x = 0; // which way you run
 
   players.forEach((mc, i) => prepare_player(mc, who[i], more_stamina));
-  const brain = opponent && create_brain({ opponent, style: who[1].style, court, random, memory });
+  let dice = []; // random numbers that were drawn at the start of the computer's swing, for the shot at its end
+  const brain = opponent && create_brain({ opponent, style: who[1].style, court, random: () => dice.shift() ?? random(), memory });
   t.pname = who.map(({ name }) => name);
   t.server = 0;
   t.receiver = 1;
@@ -100,6 +101,7 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
     }
     if (brain && t.server === 0) {
       players[1].vx += brain.lean(t.serve_pos);
+      players[1].vy = -COURT_H - brain.return_depth(t.fault_cnt > 0);
       player_position(1);
     }
     init_ball();
@@ -161,6 +163,7 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
         break;
       case PS_STROKE:
         mc.cnt++;
+        if (mc.cnt < SWING) plan_user();
         if (mc.cnt !== SWING) break;
         if (!check_hit(0)) {
           if (mcBall.side === 1) tell('whiffed');
@@ -227,9 +230,17 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
     start_stroke(mc, mc.hand);
     mc.hit_y1 = HIT_Y1;
     mc.hit_y2 = HIT_Y2;
+    plan_user();
   }
 
-  const volleying = () => t.rally_cnt > 0 && mcBall.bound === 0;
+  // A plan is where a shot is meant to go. Only the figures read it (src/match/motion.js). Yours is where the arrows point now.
+  function plan_user() {
+    const [x1, x2, near, far] = target_area(t.rally_cnt === 0, t.serve_pos, 0);
+    check_pad();
+    players[0].plan = { x: (x1 + x2) / 2 + (pad_hori * (x2 - x1)) / 3, y: -(near + far) / 2 + (pad_vart * (far - near)) / 3 };
+  }
+
+  const volleying = (ball = mcBall) => t.rally_cnt > 0 && ball.bound === 0;
 
   const reach_of = (mc, volley) => (volley ? mc.reach : 0) + (mc.trait.reach ?? 0);
 
@@ -372,26 +383,40 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
     start_stroke(mc, -mc.hand); // the computer faces the other way
     mc.hit_y1 = -HIT_Y2;
     mc.hit_y2 = -HIT_Y1;
+    if (!brain) return;
+    // It picks its shot at the hit, by the same numbers, so this is nearly always that shot.
+    dice = [random(), random(), random()];
+    const numbers = [...dice];
+    mc.plan = brain.intend(choice(flight(mcBall, t.rally_cnt ? court : calm, SWING + 1).at(-1)));
+    dice = numbers;
   }
 
   // Its aim: straight from the brain, with a spread around it as yours, wider under strain.
   function set_ball_dest_brain() {
+    const { x, y, pace, kick } = brain.aim(choice(mcBall));
+    start_move_ball(x, y, 1, pace, kick);
+  }
+
+  // What it picks a shot by, with the ball where it hits it.
+  function choice(ball) {
     const mc = players[1];
     const you = players[0];
     const serve = t.rally_cnt === 0;
-    const away = Math.abs(mcBall.vx - mc.vx);
+    const away = Math.abs(ball.vx - mc.vx);
     const strain = serve ? 1 : brain.strain({
       stretch: Math.max(0, away - 30) / 30, late: mc.wm === WM_MOVE ? 1 : 0, tired: 1 - freshness(1),
     });
-    const { x, y, pace, kick } = brain.aim({
+    return {
       you: { vx: you.vx, vy: you.vy, moving: running, foot: run_speed(0), weak: you.forehand > you.backhand ? -you.hand : you.hand },
-      spread: spread_of(1) * strain,
+      spread: spread_of(1) * strain * (break_point() ? brain.nerve(t.server === 1) : 1),
       serve_pos: serve ? t.serve_pos : 0,
       second_serve: t.fault_cnt > 0,
-      volleying: volleying(),
-      try_shot: (dx, dy, slower, kick) => ({ vx: mcBall.vx, vy: mcBall.vy, vh: mcBall.vh, ...shot_to(dx, dy, 1, slower, kick) }),
-    });
-    start_move_ball(x, y, 1, pace, kick);
+      volleying: volleying(ball),
+      stretched: strain > 1.4,
+      from: ball.vx,
+      stroke: mc.stroke_type === BACK ? 'back' : 'fore',
+      try_shot: (dx, dy, slower, kick) => ({ vx: ball.vx, vy: ball.vy, vh: ball.vh, ...shot_to(dx, dy, 1, slower, kick, ball) }),
+    };
   }
 
   function set_ball_dest_com() {
@@ -433,12 +458,18 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
     mcBallShadow._visible = true;
   }
 
+  // A ball at the end of the reach is only blocked back. It goes by the same measure as the dives and slides that are drawn.
+  function save_pace(mc, ball) {
+    if (!brain || t.rally_cnt === 0 || mc.stroke_type === SMASH) return 1;
+    return 1 - SAVED * how_far({ x: ((ball.vx - mc.vx) * 100) / TALL, h: (ball.vh * 100) / TALL + 10 });
+  }
+
   // How the ball would leave for (dx, dy). pace below 1 is a softer shot, and kick changes how high it bounces.
-  function shot_to(dx, dy, side, pace = 1, kick = 1) {
+  function shot_to(dx, dy, side, pace = 1, kick = 1, from = mcBall) {
     const mc = players[side];
     const max_speed = { [FORE]: mc.forehand, [BACK]: mc.backhand, [SMASH]: mc.serve }[mc.stroke_type];
-    const factor = (volleying() ? mc.volley : 1) * effect(side, 'speed') * pace;
-    const ball = launch(mcBall, dx, dy, { side, max_speed, factor, serve: t.rally_cnt === 0, wind: court.wind });
+    const factor = (volleying(from) ? mc.volley : 1) * effect(side, 'speed') * Math.min(pace, save_pace(mc, from));
+    const ball = launch(from, dx, dy, { side, max_speed, factor, serve: t.rally_cnt === 0, wind: court.wind });
     return { ...ball, down: 0, spin: mc.spin, kick: effect(side, 'bounce') * kick };
   }
 

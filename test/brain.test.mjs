@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { COURTS } from '../src/courts.js';
 import { create_brain, habit_text, STRENGTHS } from '../src/match/brain.js';
+import { STYLES } from '../src/styles.js';
 import { seeded } from '../src/util.js';
 
 const brain = (opponent = 'normal', style) => create_brain({ opponent, style, court: COURTS.hard, random: seeded(5) });
@@ -29,7 +30,7 @@ test('it goes for your weaker side, most of all with a style for it', () => {
 
 test('it plays drop shots when you stand far back, and lobs when you are at the net', () => {
   const kinds = (setup, style) => shots(brain('normal', style), { you: you(setup) }).map(({ kind }) => kind);
-  assert.ok(kinds({ vy: 420 }, { drop: 1 }).includes('drop'));
+  assert.ok(kinds({ vy: 420 }, { drop: 3 }).includes('drop'));
   assert.ok(kinds({ vy: 100 }).includes('lob'));
   assert.ok(!kinds({ vy: 380 }).includes('lob'));
 });
@@ -86,13 +87,61 @@ test('each strength is sharper than the one below', () => {
   }
 });
 
-test('some players have shots of their own', () => {
-  const kinds = (style) => shots(brain('normal', style), { you: you({ weak: -1 }) });
-  const share = (list, kind) => list.filter((shot) => shot.kind === kind).length / list.length;
-  assert.equal(share(kinds({}), 'heavy') + share(kinds({}), 'slice'), 0);
-  const heavy = kinds({ heavy: 1, backhand: 1 });
-  assert.ok(share(heavy, 'heavy') > 0.25 && heavy.every(({ kind, kick }) => kind !== 'heavy' || kick > 1));
-  assert.ok(share(kinds({ slice: 1 }), 'slice') > 0.1);
+const share = (list, test) => list.filter(test).length / list.length;
+const is = (kind) => (shot) => shot.kind === kind;
+
+test('some players have shots of their own, each with its stroke', () => {
+  const kinds = (style, stroke) => shots(brain('normal', style), { you: you({ weak: -1 }), stroke });
+  const heavy = kinds(STYLES.NADAL, 'fore'), slice = kinds(STYLES.FEDERER, 'back');
+  assert.ok(share(heavy, is('heavy')) > 0.4 && heavy.every(({ kind, kick }) => kind !== 'heavy' || kick > 1));
+  assert.ok(share(slice, is('slice')) > 0.2);
+  assert.equal(share(kinds(STYLES.NADAL, 'back'), is('heavy')) + share(kinds(STYLES.FEDERER, 'fore'), is('slice')), 0);
+  assert.ok(share(kinds(STYLES.ALCARAZ), is('drop')) > 3 * share(kinds(STYLES.OSAKA), is('drop')));
+});
+
+test('each player serves where they do in real life', () => {
+  const zones = (name, serve_pos) => {
+    const list = shots(brain('normal', STYLES[name]), { you: you(), serve_pos }, 600);
+    return [100, 50, -20].map((low, i) => share(list, ({ x }) => Math.abs(x) > low && Math.abs(x) <= [999, 100, 50][i]));
+  };
+  assert.ok(zones('HENIN', -1)[2] > 0.5, 'down the middle from the left');
+  assert.ok(zones('NADAL', -1)[0] > 0.5, 'wide from the left');
+  assert.ok(zones('VENUS', 1)[1] > 2 * zones('MEDVEDEV', 1)[1], 'at the body');
+});
+
+test('a plan is two shots in a row, and it changes when it keeps losing', () => {
+  const after = (losses) => {
+    let lines = 0, slices = 0;
+    const mind = brain('normal', STYLES.MURRAY);
+    for (let i = 0; i < losses; i++) mind.learn(false);
+    for (let i = 0; i < 600; i++) {
+      const setup = { you: you(), stroke: 'back', from: 100, spread: 0.1, try_shot };
+      if (mind.aim(setup).kind !== 'slice') continue;
+      slices++;
+      const next = mind.aim(setup);
+      if (!next.kind && next.x > 60) lines++;
+    }
+    return lines / slices;
+  };
+  const [fresh, losing] = [after(0), after(3)];
+  assert.ok(fresh > 2 * losing, `${fresh} ${losing}`);
+});
+
+test('it waits for the serve where that player does, and comes closer for a second one', () => {
+  const depth = (name, second) => brain('normal', STYLES[name]).return_depth(second);
+  assert.ok(depth('MEDVEDEV') > depth('MURRAY') && depth('MURRAY') > depth('OSAKA'));
+  assert.ok(depth('MEDVEDEV', true) < depth('MEDVEDEV'));
+});
+
+test('break points shake some players and lift others', () => {
+  const { nerve } = brain('normal', STYLES.OSAKA);
+  assert.ok(nerve(true) > 1.1 && nerve(false) < 0.9);
+  assert.equal(brain().nerve(true), 1);
+});
+
+test('the court changes the shots: more drop shots on clay', () => {
+  const drops = (court) => share(shots(create_brain({ opponent: 'normal', style: STYLES.MEDVEDEV, court, random: seeded(5) }), { you: you() }, 2000), is('drop'));
+  assert.ok(drops(COURTS.clay) > drops(COURTS.hard));
 });
 
 test('a rival comes back with what it learned about you, and can say it', () => {
