@@ -20,11 +20,11 @@ export function animation({ _currentframe: now, _sprite: { labels } }) {
   return label;
 }
 
-// back: seen from behind. ground is the color of the court, which reflects onto the player, and ball is the clip to look at.
+// back: seen from behind. ground is the color of the court, which reflects onto the player, light that of the weather, and ball is the clip to look at.
 // A clip's act gives a figure a mood after a point, and says how weary it is, from 0 to 1.
 // Its motion (src/match/motion.js) says where it runs and where it meets the ball.
-export function create_figure(clip, player, { back, ground, ball }) {
-  const kit = { ...player, look: { ...player.look, build: [1, 1], head: 0.84 } }; // the clip itself is scaled by the build, and a smaller head looks more like an athlete's
+export function create_figure(clip, player, { back, ground, light, ball }) {
+  const kit = { ...player, look: { ...player.look, build: [1, 1], head: 0.66 } }; // the clip itself is scaled by the build, and the head is a little large, to be seen from afar
   const { one_hand, fore = 'fore', back: back_look, save } = player.look ?? {};
   const backhand = one_hand ? 'back' : 'back2', strokes = { fore, back: back_look ?? backhand };
   let swoosh = null;
@@ -138,7 +138,7 @@ export function create_figure(clip, player, { back, ground, ball }) {
       // A clip that is mirrored shows a left-hander, seen from the front or from behind.
       return {
         m: { a: Math.abs(a / d), d: 1, e: x, f: y + FOOT * d },
-        how: [0, 0, size * 100, { ...kit, left: a < 0 }, { time: now / STEP, pose: held, back, yaw: spin, pitch: PITCH, ground }],
+        how: [0, 0, size * 100, { ...kit, left: a < 0 }, { time: now / STEP, pose: held, back, yaw: spin, pitch: PITCH, ground, light }],
       };
     },
     placed(at) { spot = at; },
@@ -151,11 +151,11 @@ export function create_figure(clip, player, { back, ground, ball }) {
       ctx.drawImage(sheet, at, 0, w, h, from_x, from_y, w, h);
     },
     // The figure laid on the ground, from a sheet in one color. ground has its origin at the feet.
-    shadow(ctx, ground, sheet) {
+    shadow(ctx, ground, sheet, alpha = 1) {
       if (!spot) return;
       const { x: at, w, h, foot_x, foot_y } = spot, [a] = ground;
       ctx.setTransform(...ground);
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = alpha;
       ctx.drawImage(sheet, at, 0, w, h, -foot_x / a, -foot_y / a, w / a, h / a);
     },
   };
@@ -174,6 +174,8 @@ export function create_cast(clips, figures) {
       const spots = paint_sheet(sheet, seen.map((i) => figures[i].plan(multiply(world, gliding(clips[i], part)), part)));
       seen.forEach((i, k) => figures[i].placed(spots[k]));
     },
+    // In a wet court.
+    mirror(i, ctx, ground) { if (sheet) figures[i].shadow(ctx, ground, sheet, 0.26); },
     shadow(i, ctx, ground, color) {
       if (!sheet) return;
       if (dark_is !== color) {

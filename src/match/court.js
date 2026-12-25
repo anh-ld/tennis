@@ -1,27 +1,12 @@
-import { seeded } from '../util.js';
+import { blank, speckle } from '../grain.js';
+import { clamp, seeded } from '../util.js';
+import { COURT_H, COURT_W } from './physics.js';
+import { on_screen } from './stage.js';
 
 const SCALE = 2, MARGIN = 120, SIZE = 600 + 2 * MARGIN; // the surface is kept in a picture of the stage and a margin around it
 const TILE = 256; // the side of the piece of fine grain that repeats
 const pictures = {};
-
-function blank(side) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = side;
-  return [canvas, canvas.getContext('2d')];
-}
-
-// A square of random dots, some lighter and some darker than the ground. strength is their highest alpha, from 0 to 255.
-function speckle(side, random, [light, dark], strength) {
-  const [canvas, ctx] = blank(side);
-  const image = ctx.createImageData(side, side);
-  for (let i = 0; i < image.data.length; i += 4) {
-    const value = random() + random() - 1; // mostly weak, seldom strong
-    image.data.set(value > 0 ? light : dark, i);
-    image.data[i + 3] = Math.abs(value) * strength;
-  }
-  ctx.putImageData(image, 0, 0);
-  return canvas;
-}
+const [OX, OY] = on_screen(0, 0);
 
 // Large soft patches: a few dots enlarged in two steps, so that they stay round.
 function patches(ctx, cells, ...dots) {
@@ -96,24 +81,65 @@ function surface_picture(surface, lines) {
   return (pictures[surface] = canvas);
 }
 
-let tinted = {};
-function tinted_picture(surface, lines, tint) {
-  if (tinted.surface === surface && tinted.tint === tint) return tinted.canvas;
-  const [canvas, ctx] = blank(SIZE * SCALE);
-  ctx.drawImage(surface_picture(surface, lines), 0, 0);
-  ctx.fillStyle = tint;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.scale(SCALE, SCALE);
-  cut_lines(ctx, lines);
-  tinted = { surface, tint, canvas };
+// Blots with uneven edges, as canvas. amount(noise, out) says how much there is at a place, from 0 to 1, where noise goes from 0 to 1
+// and out is how far outside the lines it is, below 0 inside them.
+const FINE = 560;
+function blots(random, cells, [r, g, b], amount) {
+  const [canvas, ctx] = blank(FINE), image = ctx.createImageData(FINE, FINE);
+  const dots = Array.from({ length: 4 * cells * cells }, random), soft = (v) => v * v * (3 - 2 * v);
+  // They look flat on the ground, so they are wider than high.
+  const noise = (x, y, size) => {
+    const u = (x / FINE) * size, v = (y / FINE) * size * 1.9, i = Math.floor(u), j = Math.floor(v), [k, l] = [soft(u - i), soft(v - j)];
+    const at = (p, q) => dots[(q * cells + p) % dots.length];
+    return (at(i, j) * (1 - k) + at(i + 1, j) * k) * (1 - l) + (at(i, j + 1) * (1 - k) + at(i + 1, j + 1) * k) * l;
+  };
+  for (let y = 0; y < FINE; y++) {
+    const down = (y / FINE) * SIZE - MARGIN, vy = (down - OY) * 2, wide = on_screen(1, vy)[0] - OX;
+    for (let x = 0; x < FINE; x++) {
+      const vx = ((x / FINE) * SIZE - MARGIN - OX) / wide;
+      const out = Math.max(Math.abs(vx) - COURT_W, (Math.abs(vy) - COURT_H) / 2 - 14);
+      const value = clamp(amount(0.65 * noise(x, y, cells / 3) + 0.35 * noise(x, y, cells), out), 0, 1);
+      if (value) image.data.set([r, g, b, 255 * value], 4 * (y * FINE + x));
+    }
+  }
+  ctx.putImageData(image, 0, 0);
   return canvas;
 }
 
-export function paint_surface(ctx, world, { surface, night }, lines, tint) {
+// What the weather leaves on the ground. Puddles show the sky, and hardly any are where the ball bounces. Snow is swept off the court.
+const PUDDLES = { hard: 0.4, clay: 0.26, grass: 0.1 };
+function cover_ground(ctx, surface, cover) {
+  const lay = (...how) => ctx.drawImage(blots(...how), 0, 0, SIZE, SIZE);
+  if (cover === 'wet') {
+    ctx.fillStyle = surface === 'clay' ? '#3a12002c' : '#06183026';
+    ctx.fillRect(0, 0, SIZE, SIZE);
+    const more = (out) => 0.05 * clamp(out / 30, -1.6, 1);
+    lay(seeded(5), 48, [206, 224, 240], (noise, out) => Math.min(1, (noise + more(out) - 0.725) * 7) * PUDDLES[surface]);
+  } else if (cover === 'snow') {
+    lay(seeded(12), 24, [240, 247, 255], (noise, out) => Math.min(0.94, (out - 42) / 26 + (noise - 0.5) * 1.1));
+    lay(seeded(13), 30, [236, 245, 255], (noise, out) => Math.min(0.2, (noise - 0.5) * 0.9)); // frost
+  }
+}
+
+let covered = {};
+function covered_picture(surface, lines, cover) {
+  if (covered.surface === surface && covered.cover === cover) return covered.canvas;
+  const [canvas, ctx] = blank(SIZE * SCALE);
+  ctx.drawImage(surface_picture(surface, lines), 0, 0);
+  ctx.scale(SCALE, SCALE);
+  ctx.imageSmoothingQuality = 'high';
+  cover_ground(ctx, surface, cover);
+  cut_lines(ctx, lines);
+  covered = { surface, cover, canvas };
+  return canvas;
+}
+
+// climate is { cover, dull }, as in src/match/picture.js.
+export function paint_surface(ctx, world, { surface, night }, lines, { cover, dull }) {
   ctx.setTransform(...world);
   ctx.globalAlpha = 1;
-  ctx.drawImage(tint ? tinted_picture(surface, lines, tint) : surface_picture(surface, lines), -MARGIN, -MARGIN, SIZE, SIZE);
-  if (night) return;
+  ctx.drawImage(cover ? covered_picture(surface, lines, cover) : surface_picture(surface, lines), -MARGIN, -MARGIN, SIZE, SIZE);
+  if (night || dull) return;
   const sun = ctx.createLinearGradient(60, 60, 560, 600);
   sun.addColorStop(0, '#fff3c022');
   sun.addColorStop(0.5, '#fff3c000');

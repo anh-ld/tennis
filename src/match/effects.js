@@ -21,15 +21,16 @@ const SAVE = 5; // the step of a stroke at which a player at full stretch slides
 const hide_drawing = (clip) => { for (const child of clip._children.values()) child._visible = false; };
 
 // The players' own shapes on the court, from their feet away from the sun on the left, in place of the original's discs.
-// The sun sinks from game to game. The lamps of a night match make a short shadow.
-function lay_shadow(clip, mc, i, cast, { soft, sun }) {
+// The sun sinks from game to game, and stands high on a hot day. The lamps of a night match make a short shadow. Under clouds there
+// is only a soft one around the feet.
+function lay_shadow(clip, mc, i, cast, { night, dull, high, mirror, sun }) {
   hide_drawing(clip);
   let dark = null;
   clip.paint = (ctx, world) => {
     if (!mc._visible) return;
-    const reach = soft ? 0.45 : 0.75 + 0.1 * sun();
+    const reach = night ? 0.45 : (high ? 0.45 : 0.75) + 0.1 * sun();
     const feet = multiply(world, [1, 0, 0, 1, 0, FOOT * mc._m[3]]);
-    ctx.setTransform(...multiply(feet, [1, 0, 0, 0.36, 2, -2]));
+    ctx.setTransform(...multiply(feet, dull ? [1.3, 0, 0, 0.5, 0, -1] : [1, 0, 0, 0.36, 2, -2]));
     if (!dark) {
       dark = ctx.createRadialGradient(0, 0, 0, 0, 0, 19);
       dark.addColorStop(0.2, '#0a103088');
@@ -38,11 +39,12 @@ function lay_shadow(clip, mc, i, cast, { soft, sun }) {
     ctx.globalAlpha = 1;
     ctx.fillStyle = dark;
     ctx.fillRect(-19, -19, 38, 38);
-    cast.shadow(i, ctx, multiply(feet, [1, 0, -reach, 0.42, 0, 0]), '#0a103078');
+    if (mirror) cast.mirror(i, ctx, multiply(feet, [1, 0, 0, -0.75, 0, 0]));
+    if (!dull) cast.shadow(i, ctx, multiply(feet, [1, 0, -reach, 0.42, 0, 0]), high ? '#0a103098' : '#0a103078');
   };
 }
 
-// light is { soft, sun() }, as in src/match/picture.js.
+// light is { night, dull, high, mirror, sun() }, as in src/match/picture.js.
 export function create_effects(t, court, played, cast, light) {
   const { mcBall, mcBallShadow, mcNet, mcTrail, mcDust, mcSpark } = t;
   const players = [t.mcPlayer0, t.mcPlayer1], clouds = [t.mcStep0, t.mcStep1];

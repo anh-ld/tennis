@@ -23,21 +23,22 @@ const NO_TV = { on: () => false, replaying: () => false, takes_space: () => fals
 export function create_picture(t, app, { players: who, court, weather, city }, played) {
   const { settings } = app, { effects } = settings;
   const { mcBall, mcGround } = t;
-  const climate = weather ? WEATHER[weather.kind] : {};
+  // How the weather looks. At night the lamps shine in every weather.
+  const { ground: cover, ...look } = weather && effects ? WEATHER[weather.kind] : {}, night = !!court.night;
+  const climate = night ? { cover } : { cover, dull: look.dull, high: look.high, grade: look.grade, light: look.light, sky: look.sky };
   // The sun sinks with every game, unless clouds or the night hide it.
-  const soft = court.night || climate.dull;
-  const sun = () => (effects && !soft ? Math.min(5, t.gpoint[0] + t.gpoint[1]) : 0);
+  const sun = () => (effects && !night && !climate.dull ? Math.min(5, t.gpoint[0] + t.gpoint[1]) : 0);
   const players = [t.mcPlayer0, t.mcPlayer1];
-  const figures = players.map((mc, i) => create_figure(mc, who[i], { back: i === 0, ground: turf_of(court)[0], ball: effects ? mcBall : null }));
+  const figures = players.map((mc, i) => create_figure(mc, who[i], { back: i === 0, ground: turf_of(court)[0], light: climate.light, ball: effects ? mcBall : null }));
   const cast = create_cast(players, figures);
 
   const signs = signs_of(court);
-  const stadium = create_stadium({ t, court, effects, sun, day: app.date(), city, signs, kits: who.map(({ outfit }) => outfit) });
+  const stadium = create_stadium({ t, court, effects, sun, day: app.date(), city, signs, climate, kits: who.map(({ outfit }) => outfit) });
   const board = create_scoreboard(t, settings);
   const reasons = create_reasons(t);
   const sky = weather && create_sky(weather, effects);
-  const tv = effects ? create_tv(t, who, figures, () => create_camera({ court, signs, fans: stadium.fans, fan_sheet: stadium.fan_sheet })) : NO_TV;
-  const extras = effects ? create_effects(t, court, played, cast, { soft, sun }) : null;
+  const tv = effects ? create_tv(t, who, figures, () => create_camera({ court, signs, climate, fans: stadium.fans, fan_sheet: stadium.fan_sheet })) : NO_TV;
+  const extras = effects ? create_effects(t, court, played, cast, { night, dull: climate.dull, high: climate.high, mirror: cover === 'wet' && court.surface === 'hard', sun }) : null;
   const marks = effects ? create_marks(t, court) : null;
   const feelings = effects ? create_celebrations(t, who, tv) : null;
 
@@ -53,8 +54,9 @@ export function create_picture(t, app, { players: who, court, weather, city }, p
     if (tv.replaying()) return; // the TV camera covers it
     stadium.paint(ctx, world, (own) => {
       paint_shape(game, mcGround._id, own, world, ground);
-      if (effects) paint_surface(own, world, court, lines, climate.tint);
+      if (effects) paint_surface(own, world, court, lines, climate);
     });
+    sky?.splashes(ctx, world);
     marks?.paint(ctx, world);
     if (!tv.on()) tips?.paint_spot(ctx, world);
     cast.draw(world, part);
@@ -76,7 +78,10 @@ export function create_picture(t, app, { players: who, court, weather, city }, p
     stadium.paint_over(ctx, world);
     if (!tv.on()) tips?.paint(ctx, world, part);
   };
-  t.mcTv.paint = tv.paint;
+  if (effects) t.mcTv.paint = (ctx, world, part) => {
+    tv.paint(ctx, world, part);
+    if (tv.replaying()) sky?.falling(ctx, world);
+  };
   t.mcTrail._visible = effects;
   t.all_for_vietnam = stadium.all_for_vietnam;
 

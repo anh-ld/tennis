@@ -45,7 +45,7 @@ function seat_fans(kits, random, { crowd = SHIRTS, hats = 0, hat }) {
   return fans;
 }
 
-export function create_stadium({ t, court, kits, signs, effects, city = {}, sun = () => 0, day = '' }) {
+export function create_stadium({ t, court, kits, signs, effects, city = {}, sun = () => 0, day = '', climate = {} }) {
   const random = seeded(77);
   const fans = seat_fans(kits, random, city);
   const far = (fan) => Math.hypot(fan.x - edge(-1, 215) + 46, fan.y - 215);
@@ -242,8 +242,8 @@ export function create_stadium({ t, court, kits, signs, effects, city = {}, sun 
     picture.width = picture.height = Math.ceil(ROOM * scale);
     const own = picture.getContext('2d');
     own.scale(picture.width / ROOM, picture.width / ROOM);
-    const look = { hair: HAIR[i % 3], cap, cut: 'swept', skin: [1, 0.72, 0.9][i % 3] };
-    paint_hero(own, ROOM / 2, ROOM * 0.86, size, { ...kit, look, left: x > 300 }, { time: 20, pose, yaw: (300 - x) / 520, pitch: PITCH, ground: turf_of(court)[0] });
+    const look = { hair: HAIR[i % 3], cap, head: cap ? 0.88 : 0.7, skin: [1, 0.72, 0.9][i % 3] };
+    paint_hero(own, ROOM / 2, ROOM * 0.86, size, { ...kit, look, left: x > 300 }, { time: 20, pose, yaw: (300 - x) / 520, pitch: PITCH, ground: turf_of(court)[0], light: climate.light });
     posed[i] = { picture, scale };
     return picture;
   }
@@ -269,7 +269,8 @@ export function create_stadium({ t, court, kits, signs, effects, city = {}, sun 
       ctx.fillStyle = '#00000055';
       ctx.beginPath();
       // Away from the sun, like the players' own.
-      ctx.ellipse(long * 0.6, -long * 0.22, long, 4, -0.38, 0, 7);
+      if (climate.dull) ctx.ellipse(0, -2, 9, 4, 0, 0, 7);
+      else ctx.ellipse(long * 0.6, -long * 0.22, long, 4, -0.38, 0, 7);
       ctx.fill();
       if (chair) draw_chair(ctx, wall);
       ctx.drawImage(crew_picture(i, m.a), -ROOM / 2, -ROOM * 0.86 - raise, ROOM, ROOM);
@@ -289,6 +290,7 @@ export function create_stadium({ t, court, kits, signs, effects, city = {}, sun 
       clip_to_stands(own, world);
       paint_stadium(own, world);
       if (night) draw_lamps(own, world);
+      grade(own);
       own.restore();
     } else if (key !== seen || now !== crowd) {
       seen = key;
@@ -299,12 +301,21 @@ export function create_stadium({ t, court, kits, signs, effects, city = {}, sun 
       own.clearRect(0, 0, width, height);
       paint_ground?.(own);
       paint_scene(own, world);
+      grade(own);
     }
     crowd = now;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.drawImage(scene, 0, 0);
     paint_flashes(ctx, world);
+  }
+  // The light of the weather falls on everything alike.
+  function grade(ctx) {
+    if (!climate.grade) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    Object.assign(ctx, { globalAlpha: 1, globalCompositeOperation: 'multiply', fillStyle: climate.grade });
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.globalCompositeOperation = 'source-over';
   }
   // A cheer moves only the fans, so the court and the crew stay as they are. All inside is painted solid, for see-through
   // paint and soft edges would grow stronger each time: it ends within the walls.
@@ -338,7 +349,7 @@ export function create_stadium({ t, court, kits, signs, effects, city = {}, sun 
     if (night) draw_floodlights(ctx, world);
     for (const side of [-1, 1]) {
       ctx.setTransform(...world);
-      strip(ctx, side, '#0a103048', side < 0 ? -22 - sun() * 11 : -4, 0); // its shadow on the ground, away from the sun and longer as it sinks
+      strip(ctx, side, '#0a103048', side < 0 && !climate.dull ? -22 - sun() * 11 : -4, 0); // its shadow on the ground, away from the sun and longer as it sinks
     }
     ctx.setTransform(...world);
     blob(ctx, '#00000030', [0, 26], [600, 26], [600, 34], [0, 34]);

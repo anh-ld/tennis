@@ -8,8 +8,10 @@ import { new_cup } from '../src/cup.js';
 import { create_game } from '../src/game.js';
 import { DEFAULTS } from '../src/settings.js';
 import { ROSTER } from '../src/players.js';
+import { this_scene } from '../src/screens/backdrop.js';
 import { ROOT } from '../src/screens/screens.js';
 import { seeded } from '../src/util.js';
+import { WEATHER } from '../src/match/weather.js';
 import { fake_canvas } from './canvas.mjs';
 
 const game = JSON.parse(readFileSync(new URL('../assets/game.json', import.meta.url)));
@@ -35,6 +37,19 @@ for (const [i, court] of Object.values(COURTS).entries()) test(`a match draws on
   watch(25, () => movie.step());
   movie.root.start_score();
   watch(500, () => movie.step());
+});
+
+test('every weather draws on every court, also in a replay', () => {
+  for (const kind of Object.keys(WEATHER)) for (const court of [COURTS.hard, COURTS.clay, COURTS.grass, COURTS.night]) {
+    const random = seeded(3), players = ROSTER.slice(0, 2).map((p) => ({ ...p, skills: p.sets[court.surface] }));
+    const { movie, step } = bot_match(game, { players, court, weather: { kind, kmh: 20, angle: 1 }, opponent: 'normal' }, { random, slowness: 8, app: { random } });
+    for (let i = 0; i < 90; i++) step();
+    movie.draw(page, 1.5, 250, 0, 0.5);
+    Object.assign(movie.root, { gpoint: [1, 0], point: [3, 0], play_winner: 0, play_result: 3 });
+    movie.root.start_score();
+    for (let i = 0; i < 40; i++) movie.step();
+    movie.draw(page, 1.5, 250, 0, 0.5);
+  }
 });
 
 test('a replay left to finish shows the charts', () => {
@@ -147,4 +162,22 @@ test('the bracket and the report show a long match with the games it took', () =
   const side = { winners: 0, aces: 0, faults: 0, fastest: 0 };
   root.report = { names: ['A', 'B'], won: true, score: [3, 0], you: side, them: side, headline: '', quip: '', place: '', news: [], others: [['C', 3, 'D']], winner: ROSTER[0], court: COURTS.hard };
   assert.match(show('news'), /5 - 3/);
+});
+
+test('the screens show the empty court of the title, painted once', () => {
+  const movie = create_game(game, { random: seeded(1), date: () => '2026-12-24' }), { root } = movie;
+  const walls = () => texts.filter((text) => text === 'ANH-LD').length;
+  const draw = () => movie.draw(page, 1.7, 250, 0);
+  const court = this_scene();
+  movie.act(() => root.gotoAndStop('settings'));
+  for (let i = 0; i < 12; i++) movie.step();
+  texts.length = 0;
+  draw();
+  assert.equal(walls(), 1);
+  assert.ok(!texts.includes('RALLY') && !texts.includes(court.players[0].name), 'no scoreboard');
+  movie.act(() => root.gotoAndStop('court'));
+  draw();
+  assert.equal(walls(), 1);
+  movie.act(() => root.gotoAndStop('title'));
+  assert.equal(this_scene(), court);
 });

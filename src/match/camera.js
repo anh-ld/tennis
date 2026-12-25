@@ -50,7 +50,7 @@ function lens({ from, to, zoom }, width, height) {
   };
 }
 
-export function create_camera({ court, signs, fans, fan_sheet }) {
+export function create_camera({ court, signs, climate = {}, fans, fan_sheet }) {
   const random = seeded(31);
   const [light, dark] = court.walls, [inside, outside] = turf_of(court);
   // The fans on a sheet of their own: small, so that they are out of focus, and paler than the players.
@@ -116,16 +116,22 @@ export function create_camera({ court, signs, fans, fan_sheet }) {
   const oval = (x, y, rx, ry, corners = 9) => Array.from({ length: corners }, (_, i) => [x + rx * Math.cos((i / corners) * 6.283), 0, y + ry * Math.sin((i / corners) * 6.283)]);
   const flat = (x1, y1, x2, y2) => [[x1, 0, y1], [x2, 0, y1], [x2, 0, y2], [x1, 0, y2]];
   function paint_ground(ctx, view) {
-    ctx.fillStyle = outside;
+    ctx.fillStyle = climate.cover === 'snow' ? '#e8f0fa' : outside;
     view.shape(ctx, flat(-SIDE, -END, SIDE, END));
+    ctx.fillStyle = outside;
+    if (climate.cover === 'snow') view.shape(ctx, flat(-COURT_W - 36, -COURT_H - 70, COURT_W + 36, COURT_H + 70)); // swept
     ctx.fillStyle = inside;
     view.shape(ctx, flat(-COURT_W, -COURT_H, COURT_W, COURT_H));
     for (const { x, y, long, wide, color } of patches) {
       ctx.fillStyle = color;
       view.shape(ctx, oval(x, y, wide, long));
     }
+    if (climate.cover === 'wet') for (const { x, y, wide } of patches.slice(0, 40)) {
+      ctx.fillStyle = '#d2e2f040';
+      view.shape(ctx, oval(x, y, wide * 8, wide * 6, 20));
+    }
     // The stand on the left keeps the sun off.
-    ctx.fillStyle = court.night ? '#00000000' : '#0a103030';
+    ctx.fillStyle = court.night || climate.dull ? '#00000000' : '#0a103030';
     view.shape(ctx, flat(-SIDE, -END, -SIDE + 60, END));
     ctx.fillStyle = '#ffffff';
     const w = LINE / 2;
@@ -189,7 +195,7 @@ export function create_camera({ court, signs, fans, fan_sheet }) {
     const foot = [(ROOM.side * size) / 100, (ROOM.above * size) / 100];
     close_up.width = Math.ceil(2 * foot[0]); // also wipes it
     close_up.height = Math.ceil(foot[1] + (ROOM.below * size) / 100);
-    paint_hero(close_up.getContext('2d'), ...foot, size, kit, { time, pose, yaw, pitch: Math.atan2(view.from[1] - TALL / 2, far), ground: inside });
+    paint_hero(close_up.getContext('2d'), ...foot, size, kit, { time, pose, yaw, pitch: Math.atan2(view.from[1] - TALL / 2, far), ground: inside, light: climate.light });
     ctx.drawImage(close_up, spot[0] - foot[0] * grown, spot[1] - foot[1] * grown, close_up.width * grown, close_up.height * grown);
   }
 
@@ -200,12 +206,17 @@ export function create_camera({ court, signs, fans, fan_sheet }) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     const sky = ctx.createLinearGradient(0, 0, 0, height * 0.6);
-    for (const [i, color] of (court.night ? ['#070b2a', '#27307a'] : ['#3d9df2', '#d4efff']).entries()) sky.addColorStop(i, color);
+    for (const [i, color] of (court.night ? ['#070b2a', '#27307a'] : climate.sky ?? ['#3d9df2', '#d4efff']).entries()) sky.addColorStop(i, color);
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, width, height);
     const depth = ([x, , y]) => Math.hypot(x - where.from[0], y - where.from[2]);
     for (const stand of stands.toSorted((a, b) => depth(b.place(0, 0, 0)) - depth(a.place(0, 0, 0)))) paint_stand(ctx, view, stand, cheer, time);
     paint_ground(ctx, view);
+    if (climate.grade) {
+      Object.assign(ctx, { globalCompositeOperation: 'multiply', fillStyle: climate.grade });
+      ctx.fillRect(0, 0, width, height);
+      ctx.globalCompositeOperation = 'source-over';
+    }
     for (const { x, y } of players) shade(ctx, view, x, y, 17, 0.34);
     if (ball.seen) shade(ctx, view, ball.x, ball.y, 5, 0.4);
     const things = [{ y: 0, paint: () => paint_net(ctx, view) }, ...players.map((player) => ({ y: player.y, paint: () => paint_player(ctx, view, player, time) }))];
