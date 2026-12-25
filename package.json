@@ -1,9 +1,14 @@
 {
-  "name": "tennis-html5",
+  "name": "tennis",
+  "author": {
+    "name": "Anh Le",
+    "url": "https://github.com/anh-ld"
+  },
   "private": true,
   "type": "module",
   "scripts": {
     "start": "bun serve.js",
+    "build": "rm -rf dist && bun build index.html --minify --outdir dist && cp -R assets dist/",
     "test": "bun test",
     "balance": "bun test/balance.mjs"
   }

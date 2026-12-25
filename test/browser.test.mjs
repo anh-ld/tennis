@@ -31,7 +31,7 @@ const WATCH = `<script>
 </script>`;
 
 // Opens a page made from html in Chrome, and gives what it reports.
-async function visit(html) {
+async function visit(html, root = ROOT) {
   const profile = mkdtempSync(join(tmpdir(), 'tennis-chrome-'));
   const { promise, resolve } = Promise.withResolvers();
   const server = Bun.serve({
@@ -45,7 +45,7 @@ async function visit(html) {
       }
       if (pathname === '/') return new Response(html, { headers: { 'Content-Type': 'text/html' } });
       if (pathname === '/favicon.ico') return new Response();
-      const file = Bun.file(ROOT + pathname);
+      const file = Bun.file(root + pathname);
       return (await file.exists()) ? new Response(file) : new Response('Not found', { status: 404 });
     },
   });
@@ -64,8 +64,8 @@ async function visit(html) {
 
 const options = { skip: !CHROME && 'Chrome is not installed', timeout: 30000 };
 
-test('the title draws in a real browser', options, async () => {
-  const page = await Bun.file(join(ROOT, 'index.html')).text();
+async function title_draws(root) {
+  const page = await Bun.file(join(root, 'index.html')).text();
   const seen = await visit(page.replace('<head>', `<head>${WATCH}<script>
     addEventListener('load', () => {
       let frames = 0;
@@ -77,11 +77,18 @@ test('the title draws in a real browser', options, async () => {
       };
       requestAnimationFrame(wait);
     });
-  </script>`));
+  </script>`), root);
   assert.deepEqual(seen.errors, []);
   assert.equal(seen.problem, '');
   assert.ok(seen.cards > 0, 'the players are drawn in 3D');
   assert.ok(seen.colors > 100, `${seen.colors} colors`);
+}
+
+test('the title draws in a real browser', options, () => title_draws(ROOT));
+
+test('the built game draws its title too', options, async () => {
+  assert.equal(await Bun.spawn(['bun', 'run', 'build'], { cwd: ROOT, stdout: 'ignore', stderr: 'ignore' }).exited, 0);
+  await title_draws(join(ROOT, 'dist'));
 });
 
 test('a match point replay draws in a real browser', options, async () => {

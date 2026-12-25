@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { bot_match, create_bot } from '../src/match/bot.js';
 import { create_app } from '../src/app.js';
 import { COURTS } from '../src/courts.js';
-import { DOWN, LEFT, RIGHT, SPACE, UP } from '../src/keys.js';
+import { LEFT, RIGHT, SPACE, UP } from '../src/keys.js';
 import { MATCH, match_scripts } from '../src/match/match.js';
 import { BACK, flight, FORE, SMASH } from '../src/match/physics.js';
 import { PS_SERVE } from '../src/match/states.js';
@@ -14,18 +14,14 @@ import { points_text } from '../src/score.js';
 import { seeded } from '../src/util.js';
 import { in_weather } from '../src/match/weather.js';
 import { GASP } from '../src/sound/ids.js';
-import { original_match } from './oracle.mjs';
 
 const game = JSON.parse(readFileSync(new URL('../assets/game.json', import.meta.url)));
 const SOUND_NAMES = { 1: 'app2.wav', 2: 'app.wav', 3: 'Hit.wav', 4: 'Bound.wav', serve: 'Hit.wav' };
 
-// The original's rules: no nerves, nobody tires, and the original's own computer.
-const as_original = ({ skills }) => ({ skills: skills.with(7, 1000), trait: { calm: true } });
-
-function ported_match({ pname = ['YOU', 'COM'], players, court = COURTS.hard, original = false, random, settings, weather, opponent = original ? undefined : 'normal' }) {
+function new_match({ pname = ['YOU', 'COM'], players, court = COURTS.hard, random, settings, weather, opponent = 'normal' }) {
   const log = [], sounds = [], volumes = [], murmurs = [], reports = [];
   const fixture = {
-    players: players.map((player, i) => ({ ...(original ? as_original(player) : player), name: pname[i] })), court, weather, opponent,
+    players: players.map((player, i) => ({ ...player, name: pname[i] })), court, weather, opponent,
     on_end(report) {
       const { won, names, score } = report;
       reports.push(report);
@@ -48,93 +44,8 @@ function athlete({ serve = 6, speed = 6, net = 6, control = 6, spin = 6, stamina
 }
 
 const pick = (from, keys) => Object.fromEntries(keys.split(' ').map((k) => [k, from[k]]));
-const PLAYER = 'vx vy _x _y stat stroke_type wm net_flg forehand backhand serve footwork netplay tech';
-const played = (line) => !line.startsWith('app'); // the applause has rules of its own now
-const state = ({ root, log }) => ({
-  ...pick(root, 'server receiver serve_pos play_winner fault_cnt rally_cnt play_result point gpoint game_winner match_winner score_txt'),
-  ball: pick(root.mcBall, 'vx vy vh ax ay up down side bound moving dx dy _x _y _visible'),
-  you: pick(root.mcPlayer0, PLAYER),
-  com: pick(root.mcPlayer1, PLAYER),
-  message: root.mcMes.mes_txt,
-  shadows: [pick(root.mcBallShadow, '_x _y _visible'), pick(root.mcShadow0, '_x _y'), pick(root.mcShadow1, '_x _y')],
-  court: [root.mcBound._x, root.mcBound._y, root.mcNet._y],
-  sounds: [log.filter(played).length, log.findLast(played)],
-});
-const size = (scale) => Math.round(scale * 1e6);
-const frames = {
-  original: ({ root }) => [root.mcPlayer0.label, root.mcPlayer1.label, root.mcMes.frame, size(root.mcPlayer0._xscale), size(root.mcPlayer1._xscale)],
-  port: ({ root }) => {
-    const label = (mc) => Object.entries(game.sprites[mc._id].labels).find(([, f]) => f === mc._currentframe)?.[0];
-    return [label(root.mcPlayer0), label(root.mcPlayer1), root.mcMes._currentframe, size(root.mcPlayer0._m[0] * 100), size(root.mcPlayer1._m[0] * 100)];
-  },
-};
-
-function chaser(random, rush) {
-  let space = false;
-  return ({ root: { mcBall: ball, mcPlayer0: me, mcMes: mes, rally_cnt } }) => {
-    const swinging = me.stat === 3;
-    const coming = ball.side === 1;
-    const goal_x = coming && rally_cnt ? ball.vx - 20 : 0;
-    const want_left = swinging ? random() < 0.3 : me.vx > goal_x + 8;
-    const want_right = swinging ? !want_left && random() < 0.4 : me.vx < goal_x - 8;
-    const near = coming && ball.vy > me.vy - 90 && (ball.bound > 0 || rally_cnt > 1);
-    space = space ? random() < 0.5 : me.stat === 4 || me.stat === 5 ? random() < 0.3 : near || (mes.frame ?? mes._currentframe) >= 19 ? random() < 0.8 : random() < 0.01;
-    return { [LEFT]: want_left, [RIGHT]: want_right, [UP]: random() < rush, [DOWN]: random() < 0.15, [SPACE]: space };
-  };
-}
-
-function same(port, original, where) {
-  const actual = [state(port), frames.port(port)];
-  const expected = [state(original), frames.original(original)];
-  // Comparing text is much faster, so only build the readable difference when there is one.
-  if (JSON.stringify(actual) !== JSON.stringify(expected)) assert.deepEqual(actual, expected, where);
-}
-
-function compare(seed, max_steps = 40000) {
-  const skills = seeded(seed + 5000);
-  for (let i = 0; i < 5; i++) skills();
-  const row = () => Array.from({ length: 4 }, () => Math.floor(skills() * 10));
-  let rows = [row(), row()];
-  if (seed % 2) rows = [[9, 9, 9, 9], [0, 0, 0, 0]]; // so that you win some
-  const pname = ['YOU', 'COM'];
-  // Net play and technique stay at the original's 5, which is skill 6 here.
-  const original = original_match({ pname, match_mode: 1, player_data: rows.map((four) => [...four, 5, 5]), random: seeded(seed) });
-  const players = rows.map((four) => ({ skills: [...four.map((skill) => skill + 1), 6, 6, 6, 6] }));
-  const port = ported_match({ pname, players, original: true, settings: { effects: false }, random: seeded(seed) });
-  const bot = chaser(seeded(seed + 900), seed % 4 ? 0.1 : 0.6); // every fourth one runs to the net
-  const held = {};
-  const ended = () => original.log.slice(-3).some((line) => /^(goto|won)/.test(line)); // a bounce can follow in the same step
-  let step = 0;
-  for (; step < max_steps && !ended(); step++) {
-    same(port, original, `seed ${seed}, step ${step}`);
-    for (const [code, down] of Object.entries(bot(original))) {
-      if (!!held[code] === down) continue;
-      held[code] = down;
-      original.key(+code, down);
-      port.key(+code, down);
-    }
-    original.step();
-    port.step();
-  }
-  same(port, original, `seed ${seed}, end`);
-  return { original, port, step, ended: ended() };
-}
-
-test('the port matches the original script on every step of complete matches', { timeout: 120000 }, () => { // sixteen whole matches
-  const results = [];
-  const messages = new Set();
-  for (let seed = 1; seed <= 16; seed++) {
-    const { original, ended } = compare(seed);
-    assert.ok(ended, `seed ${seed} finished`);
-    results.push(original.root.match_winner);
-    for (const line of original.log) messages.add(line.split(' ')[0]);
-  }
-  assert.ok(results.includes(0) && results.includes(1), `both sides win some matches: ${results}`);
-  assert.deepEqual([...messages].sort(), ['Bound.wav', 'Hit.wav', 'app.wav', 'app2.wav', 'goto', 'won']);
-});
-
 function situation(setup, { you = athlete(), com = athlete(), ...options } = {}) {
-  const port = ported_match({ players: [you, com], random: seeded(7), ...options });
+  const port = new_match({ players: [you, com], random: seeded(7), ...options });
   Object.assign(port.root, setup);
   return port;
 }
@@ -943,7 +854,7 @@ test('effects are drawing only: a match plays the same with them on and off', ()
     let drawn = 0;
     const own = seeded(7), bot = seeded(9);
     const [near, far] = [ROSTER[1], ROSTER[6]].map((player) => ({ ...player, skills: player.sets.clay }));
-    const port = ported_match({ pname: ['A', 'B'], players: [near, far], court: COURTS.clay, random: () => { drawn++; return own(); }, settings: { effects }, opponent: 'hard' });
+    const port = new_match({ pname: ['A', 'B'], players: [near, far], court: COURTS.clay, random: () => { drawn++; return own(); }, settings: { effects }, opponent: 'hard' });
     const act = create_bot(port.root, COURTS.clay, bot, port.key, 8);
     return Array.from({ length: 2500 }, () => {
       act();

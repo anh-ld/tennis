@@ -1,6 +1,6 @@
 // The rules of a match, the computer player and what the keys do. It only tells what happens: how that looks and sounds
 // is for the others in this folder.
-// Ported function by function from the original (reference/scripts/282-frame_1.as), quirks included.
+// Ported function by function from the original Flash game, quirks included.
 // State lives on the clip `t`, as it did in Flash.
 import { DOWN, LEFT, RIGHT, SPACE, UP } from '../keys.js';
 import { game_point, match_over } from '../score.js';

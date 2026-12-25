@@ -76,14 +76,20 @@ The rules of a match know nothing of the picture or the sound: they tell what ha
 
 `src/movie.js` draws the converted Flash timelines, so it should rarely need a change.
 
+## Build
+
+```sh
+bun run build
+```
+
+This puts the finished game into `dist/`: the page, one minified script and the assets. Any static file server can serve it.
+
 ## Test
 
 ```sh
 bun test
 bun run balance
 ```
-
-`test/match.test.mjs` plays full matches next to the original script (`reference/scripts/`) and fails at the first difference. That comparison runs on the hard court with neutral net play, control, spin and stamina, and without tiredness, nerves and the new computer player, so it guards the original's physics and scoring while the new features stay free to change.
 
 `test/browser.test.mjs` draws the title and a match point replay in a real Chrome, without a window, because the other tests draw on a fake graphics card. It is skipped where Chrome is not installed.
 
