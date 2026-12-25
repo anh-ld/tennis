@@ -987,3 +987,22 @@ test('a swing shows from its start where the shot will go, yours by the arrows a
   }
   assert.ok(all > 60 && same > 0.85 * all, `${same} of ${all}`);
 });
+
+test('Up is a lob over a computer at the net, deep and out of its reach, and a normal deep shot at any other time', () => {
+  const shot = ({ com = -150, keys = [UP], x = 20, rally_cnt = 2 } = {}) => {
+    const port = situation({}, {});
+    Object.assign(port.root, { rally_cnt, play_result: 0 });
+    Object.assign(port.root.mcPlayer1, { vx: 0, vy: com });
+    Object.assign(port.root.mcPlayer0, { stat: 3, cnt: 2, stroke_type: FORE, hit_x1: -10, hit_x2: 60, hit_y1: -120, hit_y2: 80, vx: 0, vy: 340 });
+    Object.assign(port.root.mcBall, { moving: 1, side: 1, bound: 1, lift: 1, vx: x, vy: 320, vh: 40, ax: 0, ay: 0, up: 0, down: 0 });
+    keys.forEach((key) => port.key(key, true));
+    port.step();
+    const { mcBall } = port.root, path = flight({ ...mcBall }, COURTS.hard);
+    return { speed: speed(mcBall), over: path.find(({ vy }) => vy < com).vh, lands: path.find(({ bounce }) => bounce), to: mcBall.dx };
+  };
+  const lob = shot(), deep = shot({ com: -380 });
+  assert.ok(lob.speed < 0.65 * deep.speed, `${lob.speed} ${deep.speed}`);
+  assert.ok(lob.over > 120 && lob.lands.vy < -270, JSON.stringify(lob));
+  assert.ok(shot({ keys: [UP, LEFT] }).to < -50 && shot({ keys: [UP, RIGHT] }).to > 50);
+  for (const keys of [[], [LEFT], [RIGHT]]) assert.ok(shot({ keys }).speed > 0.9 * shot({ keys, com: -380 }).speed); // to pass it
+});

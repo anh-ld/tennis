@@ -16,6 +16,9 @@ import {
 const SPREAD_PER_CONTROL = 0.12;
 const REACH_PER_NET = 3, POWER_PER_NET = 0.03;
 const TIRED_PER_SHOT = 0.02, TIRED_FLOOR = 0.7; // running lost per shot once a rally is longer than the stamina
+const LOB = 0.55; // how fast your lob is, next to a normal shot
+const LOB_OVER = 250; // how near the net the computer must be for it
+const TURN = 14; // steps the computer needs to turn round and run back after a lob
 const SAVED = 0.45; // the speed a shot loses in a save at full stretch
 const NERVES = 1.25; // the server's spread on a break point
 
@@ -57,6 +60,7 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
   let pad_vart, pad_hori, pad_trig;
   let expected = false; // the computer saw your last shot coming
   let leaving = false; // your ball is going out, so it lets it go
+  let lobbed = false; // your last shot was a lob
   let running = 0, last_x = 0; // which way you run
 
   players.forEach((mc, i) => prepare_player(mc, who[i], more_stamina));
@@ -263,7 +267,9 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
     const cx = Math.sign(pad_hori) + 1;
     const cy = Math.sign(pad_vart) + 1;
     const [x, y] = land_in(cx, cy, spread_of(0));
-    start_move_ball(x, y, 0);
+    // A deep shot goes high over a computer that has come to the net.
+    lobbed = !!brain && t.rally_cnt > 0 && players[0].stroke_type !== SMASH && pad_vart < 0 && players[1].vy > -LOB_OVER;
+    start_move_ball(x, y, 0, lobbed ? LOB : 1);
   }
 
   function start_wait(pn) {
@@ -323,7 +329,7 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
       case PS_FREEZE:
         mc.cnt++;
         if (brain) {
-          if (mc.cnt > brain.react - (expected ? 4 : 0)) chase_ball();
+          if (mc.cnt > brain.react - (expected ? 4 : 0) + (lobbed ? TURN : 0)) chase_ball();
         } else if (mc.cnt > 10) {
           if (mc.vy > mcBall.dy) {
             mc.dest_x = (mcBall.ax / mcBall.ay) * (mc.vy - mcBall.vy) + mcBall.vx;
