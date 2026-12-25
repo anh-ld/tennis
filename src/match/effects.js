@@ -15,6 +15,7 @@ const CHALK = () => '#ffffff';
 const DOTS = 9, DOTS_A_STEP = 3; // so close that they join up
 const BRUSH = 7, SHAKE = 24; // how closely over the net a ball makes it shake, and for how many steps
 const SEEN = 18; // steps of the mark over the computer's head that says it saw your shot coming
+const JOLT = 9; // steps that a smash shakes the picture
 const SAVE = 5; // the step of a stroke at which a player at full stretch slides or lands
 
 const hide_drawing = (clip) => { for (const child of clip._children.values()) child._visible = false; };
@@ -49,6 +50,8 @@ export function create_effects(t, court, played, cast, light) {
   const dust = () => court.dust;
   const path = []; // where the ball was drawn in the last steps, newest first
   let shaking = 0, was_vy = 0;
+  let jolt = 0;
+  t.jolt = () => jolt / JOLT;
   let saw = 0; // steps left of that mark
   let waiting = 0; // steps the server has bounced the ball
 
@@ -106,6 +109,7 @@ export function create_effects(t, court, played, cast, light) {
   return {
     struck({ side }) {
       const smash = players[side].stroke_type === SMASH;
+      if (smash && t.rally_cnt > 1) jolt = JOLT; // not a serve, which is struck in the same way
       const { motion } = players[side], saved = !smash && motion?.met && how_far(motion) > 0.5;
       burst(mcSpark, mcBall, smash ? 160 : saved ? 65 : 100);
       mcTrail.tint = smash ? HOT : mcBall.spin >= MUCH_SPIN ? SPINNING : null;
@@ -123,7 +127,10 @@ export function create_effects(t, court, played, cast, light) {
       saw = Math.max(0, saw - 1);
       waiting = players[t.server].stat === PS_SERVE ? waiting + 1 : 0;
     },
-    step: draw_trail,
+    step() {
+      jolt = Math.max(0, jolt - 1);
+      draw_trail();
+    },
     paint(ctx, world) {
       bounce_before_serve(ctx, world);
       if (!saw) return;

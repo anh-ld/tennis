@@ -36,7 +36,7 @@ export function create_picture(t, app, { players: who, court, weather, city }, p
   const board = create_scoreboard(t, settings);
   const reasons = create_reasons(t);
   const sky = weather && create_sky(weather, effects);
-  const tv = effects ? create_tv(t, figures, () => create_camera({ court, signs, fans: stadium.fans, fan_sheet: stadium.fan_sheet })) : NO_TV;
+  const tv = effects ? create_tv(t, who, figures, () => create_camera({ court, signs, fans: stadium.fans, fan_sheet: stadium.fan_sheet })) : NO_TV;
   const extras = effects ? create_effects(t, court, played, cast, { soft, sun }) : null;
   const marks = effects ? create_marks(t, court) : null;
   const feelings = effects ? create_celebrations(t, who, tv) : null;

@@ -13,7 +13,7 @@ import { ROSTER } from '../src/players.js';
 import { points_text } from '../src/score.js';
 import { seeded } from '../src/util.js';
 import { in_weather } from '../src/match/weather.js';
-import { GASP } from '../src/sound/ids.js';
+import { BREATH_MAN, BREATH_WOMAN, GASP, SQUEAK } from '../src/sound/ids.js';
 
 const game = JSON.parse(readFileSync(new URL('../assets/game.json', import.meta.url)));
 const SOUND_NAMES = { 1: 'app2.wav', 2: 'app.wav', 3: 'Hit.wav', 4: 'Bound.wav', serve: 'Hit.wav' };
@@ -794,6 +794,51 @@ test('Space during any angle of the match point replay shows the end of the matc
     press_space(port);
     assert.deepEqual([root.match_winner, root.mcPlayer0._visible, root.mcPlayer1._visible], [0, true, true], `at ${part}`);
   }
+});
+
+test('after the replay the winner is seen from near by, and then the charts', () => {
+  const { from, length } = replay_of([1, 0]), port = game_won([1, 0]), { root } = port;
+  run(port, from + length - 1);
+  assert.equal(root.mcPlayer0._visible, false, 'the winner is still shown');
+  port.step();
+  assert.equal(root.mcPlayer0._visible, true);
+  assert.ok(length > 66 + 20, String(length));
+  const skipped = game_won([1, 0]);
+  run(skipped, from + length - 30); // while the winner is shown
+  press_space(skipped);
+  assert.deepEqual([skipped.root.server, skipped.root.mcPlayer0._visible], [0, true], 'Space goes to the charts');
+});
+
+test('at match point you are heard breathing before the serve, and the shoes on a hard court', () => {
+  const heard = (games, court, you = athlete()) => {
+    const port = situation({ gpoint: games, point: [3, 0] }, { court, you });
+    run(port, 100);
+    const breaths = port.sounds.filter((id) => id === BREATH_MAN || id === BREATH_WOMAN).length;
+    Object.assign(port.root, { rally_cnt: 2 });
+    Object.assign(port.root.mcPlayer0, { stat: 1 });
+    Object.assign(port.root.mcBall, { moving: 0 });
+    port.key(RIGHT, true);
+    run(port, 5);
+    port.key(RIGHT, false);
+    run(port, 5);
+    return [breaths > 0, port.sounds.includes(SQUEAK)];
+  };
+  assert.deepEqual(heard([2, 0], COURTS.hard), [true, true]);
+  assert.deepEqual(heard([2, 0], COURTS.clay), [true, false]);
+  assert.deepEqual(heard([1, 0], COURTS.hard), [false, false]);
+});
+
+test('a smash shakes the picture for a moment, and a serve does not', () => {
+  const jolt = (stroke_type, rally_cnt) => {
+    const port = situation({ rally_cnt });
+    Object.assign(port.root.mcPlayer0, { stat: 3, cnt: 2, stroke_type, hit_x1: -10, hit_x2: 60, hit_y1: -120, hit_y2: 80, vx: 0, vy: 340 });
+    Object.assign(port.root.mcBall, { moving: 1, side: 1, bound: 0, vx: 20, vy: 320, vh: 40, ax: 0, ay: 0, up: 0, down: 0 });
+    port.step();
+    const now = port.root.jolt();
+    run(port, 12);
+    return [now > 0, port.root.jolt()];
+  };
+  assert.deepEqual([jolt(3, 2), jolt(1, 2), jolt(3, 0)], [[true, 0], [false, 0], [false, 0]]);
 });
 
 // The loudness of the crowd's murmur at a score.

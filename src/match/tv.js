@@ -1,6 +1,6 @@
-// The television: after a game it shows the last point again, and then the charts of the match.
+// The television: after a game it shows the last point again, the winner from near by, and then the charts of the match.
 import { gaze_at } from '../figure/poses.js';
-import { board, cell, disc, dots, line, ORANGE, write, YELLOW } from '../ink.js';
+import { board, cell, disc, dots, lettering, line, ORANGE, start, write, YELLOW } from '../ink.js';
 import { match_over } from '../score.js';
 import { clamp, mix } from '../util.js';
 import { COURT_H, COURT_W, SERVE_H } from './physics.js';
@@ -11,6 +11,7 @@ const GUARD = 20; // steps of a replay in which Space does nothing, as it was me
 const SLOW = 0.5, SLOWEST = 0.16; // steps of the point shown in one step of the replay, and around the last hit
 const CLOSE = 3; // how many steps before and after the last hit are the slowest
 const TRAIL = 7;
+const WINNER = 66; // steps that the winner is shown, long enough for every celebration of src/figure/poses.js
 
 // Which part of a film to show, from which place. A match point is seen again from two more.
 // Each cut is { angle, start, end, slow }, with the winner's last hit at the step `last` of the film.
@@ -32,17 +33,18 @@ export function place(angle, { hitter, ball, way, back = 0 }) {
   if (angle === 'behind') return { from: [hitter.x + side * 62, 58, way * Math.min(590, Math.max(Math.abs(hitter.y), back) + 165)], to: [mix(hitter.x, ball.x, 0.6), 30, way * 60], zoom: 0.95 };
   if (angle === 'facing') return { from: [hitter.x * 0.5 - 50 * side, 58, -way * 45], to: [hitter.x + clamp((ball.x - hitter.x) * 0.5, -45, 45), 28 + Math.min(30, ball.h * 0.3), hitter.y], zoom: 1.7 };
   if (angle === 'close') return { from: [hitter.x + side * 95, 20, way * (Math.abs(hitter.y) - 120)], to: [hitter.x - side * 8, 34, hitter.y], zoom: 1.05 };
+  if (angle === 'winner') return { from: [hitter.x - side * 45, 50, hitter.y - way * 150], to: [hitter.x, 40, hitter.y], zoom: 1.15 };
   return { from: [290, 62, way * -30], to: [ball.x * 0.7, 20 + ball.h * 0.5, ball.y * 0.85], zoom: 1.05 };
 }
 
 // make_camera gives the painter of src/match/camera.js, called once it is needed.
-export function create_tv(t, figures, make_camera) {
+export function create_tv(t, who, figures, make_camera) {
   const { mcBall, mcBallShadow } = t;
   const players = [t.mcPlayer0, t.mcPlayer1];
   const shots = []; // where each shot of the match came down: { x, y, side }
   const momentum = [0]; // points won minus points lost, after each point
   let film = [], plan = null, cut = 0, camera = null;
-  let at = 0, before = 0, waited = 0, shown = 0, clock = 0, state = 'live'; // live, wait, replay, charts
+  let at = 0, before = 0, waited = 0, shown = 0, clock = 0, state = 'live'; // live, wait, replay, winner, charts
 
   const shoot = () => ({
     ball: { x: mcBall.vx, y: mcBall.vy, h: Math.max(0, mcBall.vh), seen: mcBall._visible }, count: t.rally_cnt, side: mcBall.side, result: t.play_result,
@@ -86,6 +88,16 @@ export function create_tv(t, figures, make_camera) {
     camera(ctx, shot, { ball: { ...ball, trail }, players: cast, cheer: now.result ? 1 : 0, time: clock + part });
   }
 
+  // The celebration goes by its own time, which starts with its first picture. By the net there is no room for the camera.
+  function draw_winner(ctx, part) {
+    const way = (i) => (i ? -1 : 1), { game_winner } = t;
+    const cast = players.map((mc, i) => {
+      const { pose, kit } = figures[i].filmed({ plain: i === game_winner ? who[i].look?.cheer ?? 'fist' : 'lose', frame: 1 });
+      return { x: mc.vx, y: way(i) * Math.max(200, Math.abs(mc.vy)), near: i === 0, hand: mc.hand, kit, swoosh: null, pose: { ...pose, gaze: 0 } };
+    });
+    camera(ctx, place('winner', { hitter: cast[game_winner], way: way(game_winner) }), { ball: { seen: false }, players: cast, cheer: 1, time: clock + part });
+  }
+
   const hide = (hidden) => [...players, t.mcShadow0, t.mcShadow1, mcBall, mcBallShadow].forEach((clip) => { clip._visible = !hidden; });
 
   function show_charts() {
@@ -107,8 +119,8 @@ export function create_tv(t, figures, make_camera) {
   const won_by = (side) => momentum.push(momentum.at(-1) + (side === 0 ? 1 : -1));
 
   return {
-    on: () => state === 'replay' || state === 'charts',
-    replaying: () => state === 'replay',
+    on: () => state === 'replay' || state === 'winner' || state === 'charts',
+    replaying: () => state === 'replay' || state === 'winner',
     bounced() {
       if (mcBall.bound === 1 && !t.play_result) shots.push({ x: mcBall.vx, y: mcBall.vy, side: mcBall.side });
     },
@@ -119,7 +131,7 @@ export function create_tv(t, figures, make_camera) {
     },
     // Space starts a replay that waits, and skips one that plays. Only from the charts does it go on to the next game.
     takes_space() {
-      if (state === 'replay' && shown >= GUARD) {
+      if (state === 'winner' || (state === 'replay' && shown >= GUARD)) {
         show_charts();
         return true;
       }
@@ -147,12 +159,21 @@ export function create_tv(t, figures, make_camera) {
           before = at = plan.cuts[cut].start;
           return;
         }
-        show_charts();
-      }
+        state = 'winner';
+        shown = 0;
+      } else if (state === 'winner' && ++shown > WINNER) show_charts();
     },
     paint(ctx, world, part = 1) {
       if (state !== 'live') camera ??= make_camera(); // while waiting, as the replay must not start with a pause
-      if (state !== 'replay' && state !== 'charts') return;
+      if (state === 'live' || state === 'wait') return;
+      if (state === 'winner') {
+        draw_winner(ctx, part);
+        start(ctx, world);
+        lettering(ctx, [{ c: t.pname[t.game_winner], x: 300, y: 540 }], 52);
+        cell(ctx, 484, 71, 80, 19);
+        write(ctx, 'Space: skip', 524, 84, { size: 11, align: 'center' });
+        return;
+      }
       if (state === 'replay') {
         draw_replay(ctx, part);
         ctx.setTransform(...world);
@@ -165,22 +186,26 @@ export function create_tv(t, figures, make_camera) {
       }
       ctx.setTransform(...world);
       ctx.globalAlpha = 1;
-      // On the loser's side of the court, so that the winner's celebration stays in view.
-      const top = t.game_winner === 0 ? 65 : 410;
-      board(ctx, 45, top, 510, 76);
-      draw_shots(ctx, 57, top + 18);
-      draw_momentum(ctx, 262, top + 18);
+      // Beside the score, so that both players stay in view.
+      draw_shots(ctx, 14);
+      draw_momentum(ctx, 464);
     },
   };
 
-  // The court lying on its side, you on the left.
-  function draw_shots(ctx, x, y) {
-    const [w, h] = [190, 50];
-    write(ctx, 'SHOT MAP', x, y - 6, { size: 10.5 });
-    write(ctx, 'YOU', x + 118, y - 6, { size: 10.5, color: YELLOW });
-    write(ctx, 'THEM', x + 152, y - 6, { size: 10.5, color: ORANGE });
-    cell(ctx, x, y, w, h);
-    const place = (vx, vy) => [x + w / 2 - (vy / COURT_H) * (w / 2 - 14), y + h / 2 + (vx / COURT_W) * (h / 2 - 7)];
+  // The frame of a chart. Gives the place inside it: [x, y, w, h].
+  function chart(ctx, x, name) {
+    board(ctx, x, 194, 122, 170);
+    write(ctx, name, x + 10, 211, { size: 10.5 });
+    cell(ctx, x + 10, 218, 102, 122);
+    return [x + 10, 218, 102, 122];
+  }
+
+  // The court with you at the bottom.
+  function draw_shots(ctx, left) {
+    const [x, y, w, h] = chart(ctx, left, 'SHOT MAP');
+    write(ctx, 'YOU', x, y + h + 15, { size: 10.5, color: YELLOW });
+    write(ctx, 'THEM', x + w, y + h + 15, { size: 10.5, color: ORANGE, align: 'right' });
+    const place = (vx, vy) => [x + w / 2 + (vx / COURT_W) * 28, y + h / 2 + (vy / COURT_H) * 48];
     Object.assign(ctx, { strokeStyle: '#ffffff88', lineWidth: 1 });
     ctx.beginPath();
     for (const [a, b] of [...[-COURT_H, COURT_H, 0, -SERVE_H, SERVE_H].map((y) => [[-COURT_W, y], [COURT_W, y]]), ...[-COURT_W, COURT_W].map((x) => [[x, -COURT_H], [x, COURT_H]]), [[0, -SERVE_H], [0, SERVE_H]]]) {
@@ -193,10 +218,8 @@ export function create_tv(t, figures, make_camera) {
     }
   }
 
-  function draw_momentum(ctx, x, y) {
-    const [w, h] = [281, 50];
-    write(ctx, 'MOMENTUM', x, y - 6, { size: 10.5 });
-    cell(ctx, x, y, w, h);
+  function draw_momentum(ctx, left) {
+    const [x, y, w, h] = chart(ctx, left, 'MOMENTUM');
     dots(ctx, t.pname[0], x + 6, y + 13, { size: 12 });
     dots(ctx, t.pname[1], x + 6, y + h - 5, { size: 12, color: ORANGE });
     const most = Math.max(4, ...momentum.map(Math.abs));
