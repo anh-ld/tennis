@@ -1,0 +1,12 @@
+import { new_career } from './career.js';
+import { DEFAULTS } from './settings.js';
+
+export const today = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+// What the screens and the match need from outside, in silence and with nothing saved unless the page gives more:
+// on_sound(id, { loops, stop, volume, pan, rate }) plays or stops a sound, on_murmur(level) is how loud the fans are, on_mood(name) the
+// music made in code and on_fanfare() one more tune over it, on_say(text) the umpire's voice, and on_settings() and on_career() say that these have changed.
+export const create_app = (given) => ({
+  settings: { ...DEFAULTS }, career: new_career(), random: Math.random, date: today,
+  on_sound() {}, on_murmur() {}, on_mood() {}, on_fanfare() {}, on_say() {}, on_settings() {}, on_career() {}, ...given,
+});

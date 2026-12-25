@@ -1,22 +1,26 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, test } from 'node:test';
-import { Movie } from '../src/player.js';
+import { Movie } from '../src/movie.js';
 
 const game = JSON.parse(readFileSync(new URL('../assets/game.json', import.meta.url)));
 
 // The page, as far as src/main.js needs it. on holds its listeners, and log what reaches the game.
-const on = {}, frames = [], log = [];
+const on = {}, frames = [], log = [], said = [], saved = [];
 const element = (name) => ({ style: {}, hidden: true, blur() {}, getContext: () => ({}), addEventListener: (event, listener) => { on[`${name} ${event}`] = listener; } });
-const canvas = element('canvas'), problem = element('p'), leave = element('leave'), fullscreen = element('fullscreen'), info = element('info'), about = element('about');
-let broken = false;
+const NAMES = { canvas: 'canvas', '[role=alert]': 'p', '#leave': 'leave', '#fullscreen': 'fullscreen', '#info': 'info', '#about': 'about' };
+const elements = Object.fromEntries(Object.entries(NAMES).map(([selector, name]) => [selector, element(name)]));
+const problem = elements['[role=alert]'], leave = elements['#leave'];
+let broken = false, movie;
 const page = {
-  document: { querySelector: (name) => ({ '[role=alert]': problem, '#about': about })[name] ?? canvas, querySelectorAll: () => [leave, fullscreen, info], fonts: { add() {} } },
-  FontFace: class { load() { return this; } }, innerWidth: 600, innerHeight: 600, devicePixelRatio: 1, localStorage: { getItem: () => null, setItem() {} },
+  document: { querySelector: (selector) => elements[selector], querySelectorAll: () => ['#leave', '#fullscreen', '#info'].map((id) => elements[id]), fonts: { add() {} } },
+  FontFace: class { load() { return this; } }, innerWidth: 600, innerHeight: 600, devicePixelRatio: 1, localStorage: { getItem: () => null, setItem: (name) => saved.push(name) },
   fetch: async () => ({ ok: true, json: async () => game, arrayBuffer: async () => new ArrayBuffer(0) }),
   addEventListener: (event, listener) => { on[event] = listener; }, requestAnimationFrame: (frame) => frames.push(frame),
+  setTimeout() {}, // which starts the sound
+  speechSynthesis: { getVoices: () => [{ localService: true, lang: 'en-GB', name: 'Daniel' }], speak: ({ text }) => said.push(text), cancel() {} }, SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } },
 };
-const methods = { keyDown: (code) => log.push(`+${code}`), keyUp: (code) => log.push(`-${code}`), draw: () => { if (broken) throw new Error('no picture'); log.push('draw'); } };
+const methods = { key_down: (code) => log.push(`+${code}`), key_up: (code) => log.push(`-${code}`), draw() { movie = this; if (broken) throw new Error('no picture'); log.push('draw'); } };
 const swap = (target, parts) => {
   const before = Object.fromEntries(Object.keys(parts).map((name) => [name, target[name]]));
   Object.assign(target, parts);
@@ -26,6 +30,13 @@ swap(globalThis, page);
 swap(Movie.prototype, methods);
 await import('../src/main.js');
 
+// The browser's next picture, 40 ms after the last.
+let now = 0;
+const picture = () => {
+  now += 40;
+  for (const frame of frames.splice(0)) frame(now);
+};
+picture();
 const key = (code, more) => ({ code, preventDefault() {}, ...more });
 
 test('a key let go anywhere is let go in the game, and shortcuts are not for it', () => {
@@ -59,6 +70,34 @@ test('while the window about the game is open, held keys are let go and the game
   assert.deepEqual(log, ['+32', '-32']);
 });
 
+test('the game stands still while the window about it is open', () => {
+  const drawn = () => {
+    log.length = 0;
+    picture();
+    return log.includes('draw');
+  };
+  assert.ok(drawn());
+  on['about toggle']({ newState: 'open' });
+  assert.ok(!drawn());
+  on['about toggle']({ newState: 'closed' });
+  assert.ok(drawn());
+});
+
+test('settings and career are saved when they change', () => {
+  saved.length = 0;
+  movie.app.on_settings();
+  movie.app.on_career();
+  assert.equal(new Set(saved).size, 2);
+});
+
+test('the umpire is silent when switched off', () => {
+  movie.app.on_say('Out');
+  movie.app.settings.umpire = false;
+  movie.app.on_say('Fault');
+  movie.app.settings.umpire = true;
+  assert.deepEqual(said, ['Out']);
+});
+
 test('pressing a button of the page does not focus it', () => {
   for (const name of ['leave', 'fullscreen', 'info']) {
     let stopped = false;
@@ -70,28 +109,22 @@ test('pressing a button of the page does not focus it', () => {
 test('an error while drawing is shown on the page, and the game goes on', () => {
   const { error } = console;
   console.error = () => {};
-  const next = (now) => {
-    const asked = frames.length;
-    frames.at(-2)(now); // the last one starts the sound
-    assert.ok(frames.length > asked, 'asks for the next frame');
-  };
   broken = true;
-  next(0);
+  picture();
   assert.deepEqual([problem.hidden, problem.textContent], [false, 'no picture']);
   broken = false;
-  frames.at(-1)(100);
+  picture();
   assert.equal(problem.hidden, true);
   console.error = error;
 });
 
-test('the secret word on the title reaches the crowd, and other words do not', () => {
+test('the secret word is recognised, and other words are not', () => {
   let told = 0;
-  const type = (word) => { for (const letter of word) on.keydown(key(`Key${letter.toUpperCase()}`, { key: letter })); };
-  const { act } = Movie.prototype;
-  Movie.prototype.act = () => told++;
+  const { secret } = movie, type = (word) => { for (const letter of word) on.keydown(key(`Key${letter.toUpperCase()}`, { key: letter })); };
+  movie.secret = () => told++;
   type('anhle');
   assert.equal(told, 0);
   type('xAnhld');
-  Movie.prototype.act = act;
+  movie.secret = secret;
   assert.equal(told, 1);
 });

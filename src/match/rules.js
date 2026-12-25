@@ -1,0 +1,585 @@
+// The rules of a match, the computer player and what the keys do. It only tells what happens: how that looks and sounds
+// is for the others in this folder.
+// Ported function by function from the original (reference/scripts/282-frame_1.as), quirks included.
+// State lives on the clip `t`, as it did in Flash.
+import { DOWN, LEFT, RIGHT, SPACE, UP } from '../keys.js';
+import { game_point, match_over } from '../score.js';
+import { create_brain } from './brain.js';
+import {
+  airborne_at_hit, BACK, COURT_H, COURT_W, FORE, HIT_Y1, HIT_Y2, launch, meets, move, NEUTRAL, SERVE_H, service_half, SMASH, stroke_at, SWING, target_area,
+} from './physics.js';
+import { NET_Y, place_ball, place_player } from './stage.js';
+import {
+  PS_AFTER, PS_FREEZE, PS_SERVE, PS_STROKE, PS_TOSS, PS_WAIT, RESULT_FAULT, RESULT_MISS, RESULT_OUT, RESULT_VOLLEY,
+} from './states.js';
+
+// A neutral skill changes nothing, so a neutral match repeats the original's arithmetic.
+const SPREAD_PER_CONTROL = 0.12;
+const REACH_PER_NET = 3, POWER_PER_NET = 0.03;
+const TIRED_PER_SHOT = 0.02, TIRED_FLOOR = 0.7; // running lost per shot once a rally is longer than the stamina
+const NERVES = 1.25; // the server's spread on a break point
+
+const TOSS_H = 50;
+const WM_WAIT = 1, WM_MOVE = 2; // the computer standing or running
+
+// skills are eight numbers, from 1 to 10. The original's ran from 0 to 9.
+function prepare_player(mc, { skills, trait = {}, left, look }, more_stamina) {
+  const [forehand, backhand, serve, speed, net, control, spin, stamina] = skills;
+  Object.assign(mc, {
+    trait, hand: left ? -1 : 1, build: look?.build ?? [1, 1],
+    forehand: 20 + (forehand - 1),
+    backhand: 20 + 0.5 * (backhand - 1),
+    serve: 30 + 3 * (serve - 1),
+    footwork: 6 + 0.3 * (speed - 1),
+    netplay: net - 1,
+    tech: control - 1,
+    reach: REACH_PER_NET * (net - NEUTRAL),
+    volley: 1 + POWER_PER_NET * (net - NEUTRAL),
+    spread: 1 + SPREAD_PER_CONTROL * (NEUTRAL - control),
+    spin,
+    stamina: stamina + more_stamina,
+  });
+  mc.as_forehand = (20 + (backhand - 1)) / mc.backhand; // what counting it like a forehand would add
+}
+
+// players, opponent and memory are the fixture's (src/match/match.js). court is the court as it plays in the weather, run a factor
+// on the running speed, and more_stamina is added to both players'. held() says whether a replay holds the match still.
+// tell(event, ...) is called with
+//   new_point; struck, { side, speed }; whiffed: you swung and hit nothing; expected: the computer saw your shot coming; bounced;
+//   result, res: a ball decided it, before anyone gets the point; point, game: the winner has got it; match_over;
+//   before_step; moved: the match has gone on by a step; step: a step is over, also one that was held.
+export function create_rules(t, { players: who, court, run, more_stamina, opponent, memory }, { random, tell, held, on_end }) {
+  const { mcBall, mcBallShadow, mcBound, mcMes } = t;
+  const players = [t.mcPlayer0, t.mcPlayer1];
+  const shadows = [t.mcShadow0, t.mcShadow1];
+  const calm = { ...court, wind: null };
+  const keydata = {};
+  let pad_vart, pad_hori, pad_trig;
+  let expected = false; // the computer saw your last shot coming
+  let leaving = false; // your ball is going out, so it lets it go
+  let running = 0, last_x = 0; // which way you run
+
+  players.forEach((mc, i) => prepare_player(mc, who[i], more_stamina));
+  const brain = opponent && create_brain({ opponent, style: who[1].style, court, random, memory });
+  t.pname = who.map(({ name }) => name);
+  t.server = 0;
+  t.receiver = 1;
+  t.gpoint = [0, 0];
+
+  function init_game() {
+    t.between_games = false;
+    t.serve_pos = 1;
+    t.play_winner = -1;
+    t.fault_cnt = 0;
+    t.point = [0, 0];
+    t.score_txt = `${t.pname[t.server]} 0 - 0 ${t.pname[t.receiver]}`;
+    init_play();
+  }
+
+  function init_play() {
+    tell('new_point');
+    t.rally_cnt = 0;
+    t.play_result = 0;
+    mcMes.gotoAndStop('inplay');
+    for (let i = 0; i < 2; i++) {
+      const mc = players[i];
+      mc.vy = COURT_H + 20;
+      if (i === 1) mc.vy *= -1;
+      if (t.server === i) {
+        mc.vx = t.serve_pos * 20;
+        start_serve(i);
+      } else {
+        mc.vx = (t.serve_pos * -COURT_W * 2) / 3;
+        mc.stat = PS_WAIT;
+        mc.gotoAndStop('wait');
+        mc.wm = WM_WAIT;
+      }
+      if (t.server === 1) mc.vx *= -1;
+      player_position(i);
+      mc.net_flg = 0;
+    }
+    if (brain && t.server === 0) {
+      players[1].vx += brain.lean(t.serve_pos);
+      player_position(1);
+    }
+    init_ball();
+  }
+
+  const break_point = () => game_point(t.point, t.receiver);
+
+  // What a trait can depend on, for the player about to run or hit.
+  function situation(pn) {
+    const mc = players[pn];
+    const serve = t.rally_cnt === 0;
+    const volley = volleying();
+    return {
+      serve,
+      first_serve: t.fault_cnt === 0,
+      returning: t.rally_cnt === 1,
+      shot: t.rally_cnt + 1,
+      volley,
+      smash: !serve && mc.stroke_type === SMASH,
+      fore: !serve && mc.stroke_type === FORE,
+      back: !serve && mc.stroke_type === BACK,
+      ground: !serve && !volley && mc.stroke_type !== SMASH,
+      as_forehand: mc.as_forehand,
+      inside: Math.abs(mc.vy) < COURT_H,
+      behind_baseline: Math.abs(mc.vy) > COURT_H,
+      behind_in_games: t.gpoint[pn] < t.gpoint[1 - pn],
+      break_point: break_point(),
+      big_point: break_point() || game_point(t.point, t.server),
+    };
+  }
+
+  const effect = (pn, kind) => (players[pn].trait[kind] ? players[pn].trait[kind](situation(pn)) : 1);
+
+  function spread_of(pn) {
+    const mc = players[pn];
+    const nervous = pn === t.server && break_point() && !mc.trait.calm;
+    return mc.spread * effect(pn, 'spread') * (nervous ? NERVES : 1);
+  }
+
+  // The share of its speed a player has left.
+  function freshness(pn) {
+    const tired = Math.max(0, t.rally_cnt - players[pn].stamina);
+    return Math.max(TIRED_FLOOR, 1 - TIRED_PER_SHOT * tired);
+  }
+  const run_speed = (pn) => players[pn].footwork * effect(pn, 'run') * freshness(pn) * run;
+
+  function user_action() {
+    const mc = players[0];
+    switch (mc.stat) {
+      case PS_SERVE:
+        check_pad();
+        if (pad_trig) start_toss(0);
+        break;
+      case PS_TOSS:
+        check_pad();
+        mc.cnt++;
+        if (mc.cnt > 8 && pad_trig) start_stroke_user();
+        if (mc.cnt === 7) start_toss_ball(0);
+        break;
+      case PS_STROKE:
+        mc.cnt++;
+        if (mc.cnt !== SWING) break;
+        if (!check_hit(0)) {
+          if (mcBall.side === 1) tell('whiffed');
+          break;
+        }
+        set_ball_dest_user();
+        expected = !!brain && brain.watch(mc, mcBall.dx, t.rally_cnt === 1 ? t.serve_pos : 0);
+        if (expected) tell('expected');
+        leaving = false;
+        if (players[1].stat === PS_WAIT) {
+          players[1].stat = PS_FREEZE;
+          players[1].cnt = 0;
+          players[1].gotoAndStop('wait');
+        }
+        break;
+      case PS_WAIT:
+        check_pad();
+        if (pad_vart === 0 && pad_hori === 0) mc.gotoAndStop('wait');
+        else {
+          mc.vx += pad_hori * run_speed(0);
+          mc.vy += pad_vart * run_speed(0);
+          if (mc.vy <= 20) mc.vy = 20;
+          player_position(0);
+          mc.gotoAndStop(pad_hori * mc.hand < 0 ? 'left' : 'right');
+        }
+        if (pad_trig) start_stroke_user();
+    }
+  }
+
+  function check_pad() {
+    pad_vart = 0;
+    if (keydata[DOWN]) pad_vart = 1;
+    if (keydata[UP]) pad_vart = -1;
+    pad_hori = 0;
+    if (keydata[LEFT]) pad_hori = -1;
+    if (keydata[RIGHT]) pad_hori = 1;
+    pad_trig = keydata[SPACE];
+  }
+
+  function start_serve(pn) {
+    const mc = players[pn];
+    mc.stat = PS_SERVE;
+    mc.cnt = 0;
+    mc.gotoAndStop('serve');
+  }
+
+  function start_toss(pn) {
+    const mc = players[pn];
+    mc.stat = PS_TOSS;
+    mc.gotoAndStop('toss');
+    mc.cnt = 0;
+  }
+
+  // side is 1 when the racket arm is towards +x.
+  function start_stroke(mc, side) {
+    mc.stat = PS_STROKE;
+    mc.cnt = 0;
+    Object.assign(mc, stroke_at(mcBall, mc.vx, side));
+    mc.gotoAndStop({ [FORE]: 'fore', [BACK]: 'back', [SMASH]: 'smash' }[mc.stroke_type]);
+  }
+
+  function start_stroke_user() {
+    const mc = players[0];
+    start_stroke(mc, mc.hand);
+    mc.hit_y1 = HIT_Y1;
+    mc.hit_y2 = HIT_Y2;
+  }
+
+  const volleying = () => t.rally_cnt > 0 && mcBall.bound === 0;
+
+  const reach_of = (mc, volley) => (volley ? mc.reach : 0) + (mc.trait.reach ?? 0);
+
+  const check_hit = (pn) => meets(mcBall, players[pn], reach_of(players[pn], volleying()));
+
+  // A random point in cell (cx, cy) of the target area, split 3 x 3, for a player shooting up the screen.
+  // A spread above 1 can miss the cell, and the court.
+  function land_in(cx, cy, spread) {
+    const [x1, x2, near, far] = target_area(t.rally_cnt === 0, t.serve_pos, 0);
+    const w = (x2 - x1) / 3;
+    const h = (far - near) / 3;
+    const rx = random();
+    const ry = random();
+    return [x1 + w * cx + rx * w + (rx - 0.5) * w * (spread - 1), -far + h * cy + ry * h + (ry - 0.5) * h * (spread - 1)];
+  }
+
+  function set_ball_dest_user() {
+    if (mcBall.side === 0) return;
+    check_pad();
+    const cx = Math.sign(pad_hori) + 1;
+    const cy = Math.sign(pad_vart) + 1;
+    const [x, y] = land_in(cx, cy, spread_of(0));
+    start_move_ball(x, y, 0);
+  }
+
+  function start_wait(pn) {
+    if (held()) return;
+    const mc = players[pn];
+    if (mc.stat === PS_STROKE && mc.stroke_type === SMASH) {
+      mc.vy += pn === 1 ? 20 : -20;
+      if (pn === 0 && mc.vy < 0) mc.vy = 0;
+      if (pn === 1 && mc.vy > 0) mc.vy = 0;
+      player_position(pn);
+    }
+    mc.stat = PS_WAIT;
+    mc.gotoAndStop('wait');
+    if (pn === 1 && mcBall.vy < mc.vy) {
+      mc.stat = PS_AFTER;
+      mc.gotoAndStop('win');
+    }
+    if (pn === 1 && brain) {
+      mc.net_flg = brain.attack(mc.netplay + 1) || (mc.net_flg && mc.vy > -230) ? 1 : 0;
+      const { x, y } = brain.stand({ you: players[0], foot: run_speed(1), speed: Math.hypot(mcBall.ax, mcBall.ay), at_net: mc.net_flg });
+      Object.assign(mc, { wm: WM_MOVE, dest_x: x, dest_y: y });
+      return;
+    }
+    if (mc.net_flg === 0 && mc.netplay > random() * 20) mc.net_flg = 1;
+    mc.wm = WM_MOVE;
+    mc.dest_x = 0;
+    mc.dest_y = -COURT_H;
+    if (mc.net_flg) {
+      mc.dest_x = mcBall.dx / 3;
+      mc.dest_y = -150;
+    }
+  }
+
+  function move_enemy() {
+    const mc = players[1];
+    switch (mc.stat) {
+      case PS_SERVE:
+        mc.cnt++;
+        if (mc.cnt > 10) start_toss(1);
+        break;
+      case PS_TOSS:
+        mc.cnt++;
+        if (mc.cnt === 7) start_toss_ball(1);
+        if (mc.cnt > 22) start_stroke_com();
+        break;
+      case PS_WAIT: {
+        if (mc.wm === WM_MOVE) run_to_dest(mc);
+        if (leaving && mcBall.bound === 0) break;
+        const volley = volleying() && airborne_at_hit(mcBall);
+        if (mcBall.vy + mcBall.ay * 4 < mc.vy && Math.abs(mcBall.vx + mcBall.ax * 4 - mc.vx) < 60 + reach_of(mc, volley)) start_stroke_com();
+        break;
+      }
+      case PS_STROKE:
+        mc.cnt++;
+        if (mc.cnt === SWING && check_hit(1)) set_ball_dest_com();
+        break;
+      case PS_FREEZE:
+        mc.cnt++;
+        if (brain) {
+          if (mc.cnt > brain.react - (expected ? 4 : 0)) chase_ball();
+        } else if (mc.cnt > 10) {
+          if (mc.vy > mcBall.dy) {
+            mc.dest_x = (mcBall.ax / mcBall.ay) * (mc.vy - mcBall.vy) + mcBall.vx;
+            mc.dest_y = mc.vy;
+          } else {
+            mc.dest_x = mcBall.dx + mcBall.ax * 5;
+            mc.dest_y = mcBall.dy + mcBall.ay * 5;
+          }
+          mc.stat = PS_WAIT;
+          mc.wm = WM_MOVE;
+        }
+    }
+  }
+
+  function run_to_dest(mc) {
+    const foot = run_speed(1);
+    let arrived = 0;
+    let lr = 0;
+    if (mc.vy < mc.dest_y - 10) mc.vy += foot;
+    else if (mc.vy > mc.dest_y + 10) mc.vy -= foot;
+    else arrived++;
+    if (arrived === 0) lr = mc.vx > 0 ? 1 : -1;
+    if (mc.vx < mc.dest_x - 10) {
+      mc.vx += foot;
+      lr = -1;
+    } else if (mc.vx > mc.dest_x + 10) {
+      mc.vx -= foot;
+      lr = 1;
+    } else arrived++;
+    if (arrived === 2) {
+      mc.wm = WM_WAIT;
+      mc.gotoAndStop('wait');
+    } else if (lr) mc.gotoAndStop(lr * mc.hand < 0 ? 'left' : 'right');
+    player_position(1);
+  }
+
+  function chase_ball() {
+    const mc = players[1];
+    const { x, y, landing } = brain.chase({
+      ball: mcBall, me: mc, foot: run_speed(1), reach: 50 + reach_of(mc, volleying()), fore: mc.forehand > mc.backhand ? mc.hand : -mc.hand,
+    });
+    leaving = !!landing && lands_out(landing);
+    Object.assign(mc, { stat: PS_WAIT, wm: WM_MOVE, dest_x: x, dest_y: y });
+    if (leaving) Object.assign(mc, { dest_x: mc.vx, dest_y: mc.vy });
+  }
+
+  // Whether your shot will land clearly out. A close one counts as in.
+  function lands_out({ vx, vy }) {
+    const sure = 8;
+    if (t.rally_cnt > 1) return Math.abs(vx) > COURT_W + sure || vy < -COURT_H - sure;
+    const [x1, x2] = service_half(t.serve_pos, 0);
+    return vx < x1 - sure || vx > x2 + sure || vy < -SERVE_H - sure;
+  }
+
+  function start_stroke_com() {
+    const mc = players[1];
+    start_stroke(mc, -mc.hand); // the computer faces the other way
+    mc.hit_y1 = -HIT_Y2;
+    mc.hit_y2 = -HIT_Y1;
+  }
+
+  // Its aim: straight from the brain, with a spread around it as yours, wider under strain.
+  function set_ball_dest_brain() {
+    const mc = players[1];
+    const you = players[0];
+    const serve = t.rally_cnt === 0;
+    const away = Math.abs(mcBall.vx - mc.vx);
+    const strain = serve ? 1 : brain.strain({
+      stretch: Math.max(0, away - 30) / 30, late: mc.wm === WM_MOVE ? 1 : 0, tired: 1 - freshness(1),
+    });
+    const { x, y, pace, kick } = brain.aim({
+      you: { vx: you.vx, vy: you.vy, moving: running, foot: run_speed(0), weak: you.forehand > you.backhand ? -you.hand : you.hand },
+      spread: spread_of(1) * strain,
+      serve_pos: serve ? t.serve_pos : 0,
+      second_serve: t.fault_cnt > 0,
+      volleying: volleying(),
+      try_shot: (dx, dy, slower, kick) => ({ vx: mcBall.vx, vy: mcBall.vy, vh: mcBall.vh, ...shot_to(dx, dy, 1, slower, kick) }),
+    });
+    start_move_ball(x, y, 1, pace, kick);
+  }
+
+  function set_ball_dest_com() {
+    if (brain) {
+      set_ball_dest_brain();
+      return;
+    }
+    const mc = players[1];
+    let cx = Math.floor(random() * 3);
+    let cy = Math.floor(random() * 3);
+    if (t.rally_cnt > 0) {
+      if (mc.tech > random() * 10) cx = players[0].vx < 0 ? 0 : 2;
+      if (mc.net_flg) cy = Math.floor(random() * 2);
+    }
+    const [x, y] = land_in(cx, cy, spread_of(1));
+    start_move_ball(-x, -y, 1);
+  }
+
+  function player_position(n) {
+    place_player(players[n]);
+    shadows[n]._x = players[n]._x;
+    shadows[n]._y = players[n]._y;
+  }
+
+  function init_ball() {
+    const mc = players[t.server];
+    Object.assign(mcBall, {
+      ax: 0, ay: 0, vx: mc.vx, vy: mc.vy, vh: 0, up: 0, down: 0, side: t.server === 0 ? 1 : 0, spin: NEUTRAL, kick: 1, moving: 0, _visible: false,
+    });
+    mcBallShadow._visible = false;
+  }
+
+  function start_toss_ball(pn) {
+    const mc = players[pn];
+    Object.assign(mcBall, {
+      ax: 0, ay: 0, vx: mc.vx + (pn === 1 ? -10 : 10) * mc.hand, vy: mc.vy, vh: TOSS_H, up: 10, down: 0,
+      side: pn === 0 ? 1 : 0, bound: 0, moving: 1, _visible: true,
+    });
+    mcBallShadow._visible = true;
+  }
+
+  // How the ball would leave for (dx, dy). pace below 1 is a softer shot, and kick changes how high it bounces.
+  function shot_to(dx, dy, side, pace = 1, kick = 1) {
+    const mc = players[side];
+    const max_speed = { [FORE]: mc.forehand, [BACK]: mc.backhand, [SMASH]: mc.serve }[mc.stroke_type];
+    const factor = (volleying() ? mc.volley : 1) * effect(side, 'speed') * pace;
+    const ball = launch(mcBall, dx, dy, { side, max_speed, factor, serve: t.rally_cnt === 0, wind: court.wind });
+    return { ...ball, down: 0, spin: mc.spin, kick: effect(side, 'bounce') * kick };
+  }
+
+  function start_move_ball(dx, dy, side, pace, kick) {
+    const { speed, ...ball } = shot_to(dx, dy, side, pace, kick);
+    const touched = t.rally_cnt === 1 && mcBall.bound === 0; // a serve must bounce first
+    Object.assign(mcBall, { side, dx, dy, bound: 0, ...ball });
+    t.rally_cnt++;
+    if (touched) set_result(RESULT_VOLLEY);
+    tell('struck', { side, speed });
+  }
+
+  function move_ball() {
+    if (mcBall.moving !== 1) return;
+    const bounced = move(mcBall, t.rally_cnt ? court : calm); // the wind leaves a toss alone
+    place_ball(mcBall, mcBallShadow);
+    if (!bounced) return;
+    mcBound._x = mcBall._x;
+    mcBound._y = mcBall._y;
+    mcBound.gotoAndStop(2);
+    if (mcBall.bound === 1) {
+      if (t.rally_cnt <= 1) {
+        if (check_out_serve()) set_result(RESULT_FAULT);
+      } else if (check_out()) set_result(RESULT_OUT);
+    } else if (mcBall.bound === 2) set_result(RESULT_MISS);
+    tell('bounced');
+  }
+
+  const ball_outside = (x1, x2, y1, y2) => mcBall.vx < x1 || mcBall.vx > x2 || mcBall.vy < y1 || mcBall.vy > y2;
+
+  function check_out_serve() {
+    const [x1, x2] = service_half(t.serve_pos, t.server);
+    return t.server === 0 ? ball_outside(x1, x2, -SERVE_H, 0) : ball_outside(x1, x2, 0, SERVE_H);
+  }
+
+  function check_out() {
+    return mcBall.side === 0 ? ball_outside(-COURT_W, COURT_W, -COURT_H, 0) : ball_outside(-COURT_W, COURT_W, 0, COURT_H);
+  }
+
+  function set_result(res) {
+    if (t.play_result > 0) return;
+    t.play_result = res;
+    switch (res) {
+      case RESULT_FAULT:
+        t.fault_cnt++;
+        if (t.fault_cnt === 1) mcMes.mes_txt = 'FAULT';
+        else {
+          mcMes.mes_txt = 'DOUBLE FAULT';
+          t.play_winner = t.receiver;
+        }
+        break;
+      case RESULT_OUT:
+        mcMes.mes_txt = 'OUT';
+        t.play_winner = mcBall.side === 0 ? 1 : 0;
+        break;
+      case RESULT_MISS:
+        t.play_winner = mcBall.side;
+        break;
+      case RESULT_VOLLEY:
+        t.play_winner = t.server;
+    }
+    tell('result', res);
+    if (res === RESULT_FAULT || res === RESULT_OUT) mcMes.gotoAndStop('mes'); // it calls start_score after a while
+    else start_score();
+  }
+
+  function start_score() {
+    const { play_winner, point, pname, server, receiver } = t;
+    if (play_winner < 0) {
+      init_play();
+      return;
+    }
+    brain?.learn(play_winner === 1);
+    point[play_winner]++;
+    if (point[play_winner] > 3) {
+      if (point[0] === point[1]) t.score_txt = 'DEUCE';
+      else if (Math.abs(point[0] - point[1]) > 1) {
+        t.game_winner = play_winner;
+        t.gpoint[play_winner]++;
+        t.between_games = true;
+        mcMes.mes_txt = `Game won by ${pname[play_winner]}`;
+        mcMes.gotoAndStop('game');
+        tell('game');
+        players[0].stat = PS_AFTER;
+        players[0].gotoAndStop('win');
+        return;
+      } else t.score_txt = `Advantage ${pname[play_winner]}`;
+      mcMes.mes_txt = t.score_txt;
+    } else {
+      const names = [0, 15, 30, 40];
+      const score = `${names[point[server]]} - ${names[point[receiver]]}`;
+      t.score_txt = `${pname[server]} ${score} ${pname[receiver]}`;
+      mcMes.mes_txt = score;
+    }
+    tell('point');
+    mcMes.gotoAndStop('score');
+    players[1].gotoAndStop(play_winner === 1 ? 'win' : 'lose');
+    players[1].stat = PS_AFTER;
+  }
+
+  function after_score() {
+    t.fault_cnt = 0;
+    t.play_winner = -1;
+    t.serve_pos = t.serve_pos === 1 ? -1 : 1;
+    init_play();
+  }
+
+  function after_game_winner() {
+    const { gpoint } = t;
+    if (match_over(gpoint)) {
+      t.score_txt = '';
+      t.match_winner = gpoint[0] > gpoint[1] ? 0 : 1;
+      tell('match_over');
+      if (t.match_winner === 0) mcMes.gotoAndStop('win');
+      else mcMes.gotoAndPlay('lose');
+    } else {
+      mcMes.gotoAndStop('inplay');
+      [t.server, t.receiver] = [t.receiver, t.server];
+      init_game();
+    }
+  }
+
+  const after_match = () => on_end({ won: t.match_winner === 0, memory: brain?.memory() });
+
+  Object.assign(t, { start_wait, start_score, after_score, after_game_winner, after_match });
+  t.mcNet._y = NET_Y;
+
+  t.onEnterFrame = () => {
+    tell('before_step');
+    if (!held()) {
+      user_action();
+      running = Math.sign(players[0].vx - last_x);
+      last_x = players[0].vx;
+      move_enemy();
+      move_ball();
+      tell('moved');
+    }
+    tell('step');
+  };
+  t.onKeyDown = (code) => { keydata[code] = true; };
+  t.onKeyUp = (code) => { keydata[code] = false; };
+
+  return { start: init_game };
+}

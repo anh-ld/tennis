@@ -1,5 +1,5 @@
 // Runs the original ActionScript of a match, so tests can compare the port with it step by step.
-// It has its own tiny playhead instead of src/player.js, so a timing mistake there cannot hide on both sides.
+// It has its own tiny playhead instead of src/movie.js, so a timing mistake there cannot hide on both sides.
 import { readFileSync } from 'node:fs';
 
 const source = (name) => readFileSync(new URL(`../reference/scripts/${name}.as`, import.meta.url), 'utf8');
@@ -9,7 +9,7 @@ function compile(name) {
   const code = source(name).replace(/^function (\w+)\(/gm, '$1 = function(');
   return new Function('scope', `with (scope) { (function () { ${code}\n }).call(scope); }`);
 }
-function scopeOf(clip) {
+function scope_of(clip) {
   const builtins = { Math: clip.Math, Array, undefined, eval: (path) => clip[path] };
   return new Proxy(clip, {
     has: () => true,
@@ -26,7 +26,7 @@ const MES_LABELS = { inplay: 2, mes: 8, score: 13, game: 19, win: 25, lose: 30 }
 const MES_SCRIPTS = Object.fromEntries([2, 8, 13, 19, 25, 30, 60].map((f) => [f, compile(`275-frame_${f}`)]));
 const MATCH_SCRIPT = compile('282-frame_1');
 
-export function originalMatch({ pname, player_data, match_mode, random }) {
+export function original_match({ pname, player_data, match_mode, random }) {
   const math = Object.create(Math, { random: { value: random } });
   const log = [];
   const queue = [];
@@ -64,7 +64,7 @@ export function originalMatch({ pname, player_data, match_mode, random }) {
   root.mcPlayer0 = player(0);
 
   const mes = add({ frame: 1, playing: false, _parent: root });
-  const mesScope = scopeOf(mes);
+  const mes_scope = scope_of(mes);
   const space = () => add({
     frame: 1, listening: true,
     advance() {
@@ -74,9 +74,9 @@ export function originalMatch({ pname, player_data, match_mode, random }) {
   });
   const enter = (frame) => {
     mes.frame = frame;
-    const hasSpace = (frame >= 19 && frame < 30) || frame === 60;
-    if (!hasSpace) { drop(mes.mcSpace); mes.mcSpace = null; } else mes.mcSpace ??= space();
-    if (MES_SCRIPTS[frame]) queue.push([mes, () => MES_SCRIPTS[frame](mesScope)]);
+    const has_space = (frame >= 19 && frame < 30) || frame === 60;
+    if (!has_space) { drop(mes.mcSpace); mes.mcSpace = null; } else mes.mcSpace ??= space();
+    if (MES_SCRIPTS[frame]) queue.push([mes, () => MES_SCRIPTS[frame](mes_scope)]);
   };
   mes.stop = () => { mes.playing = false; };
   mes.gotoAndStop = (label) => { mes.playing = false; if (MES_LABELS[label] !== mes.frame) enter(MES_LABELS[label]); };
@@ -85,7 +85,7 @@ export function originalMatch({ pname, player_data, match_mode, random }) {
   root.mcMes = mes;
 
   const flush = () => { while (queue.length) { const [clip, run] = queue.shift(); if (!clip.removed) run(); } };
-  MATCH_SCRIPT(scopeOf(root));
+  MATCH_SCRIPT(scope_of(root));
   flush();
 
   return {

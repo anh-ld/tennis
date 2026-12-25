@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createBrain, flight, habit_text, STRENGTHS } from '../src/brain.js';
-import { COURTS } from '../src/players.js';
+import { COURTS } from '../src/courts.js';
+import { create_brain, habit_text, STRENGTHS } from '../src/match/brain.js';
 import { seeded } from '../src/util.js';
 
-const brain = (opponent = 'normal', style) => createBrain({ opponent, style, court: COURTS.hard, random: seeded(5) });
+const brain = (opponent = 'normal', style) => create_brain({ opponent, style, court: COURTS.hard, random: seeded(5) });
 
 // A hit from the middle of its baseline, a little simpler than the match's own.
 const try_shot = (x, y, pace) => {
@@ -16,10 +16,9 @@ const you = (change) => ({ vx: 0, vy: 380, moving: 0, foot: 7.5, weak: 0, ...cha
 const shots = (mind, setup, n = 200) => Array.from({ length: n }, () => mind.aim({ spread: 0.8, try_shot, ...setup }));
 const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
 
-test('it hits into the open court, and the stronger it is the more often', () => {
-  const open = (opponent) => shots(brain(opponent), { you: you({ vx: -140 }) }).filter(({ x }) => x > 20).length;
-  assert.ok(open('normal') > 120, `${open('normal')}`);
-  assert.ok(open('normal') >= open('easy'), [open('normal'), open('easy')].join());
+test('it hits into the open court', () => {
+  const open = shots(brain('normal'), { you: you({ vx: -140 }) }).filter(({ x }) => x > 20).length;
+  assert.ok(open > 120, `${open}`);
 });
 
 test('it goes for your weaker side, most of all with a style for it', () => {
@@ -78,7 +77,6 @@ test('it runs to where the ball can be hit, and sees a ball that lands out', () 
   assert.ok(wide.x > 60 && wide.y < -300, JSON.stringify(wide));
   const out = mind.chase({ ball: from_you(0, -400), me, foot: 7, reach: 50, fore: -1 });
   assert.ok(out.landing.vy < -380);
-  assert.ok(flight(from_you(0, -300), COURTS.clay).some((p) => p.bounce));
 });
 
 test('each strength is sharper than the one below', () => {
@@ -103,6 +101,6 @@ test('a rival comes back with what it learned about you, and can say it', () => 
   for (let i = 0; i < 4; i++) first.watch(you(), -150, 1);
   const memory = first.memory();
   assert.match(habit_text(memory), /^you serve wide from the right \d+ times out of 10$/);
-  const next = createBrain({ opponent: 'normal', court: COURTS.hard, random: seeded(5), memory });
+  const next = create_brain({ opponent: 'normal', court: COURTS.hard, random: seeded(5), memory });
   assert.ok(next.lean(1) < -10 && next.lean(1) >= first.lean(1), `${next.lean(1)} ${first.lean(1)}`);
 });

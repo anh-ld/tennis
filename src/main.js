@@ -1,21 +1,19 @@
-import { createAudio } from './audio.js';
 import { load_career, save_career } from './career.js';
-import { createClock } from './clock.js';
-import { Movie } from './player.js';
-import { pictures, ROOT, buttons, scripts } from './screens.js';
+import { create_clock } from './clock.js';
+import { create_game } from './game.js';
+import { DOWN, LEFT, RIGHT, SPACE, UP } from './keys.js';
 import { load_settings, save_settings } from './settings.js';
-import { say } from './umpire.js';
+import { create_audio, loudness } from './sound/audio.js';
+import { say } from './sound/umpire.js';
 
 const STAGE = 600;
-const KEYS = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Space: 32 };
+const KEYS = { ArrowLeft: LEFT, ArrowUp: UP, ArrowRight: RIGHT, ArrowDown: DOWN, Space: SPACE };
 
 // With fn held, a Mac reports letting go of an arrow as one of these.
-const FN_ARROWS = { Home: 37, PageUp: 38, End: 39, PageDown: 40 };
+const FN_ARROWS = { Home: LEFT, PageUp: UP, End: RIGHT, PageDown: DOWN };
 
 const canvas = document.querySelector('canvas');
-const buttons_of_page = [...document.querySelectorAll('button')];
-const [leave, fullscreen, info] = buttons_of_page;
-const about = document.querySelector('#about');
+const [leave, fullscreen, info, about] = ['#leave', '#fullscreen', '#info', '#about'].map((id) => document.querySelector(id));
 const problem = document.querySelector('[role=alert]');
 
 async function load(file) {
@@ -24,10 +22,10 @@ async function load(file) {
   return response;
 }
 
-const game = await (await load('game.json')).json();
+const file = await (await load('game.json')).json();
 await Promise.all(
-  Object.entries(game.fonts).map(async ([id, { file, weight = '400' }]) => {
-    document.fonts.add(await new FontFace(`f${id}`, await (await load(file)).arrayBuffer(), { weight }).load());
+  Object.entries(file.fonts).map(async ([id, { file: name, weight = '400' }]) => {
+    document.fonts.add(await new FontFace(`f${id}`, await (await load(name)).arrayBuffer(), { weight }).load());
   }),
 );
 // Starting the sound takes a browser up to half a second in which it draws nothing, so it comes after the first picture.
@@ -40,18 +38,18 @@ const sound = (name) => (...args) => {
 };
 const [unlock, set_volumes] = ['unlock', 'set_volumes'].map(sound);
 async function start_audio() {
-  audio = await createAudio(game.sounds, load);
+  audio = await create_audio(file.sounds, load);
   for (const [name, args] of early) audio[name](...args);
 }
 const storage = () => localStorage; // reading it can already fail, so it is read where that is caught
 const settings = load_settings(storage);
 set_volumes(settings);
 const career = load_career(storage);
-const movie = new Movie(game, ROOT, {
-  pictures,
-  scripts, buttons, settings, career, onCareer: () => save_career(storage, career), onSound: sound('play'), onCrowd: sound('crowd'), onMood: sound('mood'),
-  onSay: (text) => { if (settings.umpire || !text) say(text, (settings.sound / 10) ** 2); },
-  onSettings: () => {
+const game = create_game(file, {
+  settings, career, on_career: () => save_career(storage, career), on_sound: sound('play'), on_murmur: sound('murmur'), on_mood: sound('mood'),
+  on_fanfare: sound('fanfare'),
+  on_say: (text) => { if (settings.umpire || !text) say(text, loudness(settings.sound)); },
+  on_settings: () => {
     set_volumes(settings);
     save_settings(storage, settings);
   },
@@ -72,9 +70,6 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-const child_with = (name) => [...movie.root._children.values()].find((clip) => clip[name]);
-const match = () => child_with('end_match_quit');
-
 const held = new Set();
 const SECRET = 'anhld';
 let typed = '';
@@ -83,17 +78,17 @@ addEventListener('keydown', (event) => {
   if (event.metaKey) release_all();
   if (!reading && /^[a-z]$/i.test(event.key)) {
     typed = (typed + event.key.toLowerCase()).slice(-SECRET.length);
-    if (typed === SECRET) movie.act(() => child_with('secret')?.secret());
+    if (typed === SECRET) game.secret();
   }
   const code = KEYS[event.code];
   if (!code || reading || [leave, fullscreen, info].includes(event.target) || event.metaKey || event.ctrlKey || event.altKey) return;
   event.preventDefault(); // no page scrolling
   unlock();
   held.add(code);
-  movie.keyDown(code);
+  game.key_down(code);
 });
 function release(code) {
-  if (held.delete(code)) movie.keyUp(code);
+  if (held.delete(code)) game.key_up(code);
 }
 addEventListener('keyup', (event) => release(KEYS[event.code] ?? FN_ARROWS[event.code]));
 // The page is not told about keys let go in another window, in the browser's menu or while a Mac's Cmd is down.
@@ -103,7 +98,7 @@ addEventListener('contextmenu', release_all);
 
 const pointer = (event) => {
   const pixels = canvas.width / innerWidth;
-  movie.mouseMove((event.clientX * pixels - stage.x) / stage.scale, (event.clientY * pixels - stage.y) / stage.scale);
+  game.mouse_move((event.clientX * pixels - stage.x) / stage.scale, (event.clientY * pixels - stage.y) / stage.scale);
 };
 addEventListener('pointermove', pointer);
 canvas.addEventListener('pointerdown', (event) => {
@@ -111,9 +106,9 @@ canvas.addEventListener('pointerdown', (event) => {
   if (event.button || event.ctrlKey) return; // opens the browser's menu, not a click in the game
   unlock();
   pointer(event);
-  movie.mouseDown();
+  game.mouse_down();
 });
-addEventListener('pointerup', () => movie.mouseUp());
+addEventListener('pointerup', () => game.mouse_up());
 
 fullscreen.addEventListener('click', () => {
   if (document.fullscreenElement) document.exitFullscreen();
@@ -128,10 +123,10 @@ about.addEventListener('toggle', (event) => {
 });
 
 // A press that slides off a button must not leave it focused, or the next Space would click it.
-for (const button of buttons_of_page) button.addEventListener('mousedown', (event) => event.preventDefault());
+for (const button of document.querySelectorAll('button')) button.addEventListener('mousedown', (event) => event.preventDefault());
 
 leave.addEventListener('click', () => {
-  movie.act(() => match()?.end_match_quit());
+  game.leave();
   leave.blur();
 });
 
@@ -141,17 +136,17 @@ console.info(`   .-""-.
   \\  /   /    https://github.com/anh-ld
    \`-..-'`);
 
-movie.step(); // the original's first frame is empty
-const clock = createClock();
+game.step(); // the original's first frame is empty
+const clock = create_clock();
 function frame(now) {
   requestAnimationFrame(frame); // first, so that one bad picture does not end the game
   const due = clock(now), steps = reading ? 0 : due;
-  for (let i = 0; i < steps; i++) movie.step();
-  if (steps) leave.hidden = !match();
+  for (let i = 0; i < steps; i++) game.step();
+  if (steps) leave.hidden = !game.in_match();
   if (steps || resized || (settings.smooth && !reading)) {
     resized = false;
     try {
-      movie.draw(ctx, stage.scale, stage.x, stage.y, settings.smooth ? clock.part() : 1);
+      game.draw(ctx, stage.scale, stage.x, stage.y, settings.smooth ? clock.part() : 1);
       problem.hidden = true;
     } catch (error) {
       if (problem.hidden) console.error(error);
@@ -159,7 +154,7 @@ function frame(now) {
       problem.hidden = false;
       resize(); // a clean canvas for the next try
     }
-    canvas.style.cursor = movie.hovered ? 'pointer' : 'default';
+    canvas.style.cursor = game.hovered ? 'pointer' : 'default';
   }
 }
 requestAnimationFrame(frame);

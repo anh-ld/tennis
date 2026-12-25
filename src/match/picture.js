@@ -1,0 +1,65 @@
+// Everything that is seen of a match, from the stands to the replay. The parts of it listen to the match, as src/match/rules.js tells it.
+import { ground_tint, signs_of, turf_of } from '../courts.js';
+import { create_camera } from './camera.js';
+import { create_celebrations } from './celebrate.js';
+import { paint_surface } from './court.js';
+import { create_effects } from './effects.js';
+import { create_figure } from './figures.js';
+import { create_marks } from './marks.js';
+import { create_reasons } from './reasons.js';
+import { create_scoreboard } from './scoreboard.js';
+import { create_stadium } from './stadium.js';
+import { create_tv } from './tv.js';
+import { create_sky, WEATHER } from './weather.js';
+
+const NO_TV = { on: () => false, replaying: () => false };
+
+// played is the court as it plays in this weather. Returns the parts, and holds(), which says that a replay needs the match to stand still.
+export function create_picture(t, app, { players: who, court, weather, city }, played) {
+  const { settings } = app, { effects } = settings;
+  const { mcBall, mcGround } = t;
+  const climate = weather ? WEATHER[weather.kind] : {};
+  // The sun sinks with every game, unless clouds or the night hide it.
+  const soft = court.night || climate.dull;
+  const sun = () => (effects && !soft ? Math.min(5, t.gpoint[0] + t.gpoint[1]) : 0);
+  const players = [t.mcPlayer0, t.mcPlayer1];
+  const figures = players.map((mc, i) => create_figure(mc, who[i], { back: i === 0, ground: turf_of(court)[0], ball: effects ? mcBall : null }));
+  players.forEach((mc, i) => { mc.instead = figures[i].paint; });
+
+  const signs = signs_of(court);
+  const stadium = create_stadium({ t, court, effects, sun, day: app.date(), city, signs, kits: who.map(({ outfit }) => outfit) });
+  const board = create_scoreboard(t, settings);
+  const reasons = create_reasons(t);
+  const sky = weather && create_sky(weather, effects);
+  const tv = effects ? create_tv(t, figures, () => create_camera({ court, signs, fans: stadium.fans, fan_sheet: stadium.fan_sheet })) : NO_TV;
+  const extras = effects ? create_effects(t, court, played, figures, { soft, sun }) : null;
+  const marks = effects ? create_marks(t, court) : null;
+  const feelings = effects ? create_celebrations(t, who, tv) : null;
+
+  mcGround.tint = t.mcNet.tint = ground_tint(court);
+  t.mcStep0.tint = t.mcStep1.tint = () => court.dust;
+  const lines = t._movie.game.shapes[mcGround._id].paths.filter(({ stroke }) => stroke);
+  t.mcStadium.paint = (ctx, world) => {
+    if (tv.replaying()) return; // the TV camera covers it
+    stadium.paint(ctx, world, effects ? (own) => paint_surface(own, world, court, lines, climate.tint) : undefined);
+    marks?.paint(ctx, world);
+  };
+  t.mcScore.paint = (ctx, world, part) => {
+    if (!tv.on()) sky?.badge(ctx, world);
+    board.paint(ctx, world, part);
+  };
+  t.mcOver.paint = (ctx, world) => {
+    if (tv.replaying()) return;
+    if (!tv.on()) {
+      extras?.paint(ctx, world);
+      reasons.paint(ctx, world);
+    }
+    sky?.falling(ctx, world);
+    stadium.paint_over(ctx, world);
+  };
+  t.mcTv.paint = tv.paint;
+  t.mcTrail._visible = effects;
+  t.all_for_vietnam = stadium.all_for_vietnam;
+
+  return { holds: tv.on, parts: [tv, stadium, board, reasons, sky, extras, marks, feelings].filter(Boolean) };
+}

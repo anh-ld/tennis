@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { flight } from '../src/brain.js';
-import { COURTS } from '../src/players.js';
+import { COURTS } from '../src/courts.js';
+import { flight } from '../src/match/physics.js';
 import { seeded } from '../src/util.js';
-import { draw_weather, in_weather, WEATHER, weather_text } from '../src/weather.js';
+import { draw_weather, in_weather, WEATHER, weather_text } from '../src/match/weather.js';
 
 const ball = { vx: 0, vy: 360, vh: 40, ax: 0, ay: -22, up: 11, down: 0, spin: 6, kick: 1 };
 const lands = (weather) => flight(ball, in_weather(COURTS.hard, weather)).find((p) => p.bounce);

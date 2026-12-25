@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { animation } from '../src/figures.js';
-import { createMotion } from '../src/motion.js';
-import { meet, pose_at, prepare } from '../src/poses.js';
+import { COURTS } from '../src/courts.js';
+import { animation } from '../src/match/figures.js';
+import { create_motion } from '../src/match/motion.js';
+import { meet, pose_at, prepare } from '../src/figure/poses.js';
 import game from '../assets/game.json';
 
 const { labels } = game.sprites[253];
@@ -74,7 +75,7 @@ test('a player at full stretch dives or slides to the ball, and is back on their
 test('a player runs the way they go, turns to the side the ball comes on, and knows where it will be met', () => {
   const mc = { vx: 0, vy: 340, hand: 1, stat: 1, cnt: 0 };
   const ball = { vx: 50, vy: 40, vh: 40, ax: 0, ay: 20, up: 0, down: 0, side: 1, moving: 1 };
-  const motion = createMotion(mc, ball, true);
+  const motion = create_motion(mc, ball, true, COURTS.hard);
   motion.step();
   assert.equal(mc.motion.ready, 0); // still far away
   for (let i = 0; i < 8; i++) {
@@ -91,6 +92,7 @@ test('a player runs the way they go, turns to the side the ball comes on, and kn
   for (let i = 0; i < 8; i++) motion.step();
   assert.ok(mc.motion.ready < -0.8);
   Object.assign(mc, { stat: 3, cnt: 0 });
+  Object.assign(ball, { spin: 6, kick: 1, bound: 1 });
   motion.step();
   assert.ok(mc.motion.met && mc.motion.x < -90);
   assert.ok(Math.abs(mc.motion.z - 30) < 1); // no further ahead than an arm

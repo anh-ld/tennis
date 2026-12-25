@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { TUNES } from '../src/band.js';
-import { make_buffer, render } from '../src/synth.js';
+import { TUNES } from '../src/sound/band.js';
+import { make_buffer, render } from '../src/sound/synth.js';
 
 const RATE = 8000;
 const loudest = (samples) => samples.reduce((most, x) => Math.max(most, Math.abs(x)), 0);

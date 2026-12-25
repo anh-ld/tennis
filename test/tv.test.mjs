@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { direct, place } from '../src/tv.js';
+import { direct, place } from '../src/match/tv.js';
 
 // A film of a point: who hit at which step, and when it was decided.
 const film_of = (hits, over, length) => Array.from({ length }, (_, i) => {

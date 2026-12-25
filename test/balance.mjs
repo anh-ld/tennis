@@ -3,14 +3,13 @@
 import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { bot_match } from '../src/bot.js';
-import { COURTS, draw_form, FORMS, ROSTER } from '../src/players.js';
-import { scripts as screens } from '../src/screens.js';
-import { OPPONENTS } from '../src/settings.js';
+import { bot_match } from '../src/match/bot.js';
+import { COURTS, SURFACES } from '../src/courts.js';
+import { draw_form, FORMS, ROSTER } from '../src/players.js';
+import { DEFAULTS, OPPONENTS } from '../src/settings.js';
 
 const NAMED = ['original', ...OPPONENTS];
 const game = JSON.parse(readFileSync(new URL('../assets/game.json', import.meta.url)));
-const SURFACES = ['hard', 'clay', 'grass'];
 const NADAL = ROSTER.findIndex((p) => p.name === 'NADAL');
 const NADAL_CLAY_ROUNDS = 20; // more of his clay matches, so that "loses at least 10%" does not hang on chance
 const BASELINE = 400; // matches between equal neutral players, to see that the bot is as strong as the computer
@@ -27,8 +26,8 @@ function seeded(seed) {
 
 // One match. Returns 0 if the near side (the bot) won. rallies collects the length of each rally.
 function play(near, far, court, seed, rallies, opponent) {
-  const { movie: { root }, step } = bot_match(game, screens, {
-    players: [near, far], court, random: seeded(seed ^ 0x5bd1e995), slowness: REACTION, options: { random: seeded(seed), settings: { opponent } },
+  const { movie: { root }, step } = bot_match(game, { players: [near, far], court, opponent: opponent === 'original' ? undefined : opponent }, {
+    random: seeded(seed ^ 0x5bd1e995), slowness: REACTION, app: { random: seeded(seed), settings: { ...DEFAULTS, effects: false } },
   });
   let shots = 0;
   for (let steps = 0; steps < 1000000; steps++) {

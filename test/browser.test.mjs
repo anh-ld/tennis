@@ -21,8 +21,8 @@ const WATCH = `<script>
     return ctx;
   };
   const check_cards = () => { for (const gl of cards) { const code = gl.getError(); if (code) errors.push('WebGL error ' + code); } };
-  // How many different colours a picture has, looked at in small.
-  const colours = (canvas) => {
+  // How many different colors a picture has, looked at in small.
+  const colors = (canvas) => {
     const small = Object.assign(document.createElement('canvas'), { width: 60, height: 40 }).getContext('2d');
     small.drawImage(canvas, 0, 0, 60, 40);
     return new Set(new Uint32Array(small.getImageData(0, 0, 60, 40).data.buffer)).size;
@@ -73,7 +73,7 @@ test('the title draws in a real browser', options, async () => {
         if (++frames < 60) return requestAnimationFrame(wait);
         check_cards();
         const problem = document.querySelector('[role=alert]');
-        report({ colours: colours(document.querySelector('canvas')), problem: problem.hidden ? '' : problem.textContent });
+        report({ colors: colors(document.querySelector('canvas')), problem: problem.hidden ? '' : problem.textContent });
       };
       requestAnimationFrame(wait);
     });
@@ -81,17 +81,17 @@ test('the title draws in a real browser', options, async () => {
   assert.deepEqual(seen.errors, []);
   assert.equal(seen.problem, '');
   assert.ok(seen.cards > 0, 'the players are drawn in 3D');
-  assert.ok(seen.colours > 100, `${seen.colours} colours`);
+  assert.ok(seen.colors > 100, `${seen.colors} colors`);
 });
 
 test('a match point replay draws in a real browser', options, async () => {
   const seen = await visit(`<!DOCTYPE html>${WATCH}<script type="module">
     try {
-      const [{ bot_match }, { COURTS, ROSTER }, { pictures, scripts }, { DEFAULTS }, { seeded }] = await Promise.all(['bot', 'players', 'screens', 'settings', 'util'].map((name) => import('/src/' + name + '.js')));
+      const [{ bot_match }, { COURTS }, { ROSTER }, { seeded }] = await Promise.all(['match/bot', 'courts', 'players', 'util'].map((name) => import('/src/' + name + '.js')));
       const game = await (await fetch('/assets/game.json')).json();
       const court = COURTS.clay, random = seeded(3);
       const players = ROSTER.slice(0, 2).map((p) => ({ ...p, skills: p.sets[court.surface] }));
-      const { movie, step } = bot_match(game, scripts, { players, court, random, slowness: 8, options: { random, pictures, settings: { ...DEFAULTS, effects: true } } });
+      const { movie, step } = bot_match(game, { players, court, opponent: 'normal' }, { random, slowness: 8, app: { random } });
       const { root } = movie, canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 600 }), ctx = canvas.getContext('2d');
       for (let i = 0; i < 300; i++) step();
       Object.assign(root, { gpoint: [2, 0], point: [3, 0], play_winner: 0, play_result: 3 });
@@ -104,9 +104,9 @@ test('a match point replay draws in a real browser', options, async () => {
         movie.draw(ctx, 1, 150, 0, 0.5);
         check_cards();
         pictures_seen++;
-        fewest = Math.min(fewest, colours(canvas));
+        fewest = Math.min(fewest, colors(canvas));
       }
-      report({ pictures: pictures_seen, colours: fewest });
+      report({ pictures: pictures_seen, colors: fewest });
     } catch (error) {
       errors.push(error.stack);
       report();
@@ -115,5 +115,5 @@ test('a match point replay draws in a real browser', options, async () => {
   assert.deepEqual(seen.errors, []);
   assert.ok(seen.cards > 0, 'the players are drawn in 3D');
   assert.ok(seen.pictures > 8, `${seen.pictures} pictures of the replay`);
-  assert.ok(seen.colours > 100, `${seen.colours} colours`);
+  assert.ok(seen.colors > 100, `${seen.colors} colors`);
 });

@@ -1,13 +1,14 @@
+import { read, write } from './storage.js';
+
 // What the player can change on the settings screen. Volumes go from 0 to 10.
 export const DEFAULTS = { music: 10, sound: 10, umpire: true, effects: true, serve_board: true, opponent: 'normal', smooth: false };
-// The computer's strength, as set in src/brain.js.
+// The computer's strength, as set in src/match/brain.js.
 export const OPPONENTS = ['easy', 'normal', 'hard'];
 const KEY = 'tennis-settings';
 
 // Anything missing or odd in the browser's storage falls back to the default.
 export function load_settings(storage) {
-  let saved;
-  try { saved = JSON.parse(storage().getItem(KEY)); } catch { /* storage blocked or not JSON */ }
+  const saved = read(storage, KEY);
   if (saved?.opponent === 'classic') saved.opponent = 'easy'; // its old name
   if (saved?.opponent === 'legend') saved.opponent = 'hard'; // its old name
   const fits = (value, usual) => ({
@@ -18,6 +19,4 @@ export function load_settings(storage) {
   return Object.fromEntries(Object.entries(DEFAULTS).map(([key, usual]) => [key, fits(saved?.[key], usual) ? saved[key] : usual]));
 }
 
-export function save_settings(storage, settings) {
-  try { storage().setItem(KEY, JSON.stringify(settings)); } catch { /* storage blocked: they last until the page closes */ }
-}
+export const save_settings = (storage, settings) => write(storage, KEY, settings);

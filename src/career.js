@@ -1,10 +1,11 @@
-import { check_season } from './draw.js';
-import { ROSTER } from './players.js';
+import { check_season } from './cup.js';
+import { FORMS } from './players.js';
+import { read, write } from './storage.js';
 
 // What stays between visits: records, rivals, titles, outfits and the challenge of the day.
 const KEY = 'tennis-career';
 
-const fresh = () => ({
+export const new_career = () => ({
   played: 0, won: 0, streak: 0, best_streak: 0, longest: 0, fastest: 0, aces: 0,
   cups: 0, titles: [0, 0, 0, 0], slams: 0, challenges: 0, last_challenge: '', rivals: {}, outfit: 'own', season: null,
 });
@@ -20,22 +21,21 @@ export const OUTFITS = [
 ];
 
 // Everyone gets the same challenge all day. Most of them count only if you win the match.
-export const CHALLENGES = [
+const CHALLENGES = [
   { text: 'Win a match with 2 aces or more', done: (m) => m.won && m.you.aces >= 2 },
   { text: 'Win a match without a double fault', done: (m) => m.won && !m.you.faults },
   { text: 'Win a match without losing a game', done: (m) => m.won && m.score[1] === 0 },
   { text: 'Play a rally of 12 shots and win the match', done: (m) => m.won && m.longest >= 12 },
-  { text: 'Win a match on clay', done: (m) => m.won && m.surface === 1 },
-  { text: 'Win a match on grass', done: (m) => m.won && m.surface === 2 },
+  { text: 'Win a match on clay', done: (m) => m.won && m.surface === 'clay' },
+  { text: 'Win a match on grass', done: (m) => m.won && m.surface === 'grass' },
   { text: 'Hit 10 winners in one match', done: (m) => m.you.winners >= 10 },
   { text: 'Win a match from a game behind', done: (m) => m.won && m.was_behind },
-  { text: 'Beat a player who is On fire', done: (m) => m.won && m.their_form === 'On fire' },
+  { text: `Beat a player who is ${FORMS.fire.name}`, done: (m) => m.won && m.their_form === FORMS.fire.name },
 ];
 export function challenge_of(day) {
   const number = [...day].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 100003, 7);
   return CHALLENGES[number % CHALLENGES.length];
 }
-export const today = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
 const count = (value) => (Number.isInteger(value) && value >= 0 ? value : 0);
 
@@ -44,9 +44,8 @@ const is_memory = (list) => Array.isArray(list) && list.length === 5
 
 // Anything missing or odd in the browser's storage starts from nothing.
 export function load_career(storage) {
-  let saved;
-  try { saved = JSON.parse(storage().getItem(KEY)); } catch { /* storage blocked or not JSON */ }
-  const career = fresh();
+  const saved = read(storage, KEY);
+  const career = new_career();
   if (!saved || typeof saved !== 'object') return career;
   for (const [key, usual] of Object.entries(career)) if (typeof usual === 'number') career[key] = count(saved[key]);
   career.titles = career.titles.map((_, i) => count(saved.titles?.[i]));
@@ -56,14 +55,11 @@ export function load_career(storage) {
     if (is_memory(rival?.memory)) career.rivals[name].memory = rival.memory;
   }
   if (OUTFITS.some(({ id, open }) => id === saved.outfit && open(career))) career.outfit = saved.outfit;
-  career.season = check_season(saved.season, ROSTER.map(({ name }) => name));
+  career.season = check_season(saved.season);
   return career;
 }
-export function save_career(storage, career) {
-  try { storage().setItem(KEY, JSON.stringify(career)); } catch { /* storage blocked: it lasts until the page closes */ }
-}
+export const save_career = (storage, career) => write(storage, KEY, career);
 
-export const new_career = fresh;
 export const rivalry = (career, name) => career.rivals[name] ?? { won: 0, lost: 0 };
 
 // What a rival takes home from a match: the result, and your habits.
@@ -80,7 +76,7 @@ function opening(career, change) {
   return shut.filter(({ open }) => open(career)).map(({ name }) => `New outfit: ${name}`);
 }
 
-// Counts a match and returns what is worth telling about it, the best first, as the report shows only three lines. day is as from today().
+// Counts a match and returns what is worth telling about it, the best first, as the report shows only three lines. day is as from today() in src/app.js.
 export function record_match(career, match, day) {
   const news = [], records = [];
   const opened = opening(career, () => {
@@ -120,12 +116,12 @@ export function dressed(player, career) {
   return { ...player, outfit, racket, shorts: player.shorts && shorts };
 }
 
-const FILLER = [
-  ['Shoes squeaked in protest.', 'A hot dog seller called it "good for business".', 'The ball asked for a day off.'],
-  ['Laundry bills are expected to rise.', 'Archaeologists asked to keep the ball marks.', 'One sock is still missing.'],
-  ['The grass has asked for a holiday.', 'Strawberries sold out by the second game.', 'A pigeon watched from the baseline, unmoved.'],
-  ['Moths enjoyed the floodlights.', 'Neighbours heard every grunt.', 'Nobody in the city slept anyway.'],
-];
+const FILLER = {
+  hard: ['Shoes squeaked in protest.', 'A hot dog seller called it "good for business".', 'The ball asked for a day off.'],
+  clay: ['Laundry bills are expected to rise.', 'Archaeologists asked to keep the ball marks.', 'One sock is still missing.'],
+  grass: ['The grass has asked for a holiday.', 'Strawberries sold out by the second game.', 'A pigeon watched from the baseline, unmoved.'],
+  night: ['Moths enjoyed the floodlights.', 'Neighbours heard every grunt.', 'Nobody in the city slept anyway.'],
+};
 
 // The words of the report. The same match always gets the same ones.
 export function match_words({ names, won, score, longest, you, them, points, surface, night }) {
@@ -145,5 +141,5 @@ export function match_words({ names, won, score, longest, you, them, points, sur
   ].filter(([fits]) => fits).map(([, text]) => text);
   const plain = [`${winner} BEATS ${loser}`, `${winner} TOO GOOD FOR ${loser}`, `BACK TO PRACTICE FOR ${loser}`];
   const choose = (list) => list[points % list.length];
-  return { headline: choose(all.length ? all : plain), quip: choose(FILLER[night ? 3 : surface]) };
+  return { headline: choose(all.length ? all : plain), quip: choose(FILLER[night ? 'night' : surface]) };
 }
