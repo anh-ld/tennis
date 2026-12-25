@@ -277,3 +277,9 @@ test('every player has a celebration, which ends with both feet on the ground', 
     }
   }
 });
+
+test('no two players have the same face or the same kit', () => {
+  const faces = ROSTER.map(({ look }) => JSON.stringify(look.face)), kits = ROSTER.map(({ outfit, shorts, skirt, look }) => [outfit, shorts, skirt, look.top, look.print].join());
+  assert.ok(ROSTER.every(({ look }) => look.face));
+  for (const list of [faces, kits]) assert.equal(new Set(list).size, ROSTER.length);
+});

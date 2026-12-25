@@ -113,7 +113,7 @@ export function record_title(career, event, slam) {
 export function dressed(player, career) {
   const { id, outfit, racket, shorts } = OUTFITS.find((one) => one.id === career.outfit) ?? OUTFITS[0];
   if (id === 'own') return player;
-  return { ...player, outfit, racket, shorts: player.shorts && shorts };
+  return { ...player, outfit, racket, shorts: player.shorts && shorts, ...(player.skirt && { skirt: shorts }) };
 }
 
 const FILLER = {

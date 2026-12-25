@@ -1,7 +1,7 @@
 // A small 3D painter for the figures: round shapes with light, shade and depth, drawn with WebGL on a canvas of its own.
 // x is to the right, y up and z towards the viewer.
 import { recent } from '../util.js';
-import { sub, add, dot, length, unit, cross } from '../vectors.js';
+import { add, dot, length, unit, cross } from '../vectors.js';
 
 const VERTEX = `
 attribute vec3 p, n; attribute float t;
@@ -31,7 +31,7 @@ const FRAGMENT = `
 #extension GL_OES_standard_derivatives : enable
 precision highp float;
 varying vec4 world_gloss, normal_facing, own_strings, clip; varying vec3 decal_head, color, band, band_color;
-uniform vec4 ball[7]; uniform vec3 eye, ground;
+uniform vec4 ball[7]; uniform vec3 eye, ground, sun_light, sky_light;
 uniform sampler2D face;
 const vec3 SUN = vec3(-.52, .70, .49);
 vec3 linear(vec3 c) { return c * c; }
@@ -67,10 +67,11 @@ void main() {
     if (ahead > r * .35) sun *= mix(.28, 1., smoothstep(r * .72, r * 1.18, sqrt(max(0., far * far - ahead * ahead))));
   }
   float lit = smoothstep(-.18, 1., dot(N, SUN)) * sun;
-  vec3 light = vec3(1.42, 1.3, 1.1) * lit + mix(ground * .5 + .06, vec3(.52, .58, .74), N.y * .5 + .5) * sky;
+  if (head > 0.) lit = mix(lit, smoothstep(-1.1, .8, dot(N, SUN)), .75); // faces are lit softly, so that they stay clean
+  vec3 light = sun_light * lit + mix(ground * .5 + .06, sky_light, N.y * .5 + .5) * sky;
   float edge = pow(1. - max(0., dot(N, eye)), 3.);
   vec3 half_way = normalize(SUN + eye);
-  float shine = pow(max(0., dot(N, half_way)), 8. + 60. * gloss) * gloss * sun;
+  float shine = pow(max(0., dot(N, half_way)), 8. + 60. * gloss) * gloss * sun * min(1., sun_light.r);
   vec3 c = base * light + vec3(1., .97, .9) * shine * .55 + vec3(.55, .7, 1.) * edge * .16 * sky * (.3 + .7 * max(0., N.y + .3));
   c = c / (1. + max(vec3(0.), c - .82) * .7);
   gl_FragColor = vec4(sqrt(c), 1.);
@@ -113,43 +114,35 @@ function turned(outline, ROUND, folds = 0) {
     return [r * s, outline[i][1], r * c, (nr * (s - slope * c)) / size, ny / size, (nr * (c + slope * s)) / size, 0];
   });
 }
-// A head: round above, and below with a square jaw or a small chin.
-function skull(square, rings, round) {
-  const at = (a, b) => {
-    const y = Math.sin(a), low = Math.max(0, -y);
-    const r = square ? (1 - low ** 2.7) ** (1 / 2.7) * (1 - 0.07 * low) : Math.cos(a) * (1 - 0.1 * low);
-    const wide = y < 0 ? Math.max(0, r) : Math.cos(a);
-    return [wide * Math.sin(b), y * (1 + 0.1 * low), wide * Math.cos(b) * (1 - 0.06 * low)];
-  };
-  return grid(rings, round, (i, j) => {
-    const a = (i / rings - 0.5) * Math.PI * 0.998, b = (j / round) * 2 * Math.PI, e = 0.002;
-    return [...at(a, b), ...unit(cross(sub(at(a, b + e), at(a, b - e)), sub(at(a + e, b), at(a - e, b)))), 0];
-  });
-}
 const ring = (thick, rings, round) => grid(rings, round, (i, j) => {
   const a = (i / rings) * 2 * Math.PI, b = (j / round) * 2 * Math.PI, n = [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)];
   return [Math.cos(a) + n[0] * thick, Math.sin(a) + n[1] * thick, n[2] * thick, ...n, 0];
 });
 // detail is how many faces they have, of all that are ever needed, from 0 to 1.
 function make_meshes(detail) {
-  const [r10, r14, r28, r30, r36, r40] = [10, 14, 28, 30, 36, 40].map((count) => 2 * Math.round((count * detail) / 2));
+  const [r10, r14, r28, r40] = [10, 14, 28, 40].map((count) => 2 * Math.round((count * detail) / 2));
   return {
     ball: ball(r14, r28),
-    man: skull(true, r30, r36),
-    woman: skull(false, r30, r36),
     tube: turned([[0, 0], [0.9, 0], [1, 0.03], [1, 0.5], [1, 0.97], [0.9, 1], [0, 1]], r28),
     sleeve: turned([[0, 0.02], [0.9, 0], [1.02, 0.02], [1, 0.08], [0.98, 0.4], [0.92, 0.7], [0.7, 0.93], [0, 1.02]], r28),
-    shirt: turned([[0, 0], [0.9, 0], [0.95, 0.02], [0.92, 0.12], [0.85, 0.32], [0.88, 0.5], [0.98, 0.68], [1, 0.8], [0.92, 0.9], [0.7, 0.97], [0.4, 1.02], [0, 1.03]], r28),
+    shirt: turned([[0, 0], [0.86, 0], [0.9, 0.02], [0.86, 0.12], [0.79, 0.3], [0.83, 0.5], [0.96, 0.68], [1, 0.8], [0.92, 0.9], [0.7, 0.97], [0.4, 1.02], [0, 1.03]], r28),
     bodice: turned([[0, 0], [0.7, 0], [0.7, 0.08], [0.72, 0.2], [0.84, 0.42], [0.96, 0.6], [0.95, 0.74], [0.82, 0.88], [0.6, 0.97], [0.36, 1.0], [0, 1.01]], r28),
-    skirt: turned([[0.9, 0.03], [1, 0], [1.0, 0.04], [0.93, 0.25], [0.83, 0.5], [0.68, 0.75], [0.52, 0.95], [0.48, 1.02], [0, 1.03]], r28, 14),
+    skirt: turned([[0.9, 0.03], [1, 0], [1.0, 0.04], [0.95, 0.25], [0.87, 0.5], [0.74, 0.75], [0.58, 0.95], [0.54, 1.02], [0, 1.03]], r28, 14),
     hoop: ring(0.105, r40, r10),
     band: ring(0.16, r40, r10),
     disc: grid(1, 32, (i, j) => { const a = (j / 32) * 2 * Math.PI, r = i; return [Math.cos(a) * r, Math.sin(a) * r, 0, 0, 0, 1, 0]; }),
   };
 }
 // The fewest faces that still look round, for figures of up to so many pixels a unit. Too many cost weak devices most of their time.
-const DETAILS = [[1.1, 0.55], [2.2, 0.7], [Infinity, 1]].map(([most, detail]) => ({ most, meshes: make_meshes(detail) }));
-const UNIFORMS = ['view', 'turn', 'shift', 'dx', 'dy', 'dat', 'ball', 'eye', 'ground', 'face'];
+const DETAILS = [[1.1, 0.55], [2.2, 0.7], [Infinity, 1]].map(([most, detail]) => ({ most, detail, meshes: make_meshes(detail) }));
+// Shapes of one player only, as their head. make(grid, detail) works one out when it is first drawn. Returns the name to draw it by.
+const own_shapes = new Map();
+export function own_mesh(name, make) {
+  if (!own_shapes.has(name)) own_shapes.set(name, make);
+  return name;
+}
+const UNIFORMS = ['view', 'turn', 'shift', 'dx', 'dy', 'dat', 'ball', 'eye', 'ground', 'sun_light', 'sky_light', 'face'];
+const DAYLIGHT = { sun: [1.42, 1.3, 1.1], sky: [0.52, 0.58, 0.74] };
 // What each point of a mesh has, and what each shape has. All shapes of one mesh are drawn in one call, as a call costs more than the drawing.
 const POINT = [['p', 3], ['n', 3], ['t', 1]];
 const SHAPE = [['ax', 3], ['ay', 3], ['az', 3], ['at', 3], ['size', 3], ['paint', 3], ['stripe', 3], ['stripe_paint', 3], ['cut', 4], ['kind', 4]];
@@ -185,14 +178,7 @@ function start() {
   gl.linkProgram(program);
   gl.useProgram(program);
   u = Object.fromEntries(UNIFORMS.map((name) => [name, gl.getUniformLocation(program, name)]));
-  buffers = DETAILS.map(({ meshes }) => Object.fromEntries(Object.entries(meshes).map(([name, { vertices, order }]) => {
-    const [points, faces] = [gl.createBuffer(), gl.createBuffer()];
-    gl.bindBuffer(gl.ARRAY_BUFFER, points);
-    gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, faces);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, order, gl.STATIC_DRAW);
-    return [name, { points, faces, count: order.length }];
-  })));
+  buffers = DETAILS.map(({ meshes }) => Object.fromEntries(Object.entries(meshes).map(([name, mesh]) => [name, upload(mesh)])));
   textures = new Map();
   gl.enable(gl.DEPTH_TEST);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -201,6 +187,15 @@ function start() {
     gl.enableVertexAttribArray(i);
     many.vertexAttribDivisorANGLE(i, i < POINT.length ? 0 : 1);
   });
+}
+
+function upload({ vertices, order }) {
+  const [points, faces] = [gl.createBuffer(), gl.createBuffer()];
+  gl.bindBuffer(gl.ARRAY_BUFFER, points);
+  gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, faces);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, order, gl.STATIC_DRAW);
+  return { points, faces, count: order.length };
 }
 
 // For a device that is too slow: what costs most is smooth edges, and this does without from the next picture on.
@@ -283,13 +278,15 @@ export function render(figures) {
 
 // On a part of w x h pixels, where (foot_x, foot_y) is the ground under the figure and scale is pixels a unit.
 // shapes are { mesh, at, axes: [x, y, z], size, color, ... }, balls the round parts that give shade, face a picture for shapes with facing.
-function draw_figure({ shapes, w, h, foot_x, foot_y, scale, stretch, yaw, pitch, balls, face, dat, dx, dy, ground }) {
+function draw_figure({ shapes, w, h, foot_x, foot_y, scale, stretch, yaw, pitch, balls, face, dat, dx, dy, ground, light = DAYLIGHT }) {
   const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
   gl.uniform2f(u.turn, c, s);
   gl.uniform4f(u.view, (2 * scale * stretch) / w, (2 * scale) / h, Math.sin(pitch), Math.cos(pitch));
   gl.uniform2f(u.shift, (2 * foot_x) / w - 1, 1 - (2 * foot_y) / h);
   gl.uniform3f(u.eye, 0, Math.sin(pitch), Math.cos(pitch));
   gl.uniform3fv(u.ground, channels(ground).map((v) => v * v));
+  gl.uniform3fv(u.sun_light, light.sun);
+  gl.uniform3fv(u.sky_light, light.sky);
   gl.uniform4fv(u.ball, balls.flatMap(([[x, y, z], r]) => [x * c + z * s, y, z * c - x * s, r]));
   gl.uniform3fv(u.dat, dat);
   gl.uniform3fv(u.dx, dx);
@@ -305,7 +302,8 @@ function draw_figure({ shapes, w, h, foot_x, foot_y, scale, stretch, yaw, pitch,
     for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
     return texture;
   }, (old) => gl.deleteTexture(old)));
-  const meshes = buffers[DETAILS.findIndex(({ most }) => scale <= most)];
+  const level = DETAILS.findIndex(({ most }) => scale <= most), meshes = buffers[level];
+  for (const { mesh } of shapes) meshes[mesh] ??= upload(own_shapes.get(mesh)(grid, DETAILS[level].detail));
   draw_all(shapes.filter(({ strings }) => !strings), meshes);
   const see_through = shapes.filter(({ strings }) => strings);
   if (see_through.length) {

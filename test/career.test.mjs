@@ -45,6 +45,8 @@ test('an outfit changes colors only, and does not add shorts to a player who has
   assert.deepEqual([outfit, racket, shorts], ['#ffcf33', '#ffffff', '#b8860b']);
   for (const [key, value] of Object.entries(rest)) assert.equal(value, federer[key]);
   assert.equal(dressed(serena, career).shorts, undefined);
+  assert.equal(dressed(serena, career).skirt, undefined);
+  assert.equal(dressed(ROSTER.find(({ name }) => name === 'HENIN'), career).skirt, '#b8860b');
   assert.equal(dressed(federer, new_career()), federer);
 });
 

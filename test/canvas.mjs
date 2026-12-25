@@ -10,7 +10,10 @@ const count = { sizes: {}, figures: 0, faces: 0 };
 // kept on the graphics card.
 export function fake_canvas() {
   const texts = [], made = [];
-  const finite = (name, args) => { for (const v of args.flat()) assert.ok((v !== undefined || name.endsWith('Text')) && !Number.isNaN(v) && Math.abs(v) !== Infinity, `${name}(${args})`); };
+  const finite = (name, args) => {
+    const odd = args.flat().some((v) => (v === undefined && !name.endsWith('Text')) || Number.isNaN(v) || Math.abs(v) === Infinity);
+    if (odd) assert.fail(`${name}(${args})`); // written only when needed, as a shape has thousands of numbers
+  };
   const gl = new Proxy({ canvas: null }, {
     get: (own, name) => (name === 'canvas' ? own.canvas : /^[A-Z_\d]+$/.test(name) ? name : (...args) => {
       if (name.startsWith('uniform') || name === 'bufferData') finite(name, args.map((it) => (ArrayBuffer.isView(it) ? [...it] : it)));
