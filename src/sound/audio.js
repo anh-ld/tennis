@@ -4,18 +4,20 @@ import { MURMUR } from './ids.js';
 // How loud a volume from 0 to 10 is. Squared, because ears hear the steps as more even that way.
 export const loudness = (volume) => (volume / 10) ** 2;
 
-// Plays the sound files. Browsers stay silent until the first key or click,
-// so a music cue that comes earlier is remembered and starts then.
-export async function create_audio(sounds, load) {
+// Plays the sound files. Browsers stay silent until the first key or click, and files take a while to load,
+// so a loop that is asked for earlier is remembered and starts as soon as it can.
+export function create_audio(sounds, load) {
   const context = new AudioContext();
   const buffers = {};
-  await Promise.all(Object.entries(sounds).map(async ([id, { file }]) => {
+  async function fetch_sound(id) {
+    const { file } = sounds[id];
     try {
       buffers[id] = await context.decodeAudioData(await (await load(file)).arrayBuffer());
     } catch (error) {
       console.warn(`${file} cannot be played`, error); // the others still can
     }
-  }));
+    start_waiting();
+  }
   const bus = () => {
     const gain = context.createGain();
     gain.gain.value = 1;
@@ -26,20 +28,19 @@ export async function create_audio(sounds, load) {
   const playing = {};
   const last_take = {};
   let unlocked = false;
-  let waiting = null; // the music cue that could not start yet
+  const waiting = new Set(); // the loops that could not start yet
 
   // volume is from 0 to 1, pan from -1 (left) to 1, and rate changes the pitch.
   function play(id, { loops, stop, volume, pan, rate }) {
     if (stop) {
       for (const source of playing[id] ?? []) source.stop();
-      if (waiting === id) waiting = null;
+      waiting.delete(id);
       return;
     }
-    if (!unlocked) {
-      if (loops > 1) waiting = id;
+    if (!unlocked || !buffers[id]) {
+      if (loops > 1) waiting.add(id);
       return;
     }
-    if (!buffers[id]) return;
     const { length, takes = 1, music: is_music } = sounds[id];
     // A file can hold several takes of a sound in a row. The same one never plays twice running.
     const take = takes > 1 ? ((last_take[id] ?? 0) + 1 + Math.floor(Math.random() * (takes - 1))) % takes : 0;
@@ -99,13 +100,20 @@ export async function create_audio(sounds, load) {
   }
   function fanfare() { if (unlocked) band.fanfare(); }
 
+  function start_waiting() {
+    if (!unlocked) return;
+    const ids = [...waiting];
+    waiting.clear();
+    for (const id of ids) play(id, { loops: Infinity }); // one that is not loaded yet waits again
+    if (now) murmur(now);
+  }
+
   // Sounds played while the context is still waking up start as soon as it runs.
   function unlock() {
     if (context.state !== 'running') context.resume();
     if (unlocked) return;
     unlocked = true;
-    if (waiting !== null) play(waiting, { loops: Infinity });
-    if (now) murmur(now);
+    start_waiting();
     if (tune) mood(tune);
   }
   // Some browsers allow sound without a click.
@@ -123,5 +131,9 @@ export async function create_audio(sounds, load) {
     effects.gain.value = loudness(settings.sound);
   }
 
-  return { play, murmur, mood, fanfare, unlock, set_volumes };
+  // The title's music comes first, for it is needed at once.
+  const ids = Object.keys(sounds), title = ids.find((id) => sounds[id].music);
+  fetch_sound(title).then(() => ids.filter((id) => id !== title).forEach(fetch_sound));
+
+  return { running: () => context.state === 'running', play, murmur, mood, fanfare, unlock, set_volumes };
 }

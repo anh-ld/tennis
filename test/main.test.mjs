@@ -8,7 +8,7 @@ const game = JSON.parse(readFileSync(new URL('../assets/game.json', import.meta.
 // The page, as far as src/main.js needs it. on holds its listeners, and log what reaches the game.
 const on = {}, frames = [], log = [], said = [], saved = [];
 const element = (name) => ({ style: {}, hidden: true, blur() {}, getContext: () => ({}), addEventListener: (event, listener) => { on[`${name} ${event}`] = listener; } });
-const NAMES = { canvas: 'canvas', '[role=alert]': 'p', '#leave': 'leave', '#skip': 'skip', '#fullscreen': 'fullscreen', '#info': 'info', '#about': 'about' };
+const NAMES = { canvas: 'canvas', '[role=alert]': 'p', '#leave': 'leave', '#skip': 'skip', '#fullscreen': 'fullscreen', '#info': 'info', '#about': 'about', '#start': 'start' };
 const elements = Object.fromEntries(Object.entries(NAMES).map(([selector, name]) => [selector, element(name)]));
 const problem = elements['[role=alert]'], leave = elements['#leave'];
 let broken = false, movie;
@@ -165,4 +165,15 @@ test('the secret word is recognised, and other words are not', () => {
   type('xAnhld');
   movie.secret = secret;
   assert.equal(told, 1);
+});
+
+test('the click that starts the sound does nothing else, and later ones do', () => {
+  const { '#start': start } = elements;
+  let kept = 0;
+  const click = () => on.click({ stopPropagation: () => { kept++; } });
+  start.hidden = false;
+  click();
+  assert.deepEqual([start.hidden, kept], [true, 1]);
+  click();
+  assert.equal(kept, 1);
 });

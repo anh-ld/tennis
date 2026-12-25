@@ -7,7 +7,7 @@ const MUSIC = 13, HIT = 3, BOUNCE = 4;
 after(() => { delete globalThis.document; });
 
 // A browser that stays silent until resume(), as with autoplay rules.
-async function silent_page(broken) {
+async function silent_page(broken, arrives) {
   const started = [];
   const heard = [];
   const places = [];
@@ -26,13 +26,16 @@ async function silent_page(broken) {
     createBufferSource = () => ({ connect(node) { heard.push(node?.gain.value ?? 1); }, start(when, skip) { started.push(this.buffer); places.push(skip); }, stop() { started.push(`stop ${this.buffer}`); } });
   };
   const sounds = { [MUSIC]: { file: 'music', music: true, skip: 0, length: 1 }, [HIT]: { file: 'hit', skip: 0, length: 1 }, [BOUNCE]: { file: 'bounce', skip: 0.5, length: 1, takes: 3 }, gasp: { file: 'gasp', skip: 0, length: 1 }, murmur: { file: 'murmur', skip: 0, length: 1 } };
-  const audio = await create_audio(sounds, async (file) => {
+  const audio = create_audio(sounds, async (file) => {
+    await arrives?.[file];
     if (file === broken) throw new Error('missing');
     return { arrayBuffer: async () => file };
   });
+  await loaded();
   const show = (shown) => { document.hidden = !shown; page.visibilitychange(); };
   return { audio, started, context, heard, places, show };
 }
+const loaded = () => new Promise((done) => setTimeout(done));
 const loop = { loops: 99, stop: false }, once = { loops: 1, stop: false }, stop = { loops: 0, stop: true };
 
 test('the first click starts the waiting music, once, and is heard itself', async () => {
@@ -121,4 +124,27 @@ test('the fans murmur from the first click on, in one loop, and gasp over it', a
   audio.murmur(0.4);
   audio.play('gasp', {});
   assert.deepEqual(started, ['murmur', 'gasp']);
+});
+
+test('music plays without waiting for the other files', async () => {
+  const { audio, started } = await silent_page(null, { hit: new Promise(() => {}) });
+  audio.play(MUSIC, loop);
+  audio.unlock();
+  audio.play(HIT, once);
+  assert.deepEqual(started, ['music']);
+});
+
+test('music that loads after the first click starts then, unless it was stopped, and a late hit is not made up for', async () => {
+  for (const stopped of [false, true]) {
+    let arrive;
+    const { audio, started } = await silent_page(null, { music: new Promise((done) => { arrive = done; }) });
+    audio.unlock();
+    audio.play(MUSIC, loop);
+    audio.play(HIT, once);
+    if (stopped) audio.play(MUSIC, stop);
+    assert.deepEqual(started, []);
+    arrive();
+    await loaded();
+    assert.deepEqual(started, stopped ? [] : ['music']);
+  }
 });

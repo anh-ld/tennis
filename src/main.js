@@ -14,7 +14,7 @@ const KEYS = { ArrowLeft: LEFT, ArrowUp: UP, ArrowRight: RIGHT, ArrowDown: DOWN,
 const FN_ARROWS = { Home: LEFT, PageUp: UP, End: RIGHT, PageDown: DOWN };
 
 const canvas = document.querySelector('canvas');
-const [leave, skip, fullscreen, info, about] = ['#leave', '#skip', '#fullscreen', '#info', '#about'].map((id) => document.querySelector(id));
+const [leave, skip, fullscreen, info, about, start] = ['#leave', '#skip', '#fullscreen', '#info', '#about', '#start'].map((id) => document.querySelector(id));
 const problem = document.querySelector('[role=alert]');
 
 async function load(file) {
@@ -38,9 +38,12 @@ const sound = (name) => (...args) => {
   else early.push([name, args]);
 };
 const [unlock, set_volumes] = ['unlock', 'set_volumes'].map(sound);
-async function start_audio() {
-  audio = await create_audio(file.sounds, load);
+// Whether the player has done what a browser wants to see before it allows sound.
+const active = () => navigator.userActivation?.hasBeenActive ?? true;
+function start_audio() {
+  audio = create_audio(file.sounds, load);
   for (const [name, args] of early) audio[name](...args);
+  setTimeout(() => { start.hidden = audio.running() || active(); }, 300); // a browser that allows sound needs a moment to start it
 }
 const storage = () => localStorage; // reading it can already fail, so it is read where that is caught
 const career = load_career(storage);
@@ -72,6 +75,17 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
+// Any key, click or tap may start the sound, once the browser counts it: a tap only when the finger is lifted, and never Escape.
+for (const name of ['keydown', 'pointerdown', 'pointerup', 'click']) {
+  addEventListener(name, (event) => {
+    if (!active()) return;
+    unlock();
+    if (start.hidden) return;
+    start.hidden = true;
+    event.stopPropagation(); // it only starts the game
+  }, true);
+}
+
 const held = new Set();
 const SECRET = 'anhld';
 let typed = '';
@@ -85,7 +99,6 @@ addEventListener('keydown', (event) => {
   const code = KEYS[event.code];
   if (!code || reading || [leave, skip, fullscreen, info].includes(event.target) || event.metaKey || event.ctrlKey || event.altKey) return;
   event.preventDefault(); // no page scrolling
-  unlock();
   if (!held.has(code)) game.tips()?.pressed(code);
   held.add(code);
   fresh.add(code);
@@ -118,7 +131,6 @@ addEventListener('pointermove', pointer);
 canvas.addEventListener('pointerdown', (event) => {
   if (reading) return; // this click only closes the window
   if (event.button || event.ctrlKey) return; // opens the browser's menu, not a click in the game
-  unlock();
   pointer(event);
   game.mouse_down();
 });
