@@ -26,6 +26,7 @@ function start_match(t, { app }, fixture) {
     on_end: (end) => fixture.on_end({ ...end, ...t.record, names: t.pname, score: t.gpoint }),
   });
   const picture = create_picture(t, app, fixture, played);
+  t.replay_takes_space = picture.takes_space;
   listeners.push(create_record(t), create_sounds(t, app, fixture), ...picture.parts);
   rules.start();
   t.onUnload = () => tell('left');
@@ -71,6 +72,7 @@ export const match_scripts = (fixture_of) => ({
       t._parent.after_score();
     }),
     19: (t) => {
+      t.takes_space = () => t._parent.replay_takes_space();
       t.after_space = () => t._parent.after_game_winner();
       t.stop();
     },

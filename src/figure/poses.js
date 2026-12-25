@@ -181,7 +181,72 @@ const TRAILED = {
   fore: { r: [21, -51, -19], l: [9, -60, 19], turn: 1.75, tip: -1.5 },
   back: { r: [-14, -47, -12], l: [-16, -52, -13], turn: -1.75, tip: -1.5 },
 };
-const FIST = { ...base, r: [20, -44, 6], l: [-12, -70, 15], turn: 1.9, tip: 0.3, twist: -0.25, happy: true };
+// What a winner does, as [frame, pose] in order, and then stands in the last one. The racket hangs down unless a pose lifts it.
+// leap is [first frame, last frame, height] of a jump, and spin how far the whole body is turned.
+const PROUD = { ...base, r: [20, -43, 5], l: [-15, -42, 4], turn: 2.6, tip: 0.3, chin: 0.25, happy: true };
+const PULLED = { hip: [0, -36, -3], chest: [1, -56, 9], fr: [14, -6.2, -5], fl: [-13, -6.2, 7], l: [-11, -52, 21], r: [23, -40, -2], twist: 0.35, nod: 0.3 };
+const COCKED = { hip: [0, -41, -1], chest: [-1, -63, 3], fr: [14, -6.2, -5], fl: [-13, -6.2, 7], l: [-17, -80, 13], r: [22, -44, 3], twist: -0.4 };
+export const CHEERS = {
+  // Three pulls of the fist, the last one held.
+  fist: { keys: [[1, {}], [5, COCKED], [8, PULLED], [13, PULLED], [17, COCKED], [20, PULLED], [25, PULLED], [29, COCKED], [32, PULLED], [44, PULLED], [58, { l: [-14, -68, 15] }]] },
+  // A leap with a punch at the sky, one knee up, and a low fist after the landing.
+  jump: {
+    leap: [7, 21, 21],
+    keys: [
+      [1, {}], [6, { hip: [0, -31, -4], chest: [0, -51, 7], fr: [10, -6.2, -4], fl: [-10, -6.2, 5], l: [-17, -36, -5], r: [21, -38, -6], nod: 0.2 }],
+      [11, { chest: [-1, -67, 0], fr: [9, -8, -12], fl: [-8, -25, 13], l: [-23, -97, 3], r: [24, -52, -6], twist: -0.45, chin: 0.45 }],
+      [17, { chest: [-1, -67, 0], fr: [9, -8, -9], fl: [-8, -18, 11], l: [-23, -95, 3], r: [24, -50, -4], twist: -0.4, chin: 0.4 }],
+      [23, { ...PULLED, hip: [0, -31, -3], chest: [0, -51, 9] }], [30, COCKED], [33, PULLED], [46, PULLED], [60, { l: [-14, -68, 15] }],
+    ],
+  },
+  // A deep bow to the stands, and the racket lifted to thank them.
+  bow: {
+    keys: [
+      [1, {}], [12, { l: [-33, -66, 6], r: [32, -58, 5], turn: 1.6, chin: 0.4 }],
+      [26, { hip: [0, -42, -6], chest: [0, -56, 13], l: [-4, -49, 21], r: [34, -52, -6], turn: 1.9, nod: 1 }], [38, { hip: [0, -42, -6], chest: [0, -56, 13], l: [-4, -49, 21], r: [34, -52, -6], turn: 1.9, nod: 1 }],
+      [54, { r: [19, -92, 7], turn: 0.25, tip: 0, chin: 0.45 }],
+    ],
+  },
+  // A finger at the temple, and then at the sky.
+  point: {
+    keys: [
+      [1, {}], [9, { l: [-17, -87, 7], twist: -0.25, chin: 0 }], [34, { l: [-17, -87, 7], twist: -0.25, chin: 0.1, head: 0.08 }], [46, { l: [-22, -97, 3], twist: -0.1, chin: 0.6 }],
+    ],
+  },
+  // One turn on the spot, and a wave.
+  spin: {
+    wave: 40,
+    keys: [
+      [1, { spin: 0 }], [8, { spin: -0.35, hip: [0, -39], chest: [0, -61, 2], l: [-22, -60, 12], r: [20, -58, 14], twist: 0.4 }],
+      [28, { spin: 2 * Math.PI, hip: [0, -44], chest: [0, -67], fr: [5, -6.2, 0], fl: [-5, -6.2, 0], l: [-20, -96, 4], r: [30, -60, 4], turn: 1.5, chin: 0.35 }], [38, { spin: 2 * Math.PI, l: [-20, -97, 8], chin: 0.3 }],
+    ],
+  },
+  // Gathers low, then opens up with both fists tight and a roar.
+  roar: {
+    keys: [
+      [1, {}], [9, { hip: [0, -34, -3], chest: [0, -54, 10], fr: [12, -6.2], fl: [-12, -6.2], l: [-6, -50, 21], r: [10, -48, 21], turn: 0.9, nod: 0.8 }],
+      [14, { hip: [0, -37, 2], chest: [0, -59, -2], fr: [17, -6.2], fl: [-17, -6.2], l: [-28, -56, 12], r: [29, -56, 12], turn: 1.2, chin: 0.6 }], [40, { hip: [0, -38, 2], chest: [0, -60, -1], fr: [17, -6.2], fl: [-17, -6.2], l: [-28, -54, 12], r: [29, -54, 12], turn: 1.2, chin: 0.5 }],
+      [54, { l: [-14, -68, 15] }],
+    ],
+  },
+  // As if nothing had happened: a look round and a small nod.
+  still: { keys: [[1, { happy: false }], [16, { happy: false, twist: 0.25, chin: 0.1 }], [32, { happy: false, twist: -0.2, chin: 0.1 }], [44, { happy: false, nod: 0.35 }], [54, { happy: false, chin: 0.12 }]] },
+};
+
+function cheer({ keys, leap, wave = Infinity }, frame, time) {
+  const next = keys.findIndex(([at]) => at >= frame), [[from, a], [to, b]] = next <= 0 ? [keys.at(next), keys.at(next)] : [keys[next - 1], keys[next]];
+  const part = to > from ? (frame - from) / (to - from) : 0, k = part * part * (3 - 2 * part), breath = 0.8 * Math.sin(time / 13);
+  const pose = blend({ ...PROUD, ...a }, { ...PROUD, ...b }, k);
+  pose.spin = between(a.spin ?? 0, b.spin ?? 0, k);
+  let up = 0;
+  if (leap) {
+    const [start, end, high] = leap, way = clamp((frame - start) / (end - start), 0, 1);
+    up = 4 * high * way * (1 - way);
+  }
+  for (const joint of ['hip', 'chest', 'fr', 'fl', 'r', 'l']) pose[joint] = plus(pose[joint], [0, -up - (joint[0] === 'f' || joint === 'hip' ? 0 : breath)]);
+  if (frame > wave) pose.l = plus(pose.l, [6 * Math.sin((frame - wave) / 5), 0]);
+  return pose;
+}
 const LOW = { ...base, hip: [0, -19, -4], chest: [0, -41, 3], fr: [8, -6.2], fl: [-8, -6.2], r: [11, -27, 14], l: [-11, -27, 14], squat: 0.75 };
 const SEATED = { ...base, hip: [0, -26, -2], chest: [0, -48, 0], fr: [6, -8, 16], fl: [-6, -8, 16], r: [8, -29, 13], l: [-8, -29, 13] };
 export const CREW = {
@@ -363,21 +428,14 @@ export function pose_at(label, frame, time = 0, heading = null) {
     };
   }
   if (label === 'serve') return { ...base, ...STROKES.toss[0][1] };
-  if (label === 'fist') {
-    // The fist is pulled down hard, with the knees and the head going along, and comes up slower.
-    const beat = (time / 24) % 1, pull = beat < 0.22 ? beat / 0.22 : beat < 0.45 ? 1 : 1 - (beat - 0.45) / 0.55, k = pull * pull * (3 - 2 * pull);
-    return {
-      ...FIST, hip: [0, -43 + 5 * k, -3 * k], chest: [-2 * k, -66 + 8 * k, 7 * k], fr: [12, -6.2, -2], fl: [-12, -6.2, 3],
-      r: [22, -44 + 5 * k, 6 - 5 * k], l: [-15 + 3 * k, -84 + 26 * k, 14 + 6 * k], twist: -0.45 + 0.55 * k, nod: 0.25 * k,
-    };
-  }
+  if (CHEERS[label]) return cheer(CHEERS[label], frame, time);
   // The head shakes slowly, and the weight goes from foot to foot.
   if (label === 'lose') {
     const sway = Math.sin(time / 16), no = Math.sin(time / 5) * Math.max(0, Math.sin(time / 32));
     return { ...LOSE, hip: [2.5 * sway, -40.5], chest: [2 * sway, LOSE.chest[1] - breath * 0.6, 4], r: [14 + 2.5 * sway, -39, 4 + 3 * sway], l: [-13 + 2 * sway, -38, 4 - 3 * sway], twist: 0.12 * no, head: LOSE.head + 0.12 * no };
   }
   if (label === 'win') {
-    const pump = Math.sin(time / 5), rise = 1 + 4 * pump;
+    const pump = Math.sin(time / 12), rise = 1 + 1.5 * pump;
     return { ...CHEER, happy: true, hip: [0, -43 - rise * 0.6], chest: [0, -66 - rise], r: [23, -89 - 2 * pump - rise, 5 + 3 * pump], l: [-18.5, -76 - 7 * pump - rise, 9], twist: 0.15 * pump, turn: 0.3 + 0.2 * pump };
   }
   const keys = STROKES[label];

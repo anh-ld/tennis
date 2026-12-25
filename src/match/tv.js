@@ -6,7 +6,8 @@ import { clamp, mix } from '../util.js';
 import { COURT_H, COURT_W, SERVE_H } from './physics.js';
 
 const KEPT = 170; // steps of the last point
-const WAIT = 25; // steps before the replay starts, so that the result is read first
+const WAIT = 10; // steps before the replay starts
+const GUARD = 20; // steps of a replay in which Space does nothing, as it was meant for what was there before
 const SLOW = 0.5, SLOWEST = 0.16; // steps of the point shown in one step of the replay, and around the last hit
 const CLOSE = 3; // how many steps before and after the last hit are the slowest
 const TRAIL = 7;
@@ -41,7 +42,7 @@ export function create_tv(t, figures, make_camera) {
   const shots = []; // where each shot of the match came down: { x, y, side }
   const momentum = [0]; // points won minus points lost, after each point
   let film = [], plan = null, cut = 0, camera = null;
-  let at = 0, before = 0, waited = 0, clock = 0, state = 'live'; // live, wait, replay, charts
+  let at = 0, before = 0, waited = 0, shown = 0, clock = 0, state = 'live'; // live, wait, replay, charts
 
   const shoot = () => ({
     ball: { x: mcBall.vx, y: mcBall.vy, h: Math.max(0, mcBall.vh), seen: mcBall._visible }, count: t.rally_cnt, side: mcBall.side, result: t.play_result,
@@ -94,6 +95,15 @@ export function create_tv(t, figures, make_camera) {
     mcBall._visible = mcBallShadow._visible = false;
   }
 
+  function start_replay() {
+    plan = direct(film, match_over(t.gpoint), t.game_winner);
+    state = plan ? 'replay' : 'charts';
+    if (!plan) return;
+    cut = shown = 0;
+    before = at = plan.cuts[0].start;
+    hide(true);
+  }
+
   const won_by = (side) => momentum.push(momentum.at(-1) + (side === 0 ? 1 : -1));
 
   return {
@@ -104,12 +114,18 @@ export function create_tv(t, figures, make_camera) {
     },
     point() { won_by(t.play_winner); },
     new_point() {
-      if (state === 'replay') hide(false); // skipped with Space
       film = [];
       state = 'live';
     },
-    // Space at the end of the match, where no new point ends the replay.
-    match_over() { if (state === 'replay') show_charts(); },
+    // Space starts a replay that waits, and skips one that plays. Only from the charts does it go on to the next game.
+    takes_space() {
+      if (state === 'replay' && shown >= GUARD) {
+        show_charts();
+        return true;
+      }
+      if (state === 'wait') start_replay();
+      return state === 'replay';
+    },
     game() {
       won_by(t.game_winner);
       state = 'wait';
@@ -120,14 +136,9 @@ export function create_tv(t, figures, make_camera) {
       if (state === 'live') {
         film.push(shoot());
         if (film.length > KEPT) film.shift();
-      } else if (state === 'wait' && ++waited > WAIT) {
-        plan = direct(film, match_over(t.gpoint), t.game_winner);
-        state = plan ? 'replay' : 'charts';
-        if (!plan) return;
-        cut = 0;
-        before = at = plan.cuts[0].start;
-        hide(true);
-      } else if (state === 'replay') {
+      } else if (state === 'wait' && ++waited > WAIT) start_replay();
+      else if (state === 'replay') {
+        shown++;
         const { end, slow } = plan.cuts[cut];
         before = at;
         at += Math.abs(at - plan.last) < CLOSE ? SLOWEST : slow;
@@ -149,7 +160,7 @@ export function create_tv(t, figures, make_camera) {
         cell(ctx, 474, 46, 100, 24);
         if (clock % 20 < 12) disc(ctx, '#ff3b30', 488, 58, 5);
         dots(ctx, 'REPLAY', 500, 64, { size: 17 });
-        write(ctx, 'Space: skip', 524, 84, { size: 11, align: 'center' });
+        if (shown >= GUARD) write(ctx, 'Space: skip', 524, 84, { size: 11, align: 'center' });
         return;
       }
       ctx.setTransform(...world);

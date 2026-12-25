@@ -12,12 +12,11 @@ const depth = (vy) => 1 + vy / COURT_H / 10;
 
 export const on_screen = (vx, vy) => [OX + vx * depth(vy), OY + vy / 2];
 
-// tall stretches the player.
-export function place_player(mc, tall = 1) {
+export function place_player(mc) {
   const per = depth(mc.vy);
   mc._x = OX + mc.vx * per;
   mc._y = OY + mc.vy / 2;
-  mc._yscale = SCALE * per * mc.build[1] * tall;
+  mc._yscale = SCALE * per * mc.build[1];
   mc._xscale = SCALE * per * mc.build[0] * mc.hand;
 }
 

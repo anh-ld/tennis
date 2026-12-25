@@ -51,6 +51,8 @@ function situation(setup, { you = athlete(), com = athlete(), ...options } = {})
 }
 const run = (port, n) => { for (let i = 0; i < n; i++) port.step(); };
 const press_space = (port) => { port.step(); port.key(SPACE, true); port.key(SPACE, false); run(port, 13); };
+// Starts the replay of a game's last point, skips it once that is allowed, and goes on from the charts.
+const press_past_replay = (port) => { press_space(port); run(port, 10); press_space(port); press_space(port); };
 
 test('the crowd gasps at a near miss, not at a wild one, and falls silent when the match is left', () => {
   const heard = (vx) => {
@@ -581,7 +583,7 @@ test('the table after a game counts aces, winners and double faults for both pla
   assert.equal(mcStats._visible, true);
   assert.deepEqual([row(mcStats, 'name'), row(mcStats, 'aces'), row(mcStats, 'winners'), row(mcStats, 'faults'), row(mcStats, 'fastest')],
     [['YOU', 'COM'], [1, 1], [2, 1], [1, 2], ['-', '-']]);
-  press_space(port);
+  press_past_replay(port);
   assert.equal(mcStats._visible, false); // the next game has begun
 });
 
@@ -673,7 +675,7 @@ test('the rally counter counts shots, and the table keeps the fastest serve and 
   root.start_score();
   assert.equal(root.mcStats.longest, 7);
   assert.deepEqual(row(root.mcStats, 'fastest'), [220, '-']);
-  press_space(port);
+  press_past_replay(port);
   assert.equal(root.record.rally, '');
 });
 
@@ -706,7 +708,7 @@ test('the effects follow the ball and stay away when switched off', () => {
   }
 });
 
-test('after a game the last point is shown again, then the charts, and Space goes on at any moment', () => {
+test('after a game the last point is shown again, then the charts, and Space goes on from there', () => {
   for (const wait of [5, 40, 400]) {
     const port = situation({});
     const { root } = port;
@@ -722,10 +724,18 @@ test('after a game the last point is shown again, then the charts, and Space goe
       port.step();
       seen.add(root.mcPlayer0._visible);
     }
-    if (wait > 25) assert.ok(seen.has(false), 'the TV camera draws the players');
+    if (wait > 10) assert.ok(seen.has(false), 'the TV camera draws the players');
     if (wait === 40) assert.equal(root.mcPlayer0._visible, false);
     if (wait === 400) assert.equal(root.mcPlayer0._currentframe, game.sprites[253].labels.win);
     assert.deepEqual([root.gpoint, root.point], [[2, 0], [4, 0]]);
+    // Before the replay Space starts it, then it skips it, and from the charts it goes on.
+    if (wait === 5) {
+      press_space(port);
+      assert.equal(root.mcPlayer0._visible, false);
+      run(port, 10);
+    }
+    if (wait < 400) press_space(port);
+    assert.deepEqual([root.server, root.mcPlayer0._visible], [0, true]);
     press_space(port);
     // The next game starts as if nothing had been shown.
     assert.ok(root.mcPlayer0._visible && root.mcPlayer1._visible);
@@ -756,12 +766,19 @@ const replay_of = (games) => {
   return { from, length };
 };
 
-test('Space during any angle of a replay starts the next game', () => {
+test('Space during any angle of a replay shows the charts, and a second one starts the next game', () => {
   const { from, length } = replay_of([1, 0]);
-  for (let part = 0; part < 1; part += 0.1) {
+  for (let part = 0; part < 0.95; part += 0.1) {
     const port = game_won([1, 0]), { root } = port;
     run(port, from + Math.floor(part * length));
     assert.equal(root.mcPlayer0._visible, false);
+    press_space(port);
+    // Right after the start of a replay a press does nothing: it was meant for what was there before.
+    assert.deepEqual([root.server, root.mcPlayer0._visible], [0, Math.floor(part * length) + 1 >= 20], `at ${part}`);
+    if (!root.mcPlayer0._visible) {
+      run(port, 10);
+      press_space(port);
+    }
     press_space(port);
     assert.deepEqual([root.server, root.mcPlayer0._visible, root.mcPlayer1._visible], [1, true, true], `at ${part}`);
   }
@@ -771,8 +788,9 @@ test('Space during any angle of the match point replay shows the end of the matc
   const { from, length } = replay_of([2, 0]);
   for (let part = 0; part < 1; part += 0.1) {
     const port = game_won([2, 0]), { root } = port;
-    run(port, from + Math.floor(part * length));
+    run(port, from + 20 + Math.floor(part * (length - 20)));
     assert.equal(root.mcPlayer0._visible, false);
+    press_space(port);
     press_space(port);
     assert.deepEqual([root.match_winner, root.mcPlayer0._visible, root.mcPlayer1._visible], [0, true, true], `at ${part}`);
   }
@@ -866,16 +884,27 @@ test('effects are drawing only: a match plays the same with them on and off', ()
   assert.deepEqual(on, off);
 });
 
-test('a winner who celebrates keeps the size of their place on the court', () => {
-  for (const [near, vy] of [[0, 380], [1, -380]]) {
-    const jumper = { ...athlete(), look: { cheer: 'jump' } }, port = situation({}, { you: jumper, com: jumper });
-    const mc = port.root[`mcPlayer${near}`];
-    Object.assign(mc, { stat: 7, vy });
-    mc.gotoAndStop('win');
-    run(port, 3);
-    assert.ok(!('weary' in mc.act)); // celebrating
-    assert.ok(Math.abs(Math.abs(mc._m[3]) - 0.6 * (1 + vy / 3600)) < 1e-6, String(mc._m[3]));
+test('only the winner of a game or a point celebrates, and only a game gets the full celebration', () => {
+  for (const effects of [true, false]) for (const winner of [0, 1]) for (const point of [0, 3]) {
+    const jumper = { ...athlete(), look: { cheer: 'jump' } }, port = situation({}, { you: jumper, com: jumper, settings: { effects } });
+    const { root } = port, players = [root.mcPlayer0, root.mcPlayer1];
+    Object.assign(root, { play_winner: winner, point: winner ? [0, point] : [point, 0] });
+    root.start_score();
+    port.step();
+    players.forEach((mc, i) => {
+      const { win, lose } = mc._sprite.labels;
+      if (point || i === 1) assert.equal(mc._currentframe, i === winner ? win : lose, `player ${i}, won by ${winner}`);
+      if (effects) assert.equal(mc.act.mood, i !== winner ? 'lose' : point ? 'jump' : 'fist');
+    });
   }
+});
+
+test('the computer does not celebrate a ball that went past it', () => {
+  const { root } = situation({ rally_cnt: 3 }), { mcPlayer1, mcBall } = root;
+  Object.assign(mcPlayer1, { stat: 3, vy: -380 });
+  Object.assign(mcBall, { vy: -400, side: 0 });
+  root.start_wait(1);
+  assert.equal(mcPlayer1._currentframe, mcPlayer1._sprite.labels.wait);
 });
 
 test('rain and ice slow the players, and heat tires them', () => {

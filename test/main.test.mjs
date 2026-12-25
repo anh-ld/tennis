@@ -109,6 +109,7 @@ test('the tips slow the match, stop it until their key is pressed, and can be sk
   on.keydown(key('Space')); // the keyboard repeats it
   on.keyup(key('Space'));
   assert.deepEqual(pressed, [32]);
+  assert.equal(log.filter((it) => it === '+32').length, 1, 'a held key counts once');
   for (let i = 0; i < 3; i++) picture();
   const seen = log.filter((it) => it !== 'draw');
   assert.ok(seen.indexOf('step') < seen.indexOf('-32'), `a quick tap lasts until a step: ${seen}`);

@@ -14,12 +14,12 @@ export function after(t, count, then) {
   };
 }
 
-// Waits for Space, plays its little animation, and tells the clip it is in.
+// Waits for Space, plays its little animation, and tells the clip it is in. That clip may use a press for something else (takes_space).
 export const wait_for_space = {
   1: (t) => {
     t.stop();
     t.onKeyDown = (code) => {
-      if (code !== SPACE) return;
+      if (code !== SPACE || t._parent.takes_space?.()) return;
       t.onKeyDown = null;
       t.gotoAndPlay(2);
     };

@@ -283,10 +283,7 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
     }
     mc.stat = PS_WAIT;
     mc.gotoAndStop('wait');
-    if (pn === 1 && mcBall.vy < mc.vy) {
-      mc.stat = PS_AFTER;
-      mc.gotoAndStop('win');
-    }
+    if (pn === 1 && mcBall.vy < mc.vy) mc.stat = PS_AFTER; // the ball is past it, and whose point that is comes later
     if (pn === 1 && brain) {
       mc.net_flg = brain.attack(mc.netplay + 1) || (mc.net_flg && mc.vy > -230) ? 1 : 0;
       const { x, y } = brain.stand({ you: players[0], foot: run_speed(1), speed: Math.hypot(mcBall.ax, mcBall.ay), at_net: mc.net_flg });
@@ -559,8 +556,7 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
         mcMes.mes_txt = `Game won by ${pname[play_winner]}`;
         mcMes.gotoAndStop('game');
         tell('game');
-        players[0].stat = PS_AFTER;
-        players[0].gotoAndStop('win');
+        players.forEach(show_feeling);
         return;
       } else t.score_txt = `Advantage ${pname[play_winner]}`;
       mcMes.mes_txt = t.score_txt;
@@ -572,8 +568,12 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
     }
     tell('point');
     mcMes.gotoAndStop('score');
-    players[1].gotoAndStop(play_winner === 1 ? 'win' : 'lose');
-    players[1].stat = PS_AFTER;
+    show_feeling(players[1], 1);
+  }
+
+  function show_feeling(mc, pn) {
+    mc.stat = PS_AFTER;
+    mc.gotoAndStop(pn === t.play_winner ? 'win' : 'lose');
   }
 
   function after_score() {

@@ -16,9 +16,10 @@ import { create_tv } from './tv.js';
 import { create_sky, WEATHER } from './weather.js';
 
 const NET = [-215, -60, 225, 30]; // all of the net with its posts, in its own units
-const NO_TV = { on: () => false, replaying: () => false };
+const NO_TV = { on: () => false, replaying: () => false, takes_space: () => false };
 
-// played is the court as it plays in this weather. Returns the parts, and holds(), which says that a replay needs the match to stand still.
+// played is the court as it plays in this weather. Returns the parts, holds(), which says that a replay needs the match to stand still,
+// and takes_space(), which offers a press of Space to the replay.
 export function create_picture(t, app, { players: who, court, weather, city }, played) {
   const { settings } = app, { effects } = settings;
   const { mcBall, mcGround } = t;
@@ -79,5 +80,5 @@ export function create_picture(t, app, { players: who, court, weather, city }, p
   t.mcTrail._visible = effects;
   t.all_for_vietnam = stadium.all_for_vietnam;
 
-  return { holds: tv.on, parts: [tv, stadium, board, reasons, sky, extras, marks, feelings, tips].filter(Boolean) };
+  return { holds: tv.on, takes_space: tv.takes_space, parts: [tv, stadium, board, reasons, sky, extras, marks, feelings, tips].filter(Boolean) };
 }

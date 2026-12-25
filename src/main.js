@@ -99,7 +99,8 @@ addEventListener('keydown', (event) => {
   const code = KEYS[event.code];
   if (!code || reading || [leave, skip, fullscreen, info].includes(event.target) || event.metaKey || event.ctrlKey || event.altKey) return;
   event.preventDefault(); // no page scrolling
-  if (!held.has(code)) game.tips()?.pressed(code);
+  if (held.has(code)) return; // the keyboard repeats a held key, which must not skip a replay or a screen
+  game.tips()?.pressed(code);
   held.add(code);
   fresh.add(code);
   late.delete(code);

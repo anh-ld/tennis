@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { COURTS } from '../src/courts.js';
 import { animation } from '../src/match/figures.js';
 import { create_motion } from '../src/match/motion.js';
-import { follow, meet, pose_at, prepare, stance_of } from '../src/figure/poses.js';
+import { CHEERS, follow, meet, pose_at, prepare, stance_of } from '../src/figure/poses.js';
+import { ROSTER } from '../src/players.js';
 import game from '../assets/game.json';
 
 const { labels } = game.sprites[253];
@@ -262,5 +263,17 @@ test('the body faces the way the ball comes from until the hit, on both ends of 
     const motion = create_motion(mc, ball, near, COURTS.hard);
     for (let i = 0; i < 4; i++) motion.step();
     assert.equal(Math.sign(mc.motion.from), Math.sign(-ax) * hand * (near ? 1 : -1));
+  }
+});
+
+test('every player has a celebration, which ends with both feet on the ground', () => {
+  for (const { name, look } of ROSTER) {
+    assert.ok(CHEERS[look.cheer], `${name}: ${look.cheer}`);
+    for (let frame = 1; frame < 100; frame += 0.5) {
+      const pose = pose_at(look.cheer, frame, frame);
+      for (const joint of ['hip', 'chest', 'fr', 'fl', 'r', 'l']) assert.ok(pose[joint].every(Number.isFinite), `${look.cheer} ${joint} at ${frame}`);
+      assert.ok(pose.fr[1] < -5 && pose.fl[1] < -5, `${look.cheer} at ${frame}`);
+      if (frame > 60) assert.deepEqual([pose.fr[1], pose.fl[1]], [-6.2, -6.2], look.cheer);
+    }
   }
 });

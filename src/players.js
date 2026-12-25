@@ -19,7 +19,7 @@ const break_point = (s) => s.break_point;
 //
 // look is what tells them apart on court. band, cap and visor are the colors of what they wear. tail and curls are long hair in the
 // hair's color, and cut is how short hair falls. beard is its thickness (0 to 1), skin below 1 is darker, and build is width
-// and height. eyes are their color. one_hand plays the backhand with one hand. cheer is what they do after winning (CHEERS in src/match/celebrate.js).
+// and height. eyes are their color. one_hand plays the backhand with one hand. cheer is what they do after winning a game (CHEERS in src/figure/poses.js).
 // fore and back are how they finish a stroke, and save is how they get to a ball they can hardly reach (src/figure/poses.js).
 export const ROSTER = [
   {
@@ -125,7 +125,7 @@ export const ROSTER = [
     sets: { hard: [10, 10, 10, 7, 6, 6, 7, 7], clay: [9, 8, 8, 6, 6, 5, 8, 7], grass: [10, 9, 10, 5, 6, 5, 5, 7] }, ratings: { hard: 10, clay: 8, grass: 8 },
     trait: { text: 'Biggest groundstrokes, less exact', speed: when(groundstroke, 1.15), spread: when(groundstroke, 1.15) },
     style: STYLES.SABALENKA,
-    look: { hair: BLOND_HAIR, eyes: '#4a86c0', tail: true, band: '#101010', build: [1.05, 1.05], cheer: 'dance', fore: 'fore_jump', back: 'back2_jump', save: 'dive' },
+    look: { hair: BLOND_HAIR, eyes: '#4a86c0', tail: true, band: '#101010', build: [1.05, 1.05], cheer: 'roar', fore: 'fore_jump', back: 'back2_jump', save: 'dive' },
   },
   {
     name: 'GAUFF', stability: 6, outfit: '#5cf2c4', racket: '#7d3cb5',

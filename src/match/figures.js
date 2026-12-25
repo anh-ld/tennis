@@ -2,7 +2,7 @@
 // Drawing only: the clips go on through their frames as in the original, and a figure only reads them.
 import { clear, paint_sheet } from '../figure/hero.js';
 import { STEP } from '../clock.js';
-import { blend, follow, gaze_at, how_far, meet, pose_at, prepare, strings } from '../figure/poses.js';
+import { blend, CHEERS, follow, gaze_at, how_far, meet, pose_at, prepare, strings } from '../figure/poses.js';
 import { gliding, multiply } from '../movie.js';
 import { CLIP_TALL, FOOT, PITCH } from './stage.js';
 
@@ -21,7 +21,7 @@ export function animation({ _currentframe: now, _sprite: { labels } }) {
 }
 
 // back: seen from behind. ground is the color of the court, which reflects onto the player, and ball is the clip to look at.
-// A clip's act turns or bows a figure that celebrates, gives it a mood after a point, and says how weary it is, from 0 to 1.
+// A clip's act gives a figure a mood after a point, and says how weary it is, from 0 to 1.
 // Its motion (src/match/motion.js) says where it runs and where it meets the ball.
 export function create_figure(clip, player, { back, ground, ball }) {
   const kit = { ...player, look: { ...player.look, build: [1, 1], head: 0.84 } }; // the clip itself is scaled by the build, and a smaller head looks more like an athlete's
@@ -47,7 +47,7 @@ export function create_figure(clip, player, { back, ground, ball }) {
 
   function pose({ plain, frame, motion }, now) {
     const { mood, weary = 0 } = clip.act ?? {};
-    const next = plain === 'wait' && mood ? mood : plain;
+    const next = mood && ['wait', 'win', 'lose'].includes(plain) ? mood : plain;
     if (next !== label) [label, from, since] = [next, shown, now];
     const stroke = STROKES.includes(label), name = stroke ? stroke_name(motion) : label;
     // The body turns over to a new aim, as when the arrow changes in the middle of a swing.
@@ -59,7 +59,7 @@ export function create_figure(clip, player, { back, ground, ball }) {
       return motion && stroke ? follow(motion.met ? meet(plain, name, frame, { ...motion, save }) : plain, frame, aim, motion.from) : plain;
     };
     const lunge = stroke && name !== 'smash' && save && motion?.met && how_far(motion) > 0.5; // a save, whose swing is all in its first frames
-    let target = at(frame);
+    let target = at(label in CHEERS ? 1 + (now - since) / STEP : frame); // a celebration goes by its own time
     swoosh = motion && stroke && frame > 2.4 && frame < 9 ? Array.from({ length: 13 }, (_, i) => strings(at(Math.max(lunge ? 1 : 1.6, frame - 2.6 * (1 - i / 12))))) : null;
     if (motion && (plain === 'left' || plain === 'right' || label === 'wait')) target = follow(prepare(target, motion.ready, backhand, motion.over, motion.volley), 1, 0, motion.from * (1 - 0.6 * (target.stride ?? 0)));
     if (motion && label === 'wait') target = settle(target, motion);
@@ -133,14 +133,12 @@ export function create_figure(clip, player, { back, ground, ball }) {
     plan(world, way) {
       const [a, , , d, x, y] = world, size = (Math.abs(d) * CLIP_TALL) / 100;
       const now = performance.now();
-      const { turn = 0, bow = 0 } = clip.act ?? {};
-      let held = pose(live(way), now);
-      if (bow) held = { ...held, chest: [held.chest[0], held.chest[1] + 9 * bow, 15 * bow], nod: bow };
-      held.gaze = label === 'win' || label === 'lose' ? 0 : watch(held, a < 0, turn + (back ? Math.PI : 0), now);
+      const held = pose(live(way), now), { spin = 0 } = held;
+      held.gaze = label === 'win' || label === 'lose' ? 0 : watch(held, a < 0, back ? Math.PI : 0, now);
       // A clip that is mirrored shows a left-hander, seen from the front or from behind.
       return {
         m: { a: Math.abs(a / d), d: 1, e: x, f: y + FOOT * d },
-        how: [0, 0, size * 100, { ...kit, left: a < 0 }, { time: now / STEP, pose: held, back, yaw: turn, pitch: PITCH, ground }],
+        how: [0, 0, size * 100, { ...kit, left: a < 0 }, { time: now / STEP, pose: held, back, yaw: spin, pitch: PITCH, ground }],
       };
     },
     placed(at) { spot = at; },
