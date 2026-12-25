@@ -14,6 +14,7 @@ export function create_scoreboard(t, settings) {
     return { names: of(t.pname), games: of(t.gpoint), points: points_text(...of(t.point)) };
   }
 
+  const turned = (part) => Math.min(1, (since + part - 1) / FLIP);
   return {
     new_point() { mcStats._visible = false; },
     game() {
@@ -33,9 +34,11 @@ export function create_scoreboard(t, settings) {
       since = now && settings.effects ? 0 : FLIP;
       [old, now] = [now, next];
     },
+    // What the boards show, as a text: they need painting only when it changes.
+    seen: (part) => JSON.stringify([settings.serve_board && [t.record.serve, t.record.rally], turned(part), old, now]),
     paint(ctx, world, part) {
       if (settings.serve_board) serve_strip(ctx, world, t.record);
-      const turn = Math.min(1, (since + part - 1) / FLIP);
+      const turn = turned(part);
       const shown = turn < 0.5 ? old : now;
       if (shown) score_strip(ctx, world, shown, turn);
     },

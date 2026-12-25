@@ -117,7 +117,7 @@ test('two copies of a shape take their own colors, and the rest stays as it is',
   assert.deepEqual(painted(movie), drawn);
 });
 
-test('smooth motion draws a clip on its way, unless it jumped, and is off by default', () => {
+test('smooth motion draws a clip on its way, unless it jumped or this is switched off', () => {
   const at = (smooth, move, part) => {
     const movie = movie_of(game, 8, { app: { settings: { smooth } } }); // the ball
     movie.step();

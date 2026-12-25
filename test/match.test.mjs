@@ -284,7 +284,7 @@ test('a left-hander tosses from the other side and swaps the running poses', () 
 });
 
 test('each court has its own ground', () => {
-  const ground = (court) => situation({}, { court }).root.mcGround.tint?.('#5f9700') ?? '#5f9700';
+  const ground = (court) => situation({}, { court }).root.mcNet.tint?.('#5f9700') ?? '#5f9700'; // the net is seen through
   assert.equal(ground(COURTS.grass), '#5f9700'); // as drawn
   assert.equal(new Set(Object.values(COURTS).map(ground)).size, 4);
 });
@@ -945,7 +945,9 @@ test('the top row shows the games won, on the side of the player who won them', 
   port.step();
   const drawn = [];
   const ctx = new Proxy({}, { get: (_, key) => key in _ ? _[key] : key === 'measureText' ? () => ({ width: 50 }) : key === 'fillText' ? (text) => drawn.push(text) : () => ({ addColorStop() {} }), set: (it, key, value) => { it[key] = value; return true; } });
-  port.root.mcScore.paint(ctx, [1, 0, 0, 1, 0, 0], 1);
+  const before = globalThis.document;
+  globalThis.document = { createElement: () => ({ getContext: () => ctx }) }; // the boards are kept as a picture
+  try { port.root.mcScore.paint(ctx, [1, 0, 0, 1, 0, 0], 1); } finally { globalThis.document = before; }
   const { server, receiver, pname } = port.root;
   const text = drawn.join(' ');
   assert.ok(text.includes([pname[server], [2, 1][server]].join(' ').toUpperCase()) && text.includes([[2, 1][receiver], pname[receiver]].join(' ').toUpperCase()), text);

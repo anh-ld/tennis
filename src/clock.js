@@ -23,3 +23,33 @@ export function create_clock() {
   tick.part = () => Math.min(1, Math.max(0, due / STEP));
   return tick;
 }
+
+const DENSE = 10; // ms: screens with less than this between pictures are faster than 60 a second needs
+
+// Returns a function that says whether to draw at this time: every other one on a fast screen, which halves the work.
+export function create_thinner() {
+  let last = -Infinity, skipped = false;
+  return (now) => {
+    const gap = now - last;
+    last = now;
+    skipped = gap < DENSE && !skipped;
+    return !skipped;
+  };
+}
+
+const WATCHED = 60; // pictures looked at together
+const HEAVY = 12; // ms to draw one, of the 16.7 there are at 60 a second
+
+// Returns a function that takes how many ms each picture took, and says once when most of them take too long for this device.
+export function create_watch(on_slow) {
+  let seen = 0, heavy = 0, done = false;
+  return (ms) => {
+    if (done) return;
+    seen++;
+    if (ms > HEAVY) heavy++;
+    if (seen < WATCHED) return;
+    done = heavy > WATCHED / 2;
+    seen = heavy = 0;
+    if (done) on_slow();
+  };
+}

@@ -4,15 +4,18 @@ import { create_camera } from './camera.js';
 import { create_celebrations } from './celebrate.js';
 import { paint_surface } from './court.js';
 import { create_effects } from './effects.js';
-import { create_figure } from './figures.js';
+import { create_cast, create_figure } from './figures.js';
 import { create_marks } from './marks.js';
+import { paint_shape } from '../movie.js';
 import { create_reasons } from './reasons.js';
+import { create_kept } from './kept.js';
 import { create_scoreboard } from './scoreboard.js';
 import { create_stadium } from './stadium.js';
 import { create_tips } from './tips.js';
 import { create_tv } from './tv.js';
 import { create_sky, WEATHER } from './weather.js';
 
+const NET = [-215, -60, 225, 30]; // all of the net with its posts, in its own units
 const NO_TV = { on: () => false, replaying: () => false };
 
 // played is the court as it plays in this weather. Returns the parts, and holds(), which says that a replay needs the match to stand still.
@@ -25,7 +28,7 @@ export function create_picture(t, app, { players: who, court, weather, city }, p
   const sun = () => (effects && !soft ? Math.min(5, t.gpoint[0] + t.gpoint[1]) : 0);
   const players = [t.mcPlayer0, t.mcPlayer1];
   const figures = players.map((mc, i) => create_figure(mc, who[i], { back: i === 0, ground: turf_of(court)[0], ball: effects ? mcBall : null }));
-  players.forEach((mc, i) => { mc.instead = figures[i].paint; });
+  const cast = create_cast(players, figures);
 
   const signs = signs_of(court);
   const stadium = create_stadium({ t, court, effects, sun, day: app.date(), city, signs, kits: who.map(({ outfit }) => outfit) });
@@ -33,25 +36,34 @@ export function create_picture(t, app, { players: who, court, weather, city }, p
   const reasons = create_reasons(t);
   const sky = weather && create_sky(weather, effects);
   const tv = effects ? create_tv(t, figures, () => create_camera({ court, signs, fans: stadium.fans, fan_sheet: stadium.fan_sheet })) : NO_TV;
-  const extras = effects ? create_effects(t, court, played, figures, { soft, sun }) : null;
+  const extras = effects ? create_effects(t, court, played, cast, { soft, sun }) : null;
   const marks = effects ? create_marks(t, court) : null;
   const feelings = effects ? create_celebrations(t, who, tv) : null;
 
   const tips = settings.tips ? create_tips(t, app, played) : null;
   t.tips = tips;
 
-  mcGround.tint = t.mcNet.tint = ground_tint(court);
+  const ground = t.mcNet.tint = ground_tint(court);
+  t.mcNet.keep = NET;
+  mcGround._visible = false; // it is part of the stadium's picture
   t.mcStep0.tint = t.mcStep1.tint = () => court.dust;
-  const lines = t._movie.game.shapes[mcGround._id].paths.filter(({ stroke }) => stroke);
-  t.mcStadium.paint = (ctx, world) => {
+  const { game } = t._movie, lines = game.shapes[mcGround._id].paths.filter(({ stroke }) => stroke);
+  t.mcStadium.paint = (ctx, world, part) => {
     if (tv.replaying()) return; // the TV camera covers it
-    stadium.paint(ctx, world, effects ? (own) => paint_surface(own, world, court, lines, climate.tint) : undefined);
+    stadium.paint(ctx, world, (own) => {
+      paint_shape(game, mcGround._id, own, world, ground);
+      if (effects) paint_surface(own, world, court, lines, climate.tint);
+    });
     marks?.paint(ctx, world);
     if (!tv.on()) tips?.paint_spot(ctx, world);
+    cast.draw(world, part);
   };
+  const keep_top = create_kept(600, 44);
   t.mcScore.paint = (ctx, world, part) => {
-    if (!tv.on()) sky?.badge(ctx, world);
-    board.paint(ctx, world, part);
+    keep_top(ctx, world, `${sky && !tv.on()} ${board.seen(part)}`, (own, world) => {
+      if (!tv.on()) sky?.badge(own, world);
+      board.paint(own, world, part);
+    });
   };
   t.mcOver.paint = (ctx, world, part) => {
     if (tv.replaying()) return;

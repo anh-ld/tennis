@@ -638,7 +638,7 @@ test('the settings screen changes and shows each setting, keeps the music on, an
   });
   assert.deepEqual(levels, ['easy', 'easy', 'normal', 'normal', 'hard', 'hard']);
   assert.deepEqual([0, 1, 2].map((i) => !!screen.mcOpponent[`mcLevel${i}`].tint), [true, true, false]);
-  assert.deepEqual(settings, { music: 5, sound: 0, umpire: false, effects: false, serve_board: false, opponent: 'hard', smooth: false, tips: false });
+  assert.deepEqual(settings, { music: 5, sound: 0, umpire: false, effects: false, serve_board: false, opponent: 'hard', smooth: true, tips: false });
   assert.deepEqual([screen.mcMusic.num_txt, screen.mcSound.num_txt, saves], [5, 0, 12]);
   g.press(screen.mcEffects);
   assert.equal(settings.effects, true);

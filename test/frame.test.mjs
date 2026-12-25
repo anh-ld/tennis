@@ -63,6 +63,7 @@ test('what stands still in a match is painted once, and its picture is given bac
   const random = seeded(3), court = COURTS.hard;
   const players = ROSTER.slice(0, 2).map((p) => ({ ...p, skills: p.sets[court.surface] }));
   const { movie, step } = bot_match(game, { players, court, opponent: 'normal' }, { random, slowness: 8, app: { random } });
+  const grain_laid = () => count.sizes[1680]; // how often the picture of the court's grain was used, by its width
   const window_sized = () => made.filter(({ width, height }) => width === 1400 && height === 900).length;
   const before_it = window_sized();
   texts.length = 0;
@@ -71,6 +72,29 @@ test('what stands still in a match is painted once, and its picture is given bac
   movie.draw(page, 1.6, 250, 0); // another size
   assert.equal(texts.filter((text) => text === 'ANH-LD').length, 2);
   assert.equal(window_sized(), before_it + 1);
+  // The boards are painted again when they show something new, as here the length of the rally.
+  const boards = () => texts.filter((text) => text === 'RALLY').length;
+  const { record } = movie.root;
+  movie.draw(page, 1.6, 250, 0);
+  const painted = boards();
+  movie.draw(page, 1.6, 250, 0);
+  assert.equal(boards(), painted);
+  record.rally = 99;
+  movie.draw(page, 1.6, 250, 0);
+  assert.equal(boards(), painted + 1);
+  assert.ok(texts.includes('99'));
+  // A cheer paints the walls again with the fans, but not the court or the net.
+  Object.assign(movie.root, { point: [3, 0], play_winner: 0, play_result: 3 }); // wins the game
+  movie.root.start_score();
+  movie.step();
+  movie.draw(page, 1.6, 250, 0); // the sun sinks after a game, which paints everything
+  const { mcNet } = movie.root, net = mcNet.kept.key, laid = grain_laid();
+  const signs = () => texts.filter((text) => text === 'ANH-LD').length, before_cheer = signs();
+  for (let i = 0; i < 12; i++) { movie.step(); movie.draw(page, 1.6, 250, 0); }
+  assert.ok(signs() > before_cheer + 2);
+  assert.ok(laid > 0);
+  assert.equal(grain_laid(), laid);
+  assert.equal(mcNet.kept.key, net);
   movie.root._remove();
   assert.equal(window_sized(), before_it);
 });

@@ -63,6 +63,7 @@ export function create_stadium({ t, court, kits, signs, effects, city = {}, sun 
   ];
   let won = false, party = 0; // the match, and steps since then
   let fade = FADE;
+  let flashing = []; // fans whose cameras flash
   let clock = 0, cheer = 0, cheer_for = -1, wave = Infinity; // steps left of a cheer and for whom, and steps since a wave began
 
   // The secret of the title: every fan is for Vietnam, and a wave shows the flags.
@@ -77,8 +78,13 @@ export function create_stadium({ t, court, kits, signs, effects, city = {}, sun 
     wave++;
     if (!effects) return;
     if (won) party++;
-    if (cheer && random() < 0.1) pick(fans, random).flash = 4;
-    for (const fan of fans) if (fan.flash) fan.flash--;
+    for (const fan of flashing) fan.flash--;
+    if (cheer && random() < 0.1) {
+      const fan = pick(fans, random);
+      if (!fan.flash) flashing.push(fan);
+      fan.flash = 3;
+    }
+    flashing = flashing.filter(({ flash }) => flash);
   }
 
   function applaud() { [cheer, cheer_for] = [21 + 3 * Math.min(12, t.rally_cnt), t.play_winner]; }
@@ -169,7 +175,7 @@ export function create_stadium({ t, court, kits, signs, effects, city = {}, sun 
     blob(ctx, color, [x(-40, from), -40], [x(-40, to), -40], [x(660, to), 660], [x(660, from), 660]);
   }
 
-  function draw_stands(ctx, world) {
+  function draw_rows(ctx, world) {
     ctx.setTransform(...world);
     for (const side of [-1, 1]) {
       const x = beside(side);
@@ -183,6 +189,19 @@ export function create_stadium({ t, court, kits, signs, effects, city = {}, sun 
       for (const aisle of [120, 330, 540]) blob(ctx, dim(dark, 1.5), [x(aisle, 14), aisle], [x(aisle, 420), aisle - 50], [x(aisle, 420), aisle - 42], [x(aisle, 14), aisle + 8]);
     }
     blob(ctx, dim(dark, 0.7), [-20, -40], [620, -40], [620, 14], [-20, 14]);
+  }
+  // The empty stands are kept as well, for the pictures of a cheering crowd.
+  let rows = null, rows_at = '';
+  function draw_stands(ctx, world) {
+    const { width, height } = ctx.canvas, at = `${width} ${height} ${world}`;
+    if (at !== rows_at) {
+      rows_at = at;
+      rows ??= document.createElement('canvas');
+      [rows.width, rows.height] = [width, height]; // also wipes it
+      draw_rows(rows.getContext('2d'), world);
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(rows, 0, 0);
     draw_fans(ctx, world);
     // Faded towards the color of the stands, but not where there are none.
     ctx.globalCompositeOperation = 'source-atop';
@@ -207,8 +226,7 @@ export function create_stadium({ t, court, kits, signs, effects, city = {}, sun 
   }
   function paint_flashes(ctx, world) {
     ctx.setTransform(...world);
-    for (const { x, y, flash } of fans) {
-      if (!flash) continue;
+    for (const { x, y, flash } of flashing) {
       ctx.globalAlpha = flash / 8;
       disc(ctx, '#ffffff', x, y - 16, 4);
     }
@@ -261,11 +279,18 @@ export function create_stadium({ t, court, kits, signs, effects, city = {}, sun 
   }
 
   // What is behind the players and the ball stands still nearly always, so it is kept as one picture too.
-  let scene = null, seen = '';
+  let scene = null, seen = '', crowd = '';
   function paint(ctx, world, paint_ground) {
     const { width, height } = ctx.canvas;
-    const key = `${width} ${height} ${world} ${crowd_now()} ${sun()}`;
-    if (key !== seen) {
+    const key = `${width} ${height} ${world} ${sun()} ${fade}`, now = crowd_now();
+    if (key === seen && now !== crowd && now !== 'still') {
+      const own = scene.getContext('2d');
+      own.save();
+      clip_to_stands(own, world);
+      paint_stadium(own, world);
+      if (night) draw_lamps(own, world);
+      own.restore();
+    } else if (key !== seen || now !== crowd) {
       seen = key;
       scene ??= document.createElement('canvas');
       if (scene.width !== width || scene.height !== height) [scene.width, scene.height] = [width, height];
@@ -275,35 +300,58 @@ export function create_stadium({ t, court, kits, signs, effects, city = {}, sun 
       paint_ground?.(own);
       paint_scene(own, world);
     }
+    crowd = now;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.drawImage(scene, 0, 0);
     paint_flashes(ctx, world);
   }
+  // A cheer moves only the fans, so the court and the crew stay as they are. All inside is painted solid, for see-through
+  // paint and soft edges would grow stronger each time: it ends within the walls.
+  function clip_to_stands(ctx, world) {
+    ctx.setTransform(...world);
+    ctx.beginPath();
+    ctx.rect(-18, -40, 636, 53);
+    for (const side of [-1, 1]) {
+      const x = beside(side);
+      [[-40, 2], [-40, 1200], [660, 1200], [660, 2]].forEach(([y, out], i) => ctx[i ? 'lineTo' : 'moveTo'](x(y, out), y));
+      ctx.closePath();
+    }
+    ctx.clip();
+  }
   // Gives the memory back at once, which can be 20 MB.
   function left() {
-    for (const picture of [scene, stands]) if (picture) picture.width = picture.height = 0;
-    scene = stands = null;
-    seen = '';
+    for (const picture of [scene, stands, rows]) if (picture) picture.width = picture.height = 0;
+    scene = stands = rows = null;
+    seen = rows_at = '';
   }
 
+  // The front of a wall, darker towards the ground.
+  const wall_of = (ctx) => (...from_to) => {
+    const front = ctx.createLinearGradient(...from_to);
+    front.addColorStop(0, dim(light, 1.12));
+    front.addColorStop(1, dim(light, 0.7));
+    return front;
+  };
   function paint_scene(ctx, world) {
-    // The front of a wall, darker towards the ground.
-    const wall = (...from_to) => {
-      const front = ctx.createLinearGradient(...from_to);
-      front.addColorStop(0, dim(light, 1.12));
-      front.addColorStop(1, dim(light, 0.7));
-      return front;
-    };
     ctx.globalAlpha = 1;
     if (night) draw_floodlights(ctx, world);
     for (const side of [-1, 1]) {
       ctx.setTransform(...world);
       strip(ctx, side, '#0a103048', side < 0 ? -22 - sun() * 11 : -4, 0); // its shadow on the ground, away from the sun and longer as it sinks
     }
-    paint_stands(ctx, world);
     ctx.setTransform(...world);
     blob(ctx, '#00000030', [0, 26], [600, 26], [600, 34], [0, 34]);
+    paint_stadium(ctx, world);
+    ctx.setTransform(...world);
+    draw_crew(ctx, wall_of(ctx));
+    if (night) draw_lamps(ctx, world);
+  }
+  // The stands and the walls around the court.
+  function paint_stadium(ctx, world) {
+    const wall = wall_of(ctx);
+    paint_stands(ctx, world);
+    ctx.setTransform(...world);
     blob(ctx, wall(0, 13, 0, 27), [-6, 13], [606, 13], [606, 27], [-6, 27]);
     blob(ctx, dim(light, 1.45), [-6, 11], [606, 11], [606, 14.5], [-6, 14.5]);
     line(ctx, '#ffffff', 1.5, [-6, 13], [606, 13]);
@@ -330,7 +378,6 @@ export function create_stadium({ t, court, kits, signs, effects, city = {}, sun 
       }
       ctx.setTransform(...world);
     }
-    draw_crew(ctx, wall);
     if (night) draw_lights(ctx, world);
   }
 
@@ -365,7 +412,6 @@ export function create_stadium({ t, court, kits, signs, effects, city = {}, sun 
     fans.forEach((fan, i) => {
       if (i % 9 === 0) disc(ctx, '#fff6d8', fan.x + 5, fan.y - 8, 1.3);
     });
-    draw_lamps(ctx, world);
   }
 
   function draw_confetti(ctx, world) {

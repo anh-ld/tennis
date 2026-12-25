@@ -1,5 +1,6 @@
 import { load_career, save_career } from './career.js';
-import { create_clock } from './clock.js';
+import { create_clock, create_thinner, create_watch } from './clock.js';
+import { draw_faster } from './figure/shapes3d.js';
 import { create_game } from './game.js';
 import { DOWN, LEFT, RIGHT, SPACE, UP } from './keys.js';
 import { load_settings, save_settings } from './settings.js';
@@ -155,8 +156,9 @@ console.info(`   .-""-.
    \`-..-'`);
 
 game.step(); // the original's first frame is empty
-const clock = create_clock();
+const clock = create_clock(), watch = create_watch(draw_faster), wanted = create_thinner();
 const pace = () => game.tips()?.pace() ?? 1;
+let stale = true; // a step has not been drawn yet
 function frame(now) {
   requestAnimationFrame(frame); // first, so that one bad picture does not end the game
   const due = clock(now, pace()), steps = reading ? 0 : due;
@@ -167,10 +169,14 @@ function frame(now) {
   if (steps) leave.hidden = !game.in_match();
   skip.hidden = !game.tips();
   const slow = pace() < 1; // so few steps a second would jerk
-  if (steps || resized || ((settings.smooth || slow) && !reading && pace())) {
-    resized = false;
+  const smooth = settings.smooth || slow, draws = wanted(now);
+  if (steps) stale = true;
+  if (resized || (smooth ? draws && (stale || (!reading && pace())) : stale)) {
+    resized = stale = false;
+    const began = performance.now();
     try {
-      game.draw(ctx, stage.scale, stage.x, stage.y, settings.smooth || slow ? clock.part() : 1);
+      game.draw(ctx, stage.scale, stage.x, stage.y, smooth ? clock.part() : 1);
+      if (smooth) watch(performance.now() - began);
       problem.hidden = true;
     } catch (error) {
       if (problem.hidden) console.error(error);

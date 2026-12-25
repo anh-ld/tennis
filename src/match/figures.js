@@ -1,8 +1,9 @@
 // Puts the drawn players (src/figure/hero.js) in the place of the match's two player clips, and lays their shadows on the court.
 // Drawing only: the clips go on through their frames as in the original, and a figure only reads them.
-import { paint_hero, ROOM } from '../figure/hero.js';
+import { clear, paint_sheet } from '../figure/hero.js';
 import { STEP } from '../clock.js';
 import { blend, follow, gaze_at, how_far, meet, pose_at, prepare, strings } from '../figure/poses.js';
+import { gliding, multiply } from '../movie.js';
 import { CLIP_TALL, FOOT, PITCH } from './stage.js';
 
 const LOOK_TIME = 90; // the ms a head takes to follow the ball
@@ -119,17 +120,7 @@ export function create_figure(clip, player, { back, ground, ball }) {
     }
   }
 
-  let picture = null, dark = null, scale = 0, at = [0, 0];
-  let box = [0, 0]; // the part of the two canvases in use
-  // Wiped, and made again only when it is too small, as that is slow.
-  const room = (canvas) => {
-    const [w, h] = box, own = canvas.getContext('2d');
-    if (canvas.width < w || canvas.height < h) [canvas.width, canvas.height] = [w + 32, h + 32];
-    own.setTransform(1, 0, 0, 1, 0, 0);
-    own.globalCompositeOperation = 'source-over';
-    own.clearRect(0, 0, canvas.width, canvas.height);
-    return own;
-  };
+  let spot = null; // where it is on the sheet, and where that goes
 
   return {
     moment: () => live(1),
@@ -138,43 +129,64 @@ export function create_figure(clip, player, { back, ground, ball }) {
       const now = performance.now();
       return { pose: pose(moment, now), swoosh, kit: { ...kit, left: clip.hand < 0 } };
     },
-    paint(ctx, world, way = 1) {
-      const [a, , , d, x, y] = world;
-      const foot = y + FOOT * d;
-      const size = (Math.abs(d) * CLIP_TALL) / 100;
-      if (!picture) [picture, dark] = [document.createElement('canvas'), document.createElement('canvas')];
-      // Drawn on whole pixels of its own, so that it stays sharp.
-      const left = Math.floor(x - ROOM.side * size), top = Math.floor(foot - ROOM.above * size);
-      box = [Math.ceil(2 * ROOM.side * size) + 2, Math.ceil((ROOM.above + ROOM.below) * size) + 2];
-      const own = room(picture);
-      at = [x - left, foot - top];
-      scale = size;
-      own.translate(...at);
-      own.scale(Math.abs(a / d), 1);
+    // How to draw it now, for paint_sheet of src/figure/hero.js. placed tells where it was drawn.
+    plan(world, way) {
+      const [a, , , d, x, y] = world, size = (Math.abs(d) * CLIP_TALL) / 100;
       const now = performance.now();
       const { turn = 0, bow = 0 } = clip.act ?? {};
       let held = pose(live(way), now);
       if (bow) held = { ...held, chest: [held.chest[0], held.chest[1] + 9 * bow, 15 * bow], nod: bow };
       held.gaze = label === 'win' || label === 'lose' ? 0 : watch(held, a < 0, turn + (back ? Math.PI : 0), now);
       // A clip that is mirrored shows a left-hander, seen from the front or from behind.
-      paint_hero(own, 0, 0, size * 100, { ...kit, left: a < 0 }, { time: now / STEP, pose: held, back, yaw: turn, pitch: PITCH, ground });
-      if (swoosh) draw_swoosh(ctx, x, foot, Math.abs(a) * CLIP_TALL / 100, size, Math.sign(a) * (back ? 1 : -1));
+      return {
+        m: { a: Math.abs(a / d), d: 1, e: x, f: y + FOOT * d },
+        how: [0, 0, size * 100, { ...kit, left: a < 0 }, { time: now / STEP, pose: held, back, yaw: turn, pitch: PITCH, ground }],
+      };
+    },
+    placed(at) { spot = at; },
+    paint(ctx, world, sheet) {
+      if (!spot) return;
+      const [a, , , d, x, y] = world, { x: at, w, h, from_x, from_y } = spot;
+      if (swoosh) draw_swoosh(ctx, x, y + FOOT * d, Math.abs(a) * CLIP_TALL / 100, (Math.abs(d) * CLIP_TALL) / 100, Math.sign(a) * (back ? 1 : -1));
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1;
-      ctx.drawImage(picture, 0, 0, ...box, left, top, ...box);
+      ctx.drawImage(sheet, at, 0, w, h, from_x, from_y, w, h);
     },
-    // The figure as last drawn, laid on the ground in one color. ground has its origin at the feet.
-    shadow(ctx, ground, color) {
-      if (!scale) return;
-      const own = room(dark), [w, h] = box;
-      own.drawImage(picture, 0, 0, w, h, 0, 0, w, h);
-      own.globalCompositeOperation = 'source-in';
-      own.fillStyle = color;
-      own.fillRect(0, 0, w, h);
-      const [a] = ground;
+    // The figure laid on the ground, from a sheet in one color. ground has its origin at the feet.
+    shadow(ctx, ground, sheet) {
+      if (!spot) return;
+      const { x: at, w, h, foot_x, foot_y } = spot, [a] = ground;
       ctx.setTransform(...ground);
       ctx.globalAlpha = 1;
-      ctx.drawImage(dark, 0, 0, w, h, -at[0] / a, -at[1] / a, w / a, h / a);
+      ctx.drawImage(sheet, at, 0, w, h, -foot_x / a, -foot_y / a, w / a, h / a);
+    },
+  };
+}
+
+// The two players of a match, drawn together before anything that shows them.
+export function create_cast(clips, figures) {
+  let sheet = null, dark = null, dark_is = null;
+  clips.forEach((mc, i) => { mc.instead = (ctx, world) => figures[i].paint(ctx, world, sheet); });
+  return {
+    draw(world, part) {
+      const seen = clips.flatMap((mc, i) => (mc._visible ? [i] : []));
+      if (!seen.length) return;
+      sheet ??= document.createElement('canvas');
+      dark_is = null;
+      const spots = paint_sheet(sheet, seen.map((i) => figures[i].plan(multiply(world, gliding(clips[i], part)), part)));
+      seen.forEach((i, k) => figures[i].placed(spots[k]));
+    },
+    shadow(i, ctx, ground, color) {
+      if (!sheet) return;
+      if (dark_is !== color) {
+        dark ??= document.createElement('canvas');
+        const { width: w, height: h } = sheet, own = clear(dark, w, h);
+        own.drawImage(sheet, 0, 0);
+        own.globalCompositeOperation = 'source-in';
+        own.fillStyle = dark_is = color;
+        own.fillRect(0, 0, w, h);
+      }
+      figures[i].shadow(ctx, ground, dark);
     },
   };
 }

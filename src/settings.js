@@ -1,7 +1,7 @@
 import { read, write } from './storage.js';
 
 // What the player can change on the settings screen. Volumes go from 0 to 10.
-export const DEFAULTS = { music: 10, sound: 10, umpire: true, effects: true, serve_board: true, opponent: 'normal', smooth: false, tips: true };
+export const DEFAULTS = { music: 10, sound: 10, umpire: true, effects: true, serve_board: true, opponent: 'normal', smooth: true, tips: true };
 // The computer's strength, as set in src/match/brain.js.
 export const OPPONENTS = ['easy', 'normal', 'hard'];
 const KEY = 'tennis-settings';

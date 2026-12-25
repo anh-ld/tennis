@@ -14,7 +14,17 @@ const UP = [0, 1, 0];
 
 const parts = (color) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
 const hex = (list) => `#${list.map((c) => Math.max(0, Math.min(255, Math.round(c))).toString(16).padStart(2, '0')).join('')}`;
-export const dim = (color, k) => hex(parts(color).map((c) => c * k));
+// Colors are worked out once, as the figures ask for the same few in every picture.
+const once = (work) => {
+  const known = new Map();
+  return (color, k) => {
+    const key = `${color} ${k}`;
+    if (!known.has(key)) known.set(key, work(color, k));
+    return known.get(key);
+  };
+};
+export const dim = once((color, k) => hex(parts(color).map((c) => c * k)));
+const tanned = once((color, tan) => hex(parts(color).map((c, i) => c * tan ** [0.9, 1.25, 1.5][i])));
 
 // The joint between two bones from a towards b, on the side of pole, and where b ends up.
 function bend(a, b, one, two, pole) {
@@ -119,7 +129,7 @@ function paint_face({ hair, eyes, beard = 0, woman, skin }, mood, shut, side) {
 function build({ outfit, racket, shorts, look = {}, left }, pose, time, pitch) {
   const { hair = '#5a3a1c', band, cap, visor, tail, curls, skin: tan = 1, cut } = look;
   const woman = !shorts, accent = racket ?? '#ffffff';
-  const skin = hex(parts(SKIN).map((c, i) => c * tan ** [0.9, 1.25, 1.5][i]));
+  const skin = tanned(SKIN, tan);
   const shapes = [];
   const put = (mesh, at, { x, y, z }, [sx, sy, sz], color, more) => shapes.push({ mesh, at, axes: [times(x, sx), times(y, sy), times(z, sz)], color, ...more });
   const oval = (at, sizes, color, more, axes = { x: [1, 0, 0], y: UP, z: [0, 0, 1] }) => put('ball', at, axes, sizes, color, more);
@@ -325,21 +335,42 @@ function build({ outfit, racket, shorts, look = {}, left }, pose, time, pitch) {
   };
 }
 
-// Draws a figure on ctx with its feet at (x, y). back is for a figure seen from behind, yaw how far it is turned to its left,
+// All there is to know to draw a figure with its feet at (x, y) of a canvas with this transform. back is for a figure seen from behind, yaw how far it is turned to its left,
 // pitch how far from above it is seen, and ground the color that reflects onto it.
-export function paint_hero(ctx, x, y, size, kit, { time = 0, pose = pose_at('stand', 1, time), back = false, yaw = 0, pitch = 0.12, ground = '#5a78b0' } = {}) {
+function plan({ a, d, e, f }, [x, y, size, kit, { time = 0, pose = pose_at('stand', 1, time), back = false, yaw = 0, pitch = 0.12, ground = '#5a78b0' } = {}]) {
   const { build: [wide, tall] = [1, 1], eyes = '#5a3a1c', hair = '#5a3a1c', beard } = kit.look ?? {};
-  const { a, d, e, f } = ctx.getTransform();
   const scale = (d * size * tall) / 100, stretch = (a * wide) / (d * tall);
   const [px, py] = [e + x * a, f + y * d];
   const [from_x, from_y] = [Math.floor(px - ROOM.side * scale * stretch), Math.floor(py - ROOM.above * scale)];
   const w = Math.ceil(2 * ROOM.side * scale * stretch) + 2, h = Math.ceil((ROOM.above + ROOM.below) * scale) + 2;
   const { shapes, skin, ...rest } = build(kit, pose, time, pitch);
   const face = face_of({ hair, eyes, beard, woman: !kit.shorts, skin }, pose.happy ? 'happy' : pose.sad ? 'sad' : pose.effort ? 'effort' : '', time % BLINK >= BLINK - SHUT, scale < 0.9 ? 128 : scale < 3 ? 256 : 512);
-  const picture = render(shapes, { ...rest, face, w, h, foot_x: px - from_x, foot_y: py - from_y, scale: scale / Math.cos(pitch), stretch, yaw: yaw + (back ? Math.PI : 0), pitch, ground });
+  return { ...rest, shapes, face, w, h, from_x, from_y, foot_x: px - from_x, foot_y: py - from_y, scale: scale / Math.cos(pitch), stretch, yaw: yaw + (back ? Math.PI : 0), pitch, ground };
+}
+
+export function paint_hero(ctx, ...how) {
+  const figure = plan(ctx.getTransform(), how), { w, h, from_x, from_y } = figure;
+  const { canvas, y } = render([figure]);
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
-  ctx.drawImage(picture.canvas, 0, picture.y, w, h, from_x, from_y, w, h);
+  ctx.drawImage(canvas, 0, y, w, h, from_x, from_y, w, h);
   ctx.restore();
+}
+
+// Draws figures next to each other on a canvas of their own, wiped first. Each is { m, how }: the transform of the canvas that it is
+// for, and what paint_hero takes after ctx. Returns where each one is on the sheet, { x, w, h }, and where that goes, { from_x, from_y }.
+export function paint_sheet(sheet, list) {
+  const figures = list.map(({ m, how }) => plan(m, how));
+  const { canvas, y, w, h } = render(figures);
+  clear(sheet, w, h).drawImage(canvas, 0, y, w, h, 0, 0, w, h);
+  return figures;
+}
+// Wiped, and made again only when it is too small, as that is slow.
+export function clear(canvas, w, h) {
+  const own = canvas.getContext('2d');
+  if (canvas.width < w || canvas.height < h) [canvas.width, canvas.height] = [Math.max(canvas.width, w + 32), Math.max(canvas.height, h + 32)];
+  own.globalCompositeOperation = 'source-over';
+  own.clearRect(0, 0, canvas.width, canvas.height);
+  return own;
 }

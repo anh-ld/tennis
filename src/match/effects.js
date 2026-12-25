@@ -21,25 +21,28 @@ const hide_drawing = (clip) => { for (const child of clip._children.values()) ch
 
 // The players' own shapes on the court, from their feet away from the sun on the left, in place of the original's discs.
 // The sun sinks from game to game. The lamps of a night match make a short shadow.
-function lay_shadow(clip, mc, figure, { soft, sun }) {
+function lay_shadow(clip, mc, i, cast, { soft, sun }) {
   hide_drawing(clip);
+  let dark = null;
   clip.paint = (ctx, world) => {
     if (!mc._visible) return;
     const reach = soft ? 0.45 : 0.75 + 0.1 * sun();
     const feet = multiply(world, [1, 0, 0, 1, 0, FOOT * mc._m[3]]);
     ctx.setTransform(...multiply(feet, [1, 0, 0, 0.36, 2, -2]));
-    const dark = ctx.createRadialGradient(0, 0, 0, 0, 0, 19);
-    dark.addColorStop(0.2, '#0a103088');
-    dark.addColorStop(1, '#0a103000');
+    if (!dark) {
+      dark = ctx.createRadialGradient(0, 0, 0, 0, 0, 19);
+      dark.addColorStop(0.2, '#0a103088');
+      dark.addColorStop(1, '#0a103000');
+    }
     ctx.globalAlpha = 1;
     ctx.fillStyle = dark;
     ctx.fillRect(-19, -19, 38, 38);
-    figure.shadow(ctx, multiply(feet, [1, 0, -reach, 0.42, 0, 0]), '#0a103078');
+    cast.shadow(i, ctx, multiply(feet, [1, 0, -reach, 0.42, 0, 0]), '#0a103078');
   };
 }
 
 // light is { soft, sun() }, as in src/match/picture.js.
-export function create_effects(t, court, played, figures, light) {
+export function create_effects(t, court, played, cast, light) {
   const { mcBall, mcBallShadow, mcNet, mcTrail, mcDust, mcSpark } = t;
   const players = [t.mcPlayer0, t.mcPlayer1], clouds = [t.mcStep0, t.mcStep1];
   const motions = players.map((mc, i) => create_motion(mc, mcBall, i === 0, played));
@@ -49,7 +52,7 @@ export function create_effects(t, court, played, figures, light) {
   let saw = 0; // steps left of that mark
   let waiting = 0; // steps the server has bounced the ball
 
-  [t.mcShadow0, t.mcShadow1].forEach((clip, i) => lay_shadow(clip, players[i], figures[i], light));
+  [t.mcShadow0, t.mcShadow1].forEach((clip, i) => lay_shadow(clip, players[i], i, cast, light));
   hide_drawing(mcBallShadow);
   mcBallShadow.paint = (ctx, world) => paint_ball_shadow(ctx, world, mcBall.vh);
   mcBall.paint = (ctx, world) => paint_ball(ctx, world, (mcBall._x + mcBall._y) / 9);

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { after } from 'node:test';
 
 // The game keeps one graphics card for all the files of a test run, so they share its count.
-const count = { figures: 0, faces: 0 };
+const count = { sizes: {}, figures: 0, faces: 0 };
 
 // page is a window to draw on, texts what was written, made every canvas the game made, and count the figures drawn and the faces
 // kept on the graphics card.
@@ -30,7 +30,10 @@ export function fake_canvas() {
       setTransform: (...to) => { m = to.length === 1 ? to[0].m : to; },
       scale: (x, y) => { m = [m[0] * x, m[1] * x, m[2] * y, m[3] * y, m[4], m[5]]; },
       translate: (x, y) => { m = [m[0], m[1], m[2], m[3], m[4] + m[0] * x + m[2] * y, m[5] + m[1] * x + m[3] * y]; },
-      drawImage: (from, ...at) => assert.ok(from.width > 0 && from.height > 0 && (at.length < 4 || at.slice(-2).every(Boolean)), `an empty picture ${from.width} x ${from.height}, ${at}`),
+      drawImage: (from, ...at) => {
+        count.sizes[from.width] = (count.sizes[from.width] ?? 0) + 1;
+        assert.ok(from.width > 0 && from.height > 0 && (at.length < 4 || at.slice(-2).every(Boolean)), `an empty picture ${from.width} x ${from.height}, ${at}`);
+      },
       createPattern: () => ({ setTransform() {} }),
       createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
     };

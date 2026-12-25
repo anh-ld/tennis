@@ -20,7 +20,7 @@ const WATCH = `<script>
     if (kind === 'webgl' && ctx && !cards.includes(ctx)) cards.push(ctx);
     return ctx;
   };
-  const check_cards = () => { for (const gl of cards) { const code = gl.getError(); if (code) errors.push('WebGL error ' + code); } };
+  const check_cards = () => { for (const gl of cards) if (!gl.isContextLost()) { const code = gl.getError(); if (code) errors.push('WebGL error ' + code); } };
   // How many different colors a picture has, looked at in small.
   const colors = (canvas) => {
     const small = Object.assign(document.createElement('canvas'), { width: 60, height: 40 }).getContext('2d');
@@ -123,4 +123,31 @@ test('a match point replay draws in a real browser', options, async () => {
   assert.ok(seen.cards > 0, 'the players are drawn in 3D');
   assert.ok(seen.pictures > 8, `${seen.pictures} pictures of the replay`);
   assert.ok(seen.colors > 100, `${seen.colors} colors`);
+});
+
+test('a slow device draws the same player with rough edges', options, async () => {
+  const seen = await visit(`<!DOCTYPE html>${WATCH}<script type="module">
+    try {
+      const [{ paint_hero }, { draw_faster }, { ROSTER }] = await Promise.all(['figure/hero', 'figure/shapes3d', 'players'].map((name) => import('/src/' + name + '.js')));
+      const inked = () => {
+        const ctx = Object.assign(document.createElement('canvas'), { width: 400, height: 400 }).getContext('2d');
+        paint_hero(ctx, 200, 340, 200, ROSTER[0]);
+        check_cards();
+        return ctx.getImageData(0, 0, 400, 400).data.filter((v, i) => i % 4 === 3 && v > 127).length;
+      };
+      const smooth = inked();
+      draw_faster();
+      const rough = [inked()];
+      await new Promise((resolve) => setTimeout(resolve, 200)); // the old card tells that it is gone
+      rough.push(inked());
+      report({ smooth, rough });
+    } catch (error) {
+      errors.push(error.stack);
+      report();
+    }
+  </script>`);
+  assert.deepEqual(seen.errors, []);
+  assert.equal(seen.cards, 2);
+  assert.ok(seen.smooth > 5000, `${seen.smooth}`);
+  for (const rough of seen.rough) assert.ok(Math.abs(rough / seen.smooth - 1) < 0.02, `${rough} ${seen.smooth}`);
 });

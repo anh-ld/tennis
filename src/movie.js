@@ -311,7 +311,8 @@ function draw_clip(view, clip, world, alpha, tint) {
     if (!child._visible || child._alpha256 <= 0) continue;
     const a = (alpha * child._alpha256) / 256;
     const c = child.tint ?? tint;
-    if (child instanceof Clip) draw_clip(view, child, m, a, c);
+    if (child.keep) draw_kept(view, child, m, a, c);
+    else if (child instanceof Clip) draw_clip(view, child, m, a, c);
     else if (child instanceof Button) {
       for (const r of game.buttons[child._id][child.state]) draw_still(view, r.id, multiply(m, r.m), a, c);
     } else if (child._id in game.fields) draw_field(view, game.fields[child._id], String(clip[game.fields[child._id].v]), m, a, c);
@@ -319,6 +320,23 @@ function draw_clip(view, clip, world, alpha, tint) {
   }
   if (mask_end) ctx.restore();
   clip.paint?.(ctx, below, part);
+}
+
+// A clip that never changes but for its place. It is painted once, as a picture of the part `keep` of it: [left, top, right, bottom].
+function draw_kept(view, clip, m, alpha, tint) {
+  const [x0, y0, x1, y1] = clip.keep, [across, , , down] = m, [left, top] = [m[4] + x0 * across, m[5] + y0 * down];
+  const key = `${across} ${down}`;
+  if (clip.kept?.key !== key) {
+    const canvas = clip.kept?.canvas ?? document.createElement('canvas');
+    [canvas.width, canvas.height] = [Math.ceil((x1 - x0) * across) + 1, Math.ceil((y1 - y0) * down) + 1]; // also wipes it
+    const [dx, dy] = [left - Math.floor(left), top - Math.floor(top)]; // it stays sharp on whole pixels
+    draw_clip({ ...view, ctx: canvas.getContext('2d') }, clip, [across, 0, 0, down, dx - x0 * across, dy - y0 * down], 1, tint);
+    clip.kept = { key, canvas, dx, dy };
+  }
+  const { canvas, dx, dy } = clip.kept;
+  view.ctx.setTransform(1, 0, 0, 1, 0, 0);
+  view.ctx.globalAlpha = alpha;
+  view.ctx.drawImage(canvas, Math.round(left - dx), Math.round(top - dy));
 }
 
 // A character with no state of its own: a shape, fixed text, or (in buttons) a one-frame sprite.
@@ -373,6 +391,9 @@ function draw_shape(ctx, paths, m, alpha, tint) {
     }
   }
 }
+
+// Paints a clip's shape at once, for scripts that keep a picture of it.
+export const paint_shape = (game, id, ctx, m, tint) => draw_shape(ctx, shape_paths(game, id), m, 1, tint);
 
 function gradient(ctx, p, tint) {
   const paints = (p.paints ??= new WeakMap());
