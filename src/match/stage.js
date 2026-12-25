@@ -10,6 +10,8 @@ export const NET_Y = OY;
 export const PITCH = 0.42; // how far from above the court is seen
 const depth = (vy) => 1 + vy / COURT_H / 10;
 
+export const on_screen = (vx, vy) => [OX + vx * depth(vy), OY + vy / 2];
+
 // tall stretches the player.
 export function place_player(mc, tall = 1) {
   const per = depth(mc.vy);

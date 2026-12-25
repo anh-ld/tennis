@@ -280,7 +280,7 @@ function coming_up(entering, part) {
   return 640 * (2.3 * left ** 3 - 1.3 * left ** 2);
 }
 const JUMP = 60; // whatever moved further than this in one step was put there, so it does not glide
-function gliding({ _m: to, _was: from }, part) {
+export function gliding({ _m: to, _was: from }, part) {
   if (part === 1 || !from || Math.abs(to[4] - from[4]) + Math.abs(to[5] - from[5]) > JUMP) return to;
   const m = [...to];
   for (const i of [4, 5]) m[i] = from[i] + (to[i] - from[i]) * part;

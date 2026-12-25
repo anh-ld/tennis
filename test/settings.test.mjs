@@ -6,9 +6,16 @@ const storage = (text = null) => () => ({ getItem: () => text, setItem: (_, save
 
 test('settings come back as saved', () => {
   const place = storage();
-  const settings = { music: 0, sound: 7, umpire: false, effects: false, serve_board: false, opponent: 'hard', smooth: true };
+  const settings = { music: 0, sound: 7, umpire: false, effects: false, serve_board: false, opponent: 'hard', smooth: true, tips: false };
   save_settings(place, settings);
   assert.deepEqual(load_settings(place), settings);
+});
+
+test('tips are on for a new player and off for one from before them, unless chosen', () => {
+  assert.equal(load_settings(storage()).tips, true);
+  assert.equal(load_settings(storage('{"music":3}'), 5).tips, false);
+  assert.equal(load_settings(storage('{"tips":true}'), 5).tips, true);
+  assert.equal(load_settings(storage('{"tips":false}')).tips, false);
 });
 
 test('missing, broken or blocked storage gives the defaults, value by value', () => {

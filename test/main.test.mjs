@@ -8,12 +8,12 @@ const game = JSON.parse(readFileSync(new URL('../assets/game.json', import.meta.
 // The page, as far as src/main.js needs it. on holds its listeners, and log what reaches the game.
 const on = {}, frames = [], log = [], said = [], saved = [];
 const element = (name) => ({ style: {}, hidden: true, blur() {}, getContext: () => ({}), addEventListener: (event, listener) => { on[`${name} ${event}`] = listener; } });
-const NAMES = { canvas: 'canvas', '[role=alert]': 'p', '#leave': 'leave', '#fullscreen': 'fullscreen', '#info': 'info', '#about': 'about' };
+const NAMES = { canvas: 'canvas', '[role=alert]': 'p', '#leave': 'leave', '#skip': 'skip', '#fullscreen': 'fullscreen', '#info': 'info', '#about': 'about' };
 const elements = Object.fromEntries(Object.entries(NAMES).map(([selector, name]) => [selector, element(name)]));
 const problem = elements['[role=alert]'], leave = elements['#leave'];
 let broken = false, movie;
 const page = {
-  document: { querySelector: (selector) => elements[selector], querySelectorAll: () => ['#leave', '#fullscreen', '#info'].map((id) => elements[id]), fonts: { add() {} } },
+  document: { querySelector: (selector) => elements[selector], querySelectorAll: () => ['#leave', '#skip', '#fullscreen', '#info'].map((id) => elements[id]), fonts: { add() {} } },
   FontFace: class { load() { return this; } }, innerWidth: 600, innerHeight: 600, devicePixelRatio: 1, localStorage: { getItem: () => null, setItem: (name) => saved.push(name) },
   fetch: async () => ({ ok: true, json: async () => game, arrayBuffer: async () => new ArrayBuffer(0) }),
   addEventListener: (event, listener) => { on[event] = listener; }, requestAnimationFrame: (frame) => frames.push(frame),
@@ -29,6 +29,7 @@ const swap = (target, parts) => {
 swap(globalThis, page);
 swap(Movie.prototype, methods);
 await import('../src/main.js');
+const first_saved = [...saved];
 
 // The browser's next picture, 40 ms after the last.
 let now = 0;
@@ -83,12 +84,49 @@ test('the game stands still while the window about it is open', () => {
   assert.ok(drawn());
 });
 
+test('the tips slow the match, stop it until their key is pressed, and can be skipped', () => {
+  const { tips } = movie, skip = elements['#skip'];
+  let speed = 0.5, steps = 0, skipped = 0;
+  const pressed = [];
+  const step = movie.step;
+  movie.step = () => { steps++; log.push('step'); };
+  movie.tips = () => (skipped ? undefined : { pace: () => speed, pressed: (code) => pressed.push(code), skip: () => skipped++ });
+  const count = () => { steps = 0; for (let i = 0; i < 50; i++) picture(); return steps; };
+  const half = count();
+  assert.ok(half >= 29 && half <= 31, `${half} steps in two seconds`);
+  assert.equal(skip.hidden, false);
+  speed = 0;
+  log.length = 0;
+  assert.equal(count(), 0);
+  assert.deepEqual(log, [], 'nothing is drawn again while it waits');
+  on.keydown(key('Space'));
+  on.keyup(key('Space'));
+  assert.deepEqual(log.splice(0), ['+32', '-32'], 'a wrong key is let go at once, and does not count when the match goes on');
+  pressed.length = 0;
+  speed = 0.5;
+  log.length = 0;
+  on.keydown(key('Space'));
+  on.keydown(key('Space')); // the keyboard repeats it
+  on.keyup(key('Space'));
+  assert.deepEqual(pressed, [32]);
+  for (let i = 0; i < 3; i++) picture();
+  const seen = log.filter((it) => it !== 'draw');
+  assert.ok(seen.indexOf('step') < seen.indexOf('-32'), `a quick tap lasts until a step: ${seen}`);
+  on['skip click']();
+  const full = count();
+  assert.ok(full >= 59 && full <= 61, `${full} steps in two seconds`);
+  assert.deepEqual([skipped, skip.hidden], [1, true]);
+  Object.assign(movie, { tips, step });
+});
+
 test('settings and career are saved when they change', () => {
   saved.length = 0;
   movie.app.on_settings();
   movie.app.on_career();
   assert.equal(new Set(saved).size, 2);
 });
+
+test('the first visit saves the settings, so that tips stay on after a first match', () => { assert.deepEqual(first_saved, ['tennis-settings']); });
 
 test('the umpire is silent when switched off', () => {
   movie.app.on_say('Out');
@@ -99,7 +137,7 @@ test('the umpire is silent when switched off', () => {
 });
 
 test('pressing a button of the page does not focus it', () => {
-  for (const name of ['leave', 'fullscreen', 'info']) {
+  for (const name of ['leave', 'skip', 'fullscreen', 'info']) {
     let stopped = false;
     on[`${name} mousedown`]({ preventDefault() { stopped = true; } });
     assert.ok(stopped, name);

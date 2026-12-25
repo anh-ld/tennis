@@ -13,7 +13,7 @@ const KEYS = { ArrowLeft: LEFT, ArrowUp: UP, ArrowRight: RIGHT, ArrowDown: DOWN,
 const FN_ARROWS = { Home: LEFT, PageUp: UP, End: RIGHT, PageDown: DOWN };
 
 const canvas = document.querySelector('canvas');
-const [leave, fullscreen, info, about] = ['#leave', '#fullscreen', '#info', '#about'].map((id) => document.querySelector(id));
+const [leave, skip, fullscreen, info, about] = ['#leave', '#skip', '#fullscreen', '#info', '#about'].map((id) => document.querySelector(id));
 const problem = document.querySelector('[role=alert]');
 
 async function load(file) {
@@ -42,9 +42,10 @@ async function start_audio() {
   for (const [name, args] of early) audio[name](...args);
 }
 const storage = () => localStorage; // reading it can already fail, so it is read where that is caught
-const settings = load_settings(storage);
-set_volumes(settings);
 const career = load_career(storage);
+const settings = load_settings(storage, career.played);
+save_settings(storage, settings); // so that a new player still gets the tips after a first match and a reload
+set_volumes(settings);
 const game = create_game(file, {
   settings, career, on_career: () => save_career(storage, career), on_sound: sound('play'), on_murmur: sound('murmur'), on_mood: sound('mood'),
   on_fanfare: sound('fanfare'),
@@ -81,14 +82,26 @@ addEventListener('keydown', (event) => {
     if (typed === SECRET) game.secret();
   }
   const code = KEYS[event.code];
-  if (!code || reading || [leave, fullscreen, info].includes(event.target) || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (!code || reading || [leave, skip, fullscreen, info].includes(event.target) || event.metaKey || event.ctrlKey || event.altKey) return;
   event.preventDefault(); // no page scrolling
   unlock();
+  if (!held.has(code)) game.tips()?.pressed(code);
   held.add(code);
+  fresh.add(code);
+  late.delete(code);
   game.key_down(code);
 });
+// While the tips slow the match down, a quick tap can be over before the next step. It is let go after that step instead.
+const fresh = new Set(), late = new Set();
 function release(code) {
-  if (held.delete(code)) game.key_up(code);
+  if (!held.delete(code)) return;
+  if (fresh.has(code) && pace() > 0 && pace() < 1) late.add(code); // not while it waits: a wrong key must not count later
+  else game.key_up(code);
+}
+function stepped() {
+  fresh.clear();
+  for (const code of late) game.key_up(code);
+  late.clear();
 }
 addEventListener('keyup', (event) => release(KEYS[event.code] ?? FN_ARROWS[event.code]));
 // The page is not told about keys let go in another window, in the browser's menu or while a Mac's Cmd is down.
@@ -125,6 +138,11 @@ about.addEventListener('toggle', (event) => {
 // A press that slides off a button must not leave it focused, or the next Space would click it.
 for (const button of document.querySelectorAll('button')) button.addEventListener('mousedown', (event) => event.preventDefault());
 
+skip.addEventListener('click', () => {
+  game.tips()?.skip();
+  skip.blur();
+});
+
 leave.addEventListener('click', () => {
   game.leave();
   leave.blur();
@@ -138,15 +156,21 @@ console.info(`   .-""-.
 
 game.step(); // the original's first frame is empty
 const clock = create_clock();
+const pace = () => game.tips()?.pace() ?? 1;
 function frame(now) {
   requestAnimationFrame(frame); // first, so that one bad picture does not end the game
-  const due = clock(now), steps = reading ? 0 : due;
-  for (let i = 0; i < steps; i++) game.step();
+  const due = clock(now, pace()), steps = reading ? 0 : due;
+  for (let i = 0; i < steps && pace(); i++) {
+    game.step();
+    stepped();
+  }
   if (steps) leave.hidden = !game.in_match();
-  if (steps || resized || (settings.smooth && !reading)) {
+  skip.hidden = !game.tips();
+  const slow = pace() < 1; // so few steps a second would jerk
+  if (steps || resized || ((settings.smooth || slow) && !reading && pace())) {
     resized = false;
     try {
-      game.draw(ctx, stage.scale, stage.x, stage.y, settings.smooth ? clock.part() : 1);
+      game.draw(ctx, stage.scale, stage.x, stage.y, settings.smooth || slow ? clock.part() : 1);
       problem.hidden = true;
     } catch (error) {
       if (problem.hidden) console.error(error);

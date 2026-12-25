@@ -34,7 +34,7 @@ function new_match({ pname = ['YOU', 'COM'], players, court = COURTS.hard, rando
     log.push(SOUND_NAMES[id]);
     volumes.push(volume);
   } });
-  Object.assign(app.settings, settings);
+  Object.assign(app.settings, { tips: false }, settings);
   const movie = new Movie(game, MATCH, { scripts: match_scripts(() => fixture), app });
   return { root: movie.root, log, sounds, volumes, murmurs, reports, step: () => movie.step(), key: (code, down) => (down ? movie.key_down(code) : movie.key_up(code)) };
 }

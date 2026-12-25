@@ -628,6 +628,9 @@ test('the settings screen changes and shows each setting, keeps the music on, an
   g.press(screen.mcEffects);
   g.press(screen.mcServe);
   g.press(screen.mcUmpire);
+  g.app.lesson.hit = 7;
+  g.press(screen.mcTips);
+  assert.equal(g.app.lesson.hit, 0); // switched on again, the tips start from the beginning
   assert.equal(settings.opponent, 'normal');
   const levels = [8, 100, 125, 215, 230, 320].map((x) => {
     g.press(screen.mcOpponent, x);
@@ -635,8 +638,8 @@ test('the settings screen changes and shows each setting, keeps the music on, an
   });
   assert.deepEqual(levels, ['easy', 'easy', 'normal', 'normal', 'hard', 'hard']);
   assert.deepEqual([0, 1, 2].map((i) => !!screen.mcOpponent[`mcLevel${i}`].tint), [true, true, false]);
-  assert.deepEqual(settings, { music: 5, sound: 0, umpire: false, effects: false, serve_board: false, opponent: 'hard', smooth: false });
-  assert.deepEqual([screen.mcMusic.num_txt, screen.mcSound.num_txt, saves], [5, 0, 11]);
+  assert.deepEqual(settings, { music: 5, sound: 0, umpire: false, effects: false, serve_board: false, opponent: 'hard', smooth: false, tips: false });
+  assert.deepEqual([screen.mcMusic.num_txt, screen.mcSound.num_txt, saves], [5, 0, 12]);
   g.press(screen.mcEffects);
   assert.equal(settings.effects, true);
   assert.ok(!g.cues.includes('stop 13'));

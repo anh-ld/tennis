@@ -17,7 +17,7 @@ export function create_demo(game, settings) {
     const near = pick(ROSTER, Math.random);
     const far = pick(ROSTER.filter((player) => player !== near), Math.random);
     const players = [near, far].map((player) => ({ ...player, skills: player.sets[court.surface] }));
-    ({ movie, step } = bot_match(game, { players, court }, { random: Math.random, slowness: 12, app: { settings: { ...settings, serve_board: false } } }));
+    ({ movie, step } = bot_match(game, { players, court }, { random: Math.random, slowness: 12, app: { settings: { ...settings, serve_board: false, tips: false } } }));
     if (vietnam) movie.root.all_for_vietnam();
   }
   return {

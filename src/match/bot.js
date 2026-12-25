@@ -3,14 +3,8 @@ import { DOWN, LEFT, RIGHT, SPACE, UP } from '../keys.js';
 import { Movie } from '../movie.js';
 import { pick } from '../util.js';
 import { MATCH, match_scripts } from './match.js';
-import { COURT_H, COURT_W, flight, HIT_Y1, HIT_Y2, meets, SERVE_H, stroke_at, SWING } from './physics.js';
+import { can_hit, COURT_H, COURT_W, flight, SERVE_H, SWING } from './physics.js';
 import { PS_SERVE, PS_STROKE, PS_TOSS } from './states.js';
-
-// Would a swing started now meet the ball, after its bounce?
-function can_hit(me, ball, path) {
-  const at = path[SWING];
-  return at?.bound === 1 && meets(at, { vx: me.vx, vy: me.vy, ...stroke_at(ball, me.vx, me.hand), hit_y1: HIT_Y1, hit_y2: HIT_Y2 }, me.trait.reach ?? 0);
-}
 
 // Runs to where the ball will be, taps Space when it can reach, and aims away from the opponent. Call the result once a step.
 // t is the match's clip. key(code, down) presses and lets go. slowness is how many steps it waits before it runs to a new shot, on average.
@@ -47,7 +41,7 @@ export function create_bot(t, court, random, key, slowness) {
       const path = flight(ball, court, 60);
       const first = path.find((p) => p.bounce);
       const out = first && (Math.abs(first.vx) > COURT_W || first.vy > (t.rally_cnt === 1 ? SERVE_H : COURT_H));
-      if (!out && can_hit(me, ball, path)) tap();
+      if (!out && path[SWING]?.bound === 1 && can_hit(me, ball, path)) tap();
       // The first place after the bounce that can be reached in time, or else the last one.
       for (let k = SWING; k < path.length; k++) {
         const p = path[k];

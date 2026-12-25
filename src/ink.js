@@ -75,6 +75,27 @@ export function lettering(ctx, parts, size, { align = 'center', kind = true, top
   ctx.fillStyle = sunrise(ctx, top, size, kind);
   draw('fillText');
 }
+// A key of the keyboard. label is its name, or an arrow that points up, turned clockwise by `label` quarter turns.
+export function key(ctx, x, y, w, h, label, color = '#ffffff') {
+  for (const [paint, dy] of [['#8d93b8', 3], [color, 0]]) {
+    ctx.fillStyle = paint;
+    ctx.beginPath();
+    ctx.roundRect(x, y + dy, w, h, 4);
+    ctx.fill();
+  }
+  if (typeof label === 'string') return write(ctx, label, x + w / 2, y + h / 2 + 4.5, { size: 13, align: 'center', color: NIGHT });
+  ctx.save();
+  ctx.translate(x + w / 2, y + h / 2);
+  ctx.rotate((label * Math.PI) / 2);
+  ctx.fillStyle = NIGHT;
+  ctx.beginPath();
+  ctx.moveTo(0, -4.5);
+  ctx.lineTo(5, 3.5);
+  ctx.lineTo(-5, 3.5);
+  ctx.fill();
+  ctx.restore();
+}
+
 // The logo's colors without its outlines. A board is plain enough for the text to stand out without them.
 export function heading(ctx, text, x, y, size, align = 'center') {
   write(ctx, text, x, y, { size, align, color: sunrise(ctx, y, size) });

@@ -1,4 +1,4 @@
-import { board, choice, LABEL, lettering, NIGHT, start, write, YELLOW } from '../ink.js';
+import { board, choice, key, LABEL, lettering, start, write, YELLOW } from '../ink.js';
 import { create_demo } from './demo.js';
 import { begin_grand_slam, begin_quick_match, begin_tournament } from './flow.js';
 import { ball, music, scenery_of } from './pieces.js';
@@ -6,27 +6,6 @@ import { ball, music, scenery_of } from './pieces.js';
 const NAME = 'TENNIS GAME', NAME_SIZE = 74, NAME_Y = 92;
 const HOP = 11; // steps the ball takes from letter to letter
 const MENU = [['QUICK MATCH', 170, 212, 260, 38], ['TOURNAMENT', 170, 254, 260, 38], ['GRAND SLAM', 170, 296, 260, 38], ['SETTINGS', 170, 338, 128, 32], ['TROPHIES', 302, 338, 128, 32]];
-
-function key(ctx, x, y, w, h, label) {
-  for (const [color, dy] of [['#8d93b8', 3], ['#ffffff', 0]]) {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.roundRect(x, y + dy, w, h, 4);
-    ctx.fill();
-  }
-  if (typeof label === 'string') return write(ctx, label, x + w / 2, y + h / 2 + 4.5, { size: 13, align: 'center', color: NIGHT });
-  // An arrow that points up, turned clockwise by `label` quarter turns.
-  ctx.save();
-  ctx.translate(x + w / 2, y + h / 2);
-  ctx.rotate((label * Math.PI) / 2);
-  ctx.fillStyle = NIGHT;
-  ctx.beginPath();
-  ctx.moveTo(0, -4.5);
-  ctx.lineTo(5, 3.5);
-  ctx.lineTo(-5, 3.5);
-  ctx.fill();
-  ctx.restore();
-}
 
 // over() is the number of the menu item under the mouse, or -1.
 function title_page(over) {

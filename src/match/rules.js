@@ -448,7 +448,7 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
     Object.assign(mcBall, { side, dx, dy, bound: 0, ...ball });
     t.rally_cnt++;
     if (touched) set_result(RESULT_VOLLEY);
-    tell('struck', { side, speed });
+    tell('struck', { side, speed, aimed: side === 0 && pad_hori !== 0 });
   }
 
   function move_ball() {

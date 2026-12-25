@@ -9,6 +9,8 @@ export function create_game(file, services) {
   const { root } = movie, { labels } = file.sprites[ROOT];
   return Object.assign(movie, {
     in_match: () => root._currentframe === labels.play,
+    // The tips of the match (src/match/tips.js) while they teach, or undefined.
+    tips: () => [...root._children.values()].find((screen) => screen.tips?.running())?.tips,
     leave: () => movie.act(() => root.gotoAndStop('title')),
     // After the secret word: the fans of the match behind the title.
     secret: () => movie.act(() => { for (const screen of root._children.values()) screen.secret?.(); }),

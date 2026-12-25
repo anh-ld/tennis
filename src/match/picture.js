@@ -9,6 +9,7 @@ import { create_marks } from './marks.js';
 import { create_reasons } from './reasons.js';
 import { create_scoreboard } from './scoreboard.js';
 import { create_stadium } from './stadium.js';
+import { create_tips } from './tips.js';
 import { create_tv } from './tv.js';
 import { create_sky, WEATHER } from './weather.js';
 
@@ -36,6 +37,9 @@ export function create_picture(t, app, { players: who, court, weather, city }, p
   const marks = effects ? create_marks(t, court) : null;
   const feelings = effects ? create_celebrations(t, who, tv) : null;
 
+  const tips = settings.tips ? create_tips(t, app, played) : null;
+  t.tips = tips;
+
   mcGround.tint = t.mcNet.tint = ground_tint(court);
   t.mcStep0.tint = t.mcStep1.tint = () => court.dust;
   const lines = t._movie.game.shapes[mcGround._id].paths.filter(({ stroke }) => stroke);
@@ -43,12 +47,13 @@ export function create_picture(t, app, { players: who, court, weather, city }, p
     if (tv.replaying()) return; // the TV camera covers it
     stadium.paint(ctx, world, effects ? (own) => paint_surface(own, world, court, lines, climate.tint) : undefined);
     marks?.paint(ctx, world);
+    if (!tv.on()) tips?.paint_spot(ctx, world);
   };
   t.mcScore.paint = (ctx, world, part) => {
     if (!tv.on()) sky?.badge(ctx, world);
     board.paint(ctx, world, part);
   };
-  t.mcOver.paint = (ctx, world) => {
+  t.mcOver.paint = (ctx, world, part) => {
     if (tv.replaying()) return;
     if (!tv.on()) {
       extras?.paint(ctx, world);
@@ -56,10 +61,11 @@ export function create_picture(t, app, { players: who, court, weather, city }, p
     }
     sky?.falling(ctx, world);
     stadium.paint_over(ctx, world);
+    if (!tv.on()) tips?.paint(ctx, world, part);
   };
   t.mcTv.paint = tv.paint;
   t.mcTrail._visible = effects;
   t.all_for_vietnam = stadium.all_for_vietnam;
 
-  return { holds: tv.on, parts: [tv, stadium, board, reasons, sky, extras, marks, feelings].filter(Boolean) };
+  return { holds: tv.on, parts: [tv, stadium, board, reasons, sky, extras, marks, feelings, tips].filter(Boolean) };
 }

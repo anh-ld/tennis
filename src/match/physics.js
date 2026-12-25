@@ -75,6 +75,10 @@ export function stroke_at(ball, x, side) {
 export const meets = (ball, { vx, vy, hit_x1, hit_x2, hit_y1, hit_y2 }, reach) => ball.vx >= vx + hit_x1 - reach && ball.vx <= vx + hit_x2 + reach
   && ball.vy >= vy + hit_y1 && ball.vy <= vy + hit_y2 && ball.vh <= HIT_Z;
 
+// Would a swing that you start now meet the ball? path is its flight.
+export const can_hit = (me, ball, path) => !!path[SWING]
+  && meets(path[SWING], { vx: me.vx, vy: me.vy, ...stroke_at(ball, me.vx, me.hand), hit_y1: HIT_Y1, hit_y2: HIT_Y2 }, me.trait.reach ?? 0);
+
 // Whether a ball in the air is still in it when a swing started now would meet it.
 export const airborne_at_hit = (ball) => ball.vh + SWING * (ball.up - ball.down - GRAVITY) >= 0;
 

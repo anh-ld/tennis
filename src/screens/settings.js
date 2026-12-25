@@ -1,4 +1,5 @@
 import { BOUNCE, HIT } from '../sound/ids.js';
+import { new_lesson } from '../match/lesson.js';
 import { OPPONENTS } from '../settings.js';
 import { clamp } from '../util.js';
 import { UNLIT } from './pieces.js';
@@ -13,12 +14,13 @@ export const settings_screen = {
       t.stop();
       const change = (key, value, sound) => {
         settings[key] = value;
+        if (key === 'tips') Object.assign(app.lesson, new_lesson());
         show();
         app.on_settings();
         if (sound) app.on_sound(sound, {});
       };
       const bars = { music: t.mcMusic, sound: t.mcSound };
-      const switches = { umpire: t.mcUmpire, effects: t.mcEffects, serve_board: t.mcServe, smooth: t.mcSmooth };
+      const switches = { umpire: t.mcUmpire, effects: t.mcEffects, serve_board: t.mcServe, smooth: t.mcSmooth, tips: t.mcTips };
       const show = () => {
         for (const [key, bar] of Object.entries(bars)) {
           bar.num_txt = settings[key];
