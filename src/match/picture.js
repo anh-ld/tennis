@@ -10,6 +10,7 @@ import { paint_shape } from '../movie.js';
 import { create_reasons } from './reasons.js';
 import { create_kept } from './kept.js';
 import { create_scoreboard } from './scoreboard.js';
+import { create_spectacle } from './spectacle.js';
 import { create_stadium } from './stadium.js';
 import { create_tips } from './tips.js';
 import { create_tv } from './tv.js';
@@ -39,6 +40,7 @@ export function create_picture(t, app, { players: who, court, weather, city }, p
   const sky = weather && create_sky(weather, effects);
   const tv = effects ? create_tv(t, who, figures, () => create_camera({ court, signs, climate, fans: stadium.fans, fan_sheet: stadium.fan_sheet })) : NO_TV;
   const extras = effects ? create_effects(t, court, played, cast, { night, dull: climate.dull, high: climate.high, mirror: cover === 'wet' && court.surface === 'hard', sun }) : null;
+  const spectacle = create_spectacle(t, app);
   const marks = effects ? create_marks(t, court) : null;
   const feelings = effects ? create_celebrations(t, who, tv) : null;
 
@@ -76,7 +78,10 @@ export function create_picture(t, app, { players: who, court, weather, city }, p
     }
     sky?.falling(ctx, world);
     stadium.paint_over(ctx, world);
-    if (!tv.on()) tips?.paint(ctx, world, part);
+    if (!tv.on()) {
+      spectacle.paint(ctx, world, part);
+      tips?.paint(ctx, world, part);
+    }
   };
   if (effects) t.mcTv.paint = (ctx, world, part) => {
     tv.paint(ctx, world, part);
@@ -85,5 +90,5 @@ export function create_picture(t, app, { players: who, court, weather, city }, p
   t.mcTrail._visible = effects;
   t.all_for_vietnam = stadium.all_for_vietnam;
 
-  return { holds: tv.on, takes_space: tv.takes_space, parts: [tv, stadium, board, reasons, sky, extras, marks, feelings, tips].filter(Boolean) };
+  return { holds: tv.on, takes_space: tv.takes_space, parts: [tv, stadium, board, reasons, sky, extras, spectacle, marks, feelings, tips].filter(Boolean) };
 }

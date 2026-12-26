@@ -10,7 +10,7 @@ export function create_demo(game, settings) {
   function begin() {
     end();
     const scene = movie ? next_scene() : this_scene(); // back from another screen, the court stays the same
-    ({ movie, step } = bot_match(game, scene, { random: Math.random, slowness: 12, app: { settings: { ...settings, serve_board: false, tips: false } } }));
+    ({ movie, step } = bot_match(game, scene, { random: Math.random, slowness: 12, app: { settings: { ...settings, serve_board: false, tips: false }, demo: true } }));
     if (vietnam) movie.root.all_for_vietnam();
   }
   return {
