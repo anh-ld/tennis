@@ -1,4 +1,4 @@
-import { challenge_of, OUTFITS } from '../career.js';
+import { available_outfits, challenge_of } from '../career.js';
 import { EVENTS } from '../courts.js';
 import { AMBER, board, cell, dots, heading, ORANGE, start, write, YELLOW } from '../ink.js';
 import { BOUNCE } from '../sound/ids.js';
@@ -6,6 +6,7 @@ import { clamp } from '../util.js';
 import { ticks, trophy } from './pieces.js';
 
 const OUTFIT_X = 45, OUTFIT_STEP = 73; // the row of outfits
+const outfit_step = (count) => (count <= 7 ? OUTFIT_STEP : Math.floor(510 / count));
 
 function shirt(ctx, x, y, color, lit) {
   ctx.globalAlpha = lit ? 1 : 0.35;
@@ -18,7 +19,7 @@ function shirt(ctx, x, y, color, lit) {
 }
 
 // over is the number of the outfit under the mouse, or -1.
-function trophies_page(ctx, world, { career, challenge, done, over, time }) {
+function trophies_page(ctx, world, { career, challenge, done, over, time, outfits }) {
   start(ctx, world);
   heading(ctx, 'TROPHIES', 300, 68, 40);
   EVENTS.forEach(({ name }, i) => {
@@ -54,21 +55,22 @@ function trophies_page(ctx, world, { career, challenge, done, over, time }) {
   write(ctx, 'TODAY', 57, 383, { size: 12 });
   cell(ctx, 105, 368, 440, 22);
   dots(ctx, done ? 'DONE! COME BACK TOMORROW' : challenge, 325, 384, { size: 15, align: 'center', width: 428 });
-  OUTFITS.forEach(({ id, name, outfit = '#ffffff', open }, i) => {
-    const x = OUTFIT_X + i * OUTFIT_STEP;
+  const step = outfit_step(outfits.length), cardW = step - 7, centerX = Math.floor(cardW / 2);
+  outfits.forEach(({ id, name, outfit = '#ffffff', open }, i) => {
+    const x = OUTFIT_X + i * step;
     const ready = open(career), worn = career.outfit === id;
     ctx.fillStyle = '#000000';
     ctx.beginPath();
-    ctx.roundRect(x, 406, OUTFIT_STEP - 7, 58, 6);
+    ctx.roundRect(x, 406, cardW, 58, 6);
     ctx.fill();
     if (worn || over === i) {
       Object.assign(ctx, { strokeStyle: worn ? YELLOW : '#ffffff', lineWidth: 2 });
       ctx.stroke();
     }
-    shirt(ctx, x + 33, 428, outfit, ready);
-    write(ctx, name, x + 33, 458, { size: 11, align: 'center', color: ready ? '#ffffff' : '#8a8a8a' });
+    shirt(ctx, x + centerX, 428, outfit, ready);
+    write(ctx, name, x + centerX, 458, { size: outfits.length > 7 ? 9.5 : 11, align: 'center', color: ready ? '#ffffff' : '#8a8a8a', width: cardW - 4 });
   });
-  const one = OUTFITS[over];
+  const one = outfits[over];
   const text = !one ? 'Click an outfit to play in it' : one.open(career) ? (one.id === 'own' ? one.need : `${one.name}: yours`) : `${one.name}: ${one.need}`;
   write(ctx, text, 300, 484, { size: 13.5, align: 'center', color: AMBER });
 }
@@ -78,16 +80,17 @@ export const trophies = {
   script: {
     1: (t, movie) => {
       const { app } = movie, { career } = app, day = app.date();
+      const outfits = available_outfits(), step = outfit_step(outfits.length);
       t.stop();
       const time = ticks(t.mcPage);
-      const under = () => (movie.hovered === t.mcOutfits ? clamp(Math.floor(t.mcOutfits._xmouse / OUTFIT_STEP), 0, OUTFITS.length - 1) : -1);
+      const under = () => (movie.hovered === t.mcOutfits ? clamp(Math.floor(t.mcOutfits._xmouse / step), 0, outfits.length - 1) : -1);
       t.mcPage.paint = (ctx, world) => trophies_page(ctx, world, {
-        career, challenge: challenge_of(day).text, done: career.last_challenge === day, over: under(), time: app.settings.effects ? time() : undefined,
+        career, challenge: challenge_of(day).text, done: career.last_challenge === day, over: under(), time: app.settings.effects ? time() : undefined, outfits,
       });
-      t.mcOutfits.cells = OUTFITS.map((_, i) => [i * OUTFIT_STEP, 0, OUTFIT_STEP - 7, 58]);
-      t.mcOutfits.at = () => OUTFITS.findIndex(({ id }) => id === career.outfit);
+      t.mcOutfits.cells = outfits.map((_, i) => [i * step, 0, step - 7, 58]);
+      t.mcOutfits.at = () => outfits.findIndex(({ id }) => id === career.outfit);
       t.mcOutfits.onPress = () => {
-        const { id, open } = OUTFITS[under()];
+        const { id, open } = outfits[under()];
         if (!open(career)) return;
         career.outfit = id;
         app.on_career();

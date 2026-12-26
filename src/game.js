@@ -3,6 +3,7 @@ import { create_app } from './app.js';
 import { start } from './ink.js';
 import { Movie } from './movie.js';
 import { create_menu_keys } from './screens/menu_keys.js';
+import { use_rematch } from './screens/flow.js';
 import { buttons, pictures, ROOT, scripts } from './screens/screens.js';
 
 const JOLT = 4; // how far a smash shakes the picture
@@ -57,6 +58,7 @@ export function create_game(file, services) {
     // The tips of the match (src/match/tips.js) while they teach, or undefined.
     tips: () => [...root._children.values()].find((screen) => screen.tips?.running())?.tips,
     snapshot: () => match_clip()?.snapshot?.() ?? null,
+    use_rematch: () => movie.act(() => use_rematch(root, movie.app)),
     leave: () => movie.act(() => root.gotoAndStop('title')),
     // After the secret word: the fans of the match behind the title.
     secret: () => movie.act(() => { for (const screen of root._children.values()) screen.secret?.(); }),

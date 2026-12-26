@@ -1,6 +1,7 @@
 import { check_season } from './cup.js';
 import { FORMS } from './players.js';
 import { read, write } from './storage.js';
+import { isEntitled } from './systems/entitlements.js';
 
 // What stays between visits: records, rivals, titles, outfits and the challenge of the day.
 const KEY = 'tennis-career';
@@ -19,6 +20,14 @@ export const OUTFITS = [
   { id: 'royal', name: 'ROYAL', need: 'Win a tournament', open: (c) => c.cups >= 1, outfit: '#5b2bb5', racket: '#ffd23c', shorts: '#2c1263' },
   { id: 'gold', name: 'GOLD', need: 'Win all four Grand Slam events in one season', open: (c) => c.slams >= 1, outfit: '#ffcf33', racket: '#ffffff', shorts: '#b8860b' },
 ];
+
+export const BONUS_OUTFITS = [
+  { id: 'cyber', name: 'CYBER', need: 'Pro Kit Pack', open: () => isEntitled('premium_outfits'), outfit: '#0ff0fc', racket: '#ff2bd6', shorts: '#101633' },
+  { id: 'neon', name: 'NEON', need: 'Pro Kit Pack', open: () => isEntitled('premium_outfits'), outfit: '#b6ff00', racket: '#0c1240', shorts: '#192a56' },
+  { id: 'platinum', name: 'PLATINUM', need: 'Pro Kit Pack', open: () => isEntitled('premium_outfits'), outfit: '#e5e9f0', racket: '#38bdf8', shorts: '#4c566a' },
+];
+
+export const available_outfits = () => (isEntitled('premium_outfits') ? [...OUTFITS, ...BONUS_OUTFITS] : OUTFITS);
 
 // Everyone gets the same challenge all day. Most of them count only if you win the match.
 const CHALLENGES = [
@@ -54,7 +63,7 @@ export function load_career(storage) {
     career.rivals[name] = { won: count(rival?.won), lost: count(rival?.lost) };
     if (is_memory(rival?.memory)) career.rivals[name].memory = rival.memory;
   }
-  if (OUTFITS.some(({ id, open }) => id === saved.outfit && open(career))) career.outfit = saved.outfit;
+  if (available_outfits().some(({ id, open }) => id === saved.outfit && open(career))) career.outfit = saved.outfit;
   career.season = check_season(saved.season);
   return career;
 }
@@ -111,7 +120,8 @@ export function record_title(career, event, slam) {
 
 // The player as they walk on court, in the outfit chosen in the trophy room.
 export function dressed(player, career) {
-  const { id, outfit, racket, shorts } = OUTFITS.find((one) => one.id === career.outfit) ?? OUTFITS[0];
+  const outfits = available_outfits();
+  const { id, outfit, racket, shorts } = outfits.find((one) => one.id === career.outfit) ?? outfits[0];
   if (id === 'own') return player;
   return { ...player, outfit, racket, shorts: player.shorts && shorts, ...(player.skirt && { skirt: shorts }) };
 }

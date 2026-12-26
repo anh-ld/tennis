@@ -10,12 +10,13 @@ import { COURTS, court_name, EVENTS } from '../courts.js';
 import { after_match, enter, event_of, is_over, is_season, new_cup, opponent_of } from '../cup.js';
 import { draw_weather, weather_text } from '../match/weather.js';
 import { draw_form, player_named } from '../players.js';
+import { isEntitled } from '../systems/entitlements.js';
 import { music } from './pieces.js';
 
 export const main_clip = {
   2: (t) => {
     t.stop();
-    Object.assign(t, { quick: null, cup: null, fixture: null });
+    Object.assign(t, { quick: null, cup: null, fixture: null, rematch_cup: null });
   },
   ...Object.fromEntries([12, 20, 24, 34, 41, 42, 43, 44, 45, 46].map((frame) => [frame, stop])),
 };
@@ -100,7 +101,13 @@ function report(main, app, result) {
   const { won, names: [you, them], score } = result, match = { ...result, surface: court.surface, night: court.night, opponent: them };
   const words = match_words(match);
   let news = [], others = [];
+  let rematch_available = false;
+  main.rematch_cup = null;
   if (cup) {
+    if (!won && isEntitled('rematch_second_chance') && !cup.rematch_used) {
+      rematch_available = true;
+      main.rematch_cup = { ...cup, rematch_used: true };
+    }
     const after = after_match(cup, { won, low: Math.min(...score) }, app.random), { titles } = after.cup;
     others = after.others;
     if (!won) words.quip = `${after.champion} went on to win the title.`;
@@ -112,8 +119,19 @@ function report(main, app, result) {
     remember(career, match);
     app.on_career();
   }
-  main.report = { ...result, ...words, news, others, again: !cup, place: `${place} - ${weather_text(weather)}`, court, winner: players[won ? 0 : 1] };
+  main.report = { ...result, ...words, news, others, again: !cup, rematch_available, place: `${place} - ${weather_text(weather)}`, court, winner: players[won ? 0 : 1] };
   main.gotoAndStop('news');
+}
+
+export function use_rematch(main, app) {
+  if (!main.rematch_cup || !isEntitled('rematch_second_chance')) return false;
+  const cup = main.rematch_cup;
+  main.rematch_cup = null;
+  keep(main, app, cup);
+  set_fixture(main, app, { ...main.fixture, weather: draw_weather(app.random) });
+  app.on_mood('');
+  main.gotoAndStop('play');
+  return true;
 }
 
 export function after_report(main, app) {

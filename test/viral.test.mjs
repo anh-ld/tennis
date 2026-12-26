@@ -1,12 +1,20 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
+import { available_outfits, dressed, OUTFITS } from '../src/career.js';
 import { create_bus, Events } from '../src/events.js';
 import { create_spectacle, SPECTACLE } from '../src/match/spectacle.js';
+import { ROSTER } from '../src/players.js';
+import { entitlementSnapshot, GATEABLES, isEntitled, resetEntitlementResolver, setEntitlementResolver } from '../src/systems/entitlements.js';
+import { initPlayFun, PLAYFUN_POINTS } from '../src/systems/playfun_hook.js';
 import { create_touch_controls, detect_touch_device, joystick_directions } from '../src/touch.js';
 import { DOWN, LEFT, RIGHT, SPACE, UP } from '../src/keys.js';
 import { SMASH } from '../src/match/physics.js';
 import { RESULT_MISS } from '../src/match/states.js';
 import { fake_canvas } from './canvas.mjs';
+
+afterEach(() => {
+  resetEntitlementResolver();
+});
 
 test('EventBus dispatches domain:action events, isolates errors, and unsubscribes cleanly', () => {
   const bus = create_bus();
@@ -25,6 +33,59 @@ test('EventBus dispatches domain:action events, isolates errors, and unsubscribe
   assert.deepEqual(seen, [42]);
   bus.clear();
   assert.equal(Events.AUDIO_TOGGLE_MUTE, 'audio:toggle_mute');
+});
+
+test('entitlements are locked by default and unlock additive bonus outfits without mutating OUTFITS', () => {
+  assert.equal(Object.keys(GATEABLES).length, 3);
+  assert.deepEqual(entitlementSnapshot(), {
+    premium_outfits: false,
+    custom_ball_trails: false,
+    rematch_second_chance: false,
+  });
+  assert.equal(isEntitled('unknown_key'), false);
+  assert.equal(available_outfits().length, OUTFITS.length);
+
+  setEntitlementResolver((key) => key === 'premium_outfits');
+  assert.equal(isEntitled('premium_outfits'), true);
+  assert.equal(isEntitled('custom_ball_trails'), false);
+  assert.equal(available_outfits().length, OUTFITS.length + 3);
+  assert.equal(OUTFITS.length, 7);
+
+  const player = ROSTER[0];
+  const cyber = dressed(player, { outfit: 'cyber' });
+  assert.equal(cyber.outfit, '#0ff0fc');
+});
+
+test('Play.fun adapter is a no-op without credentials and buffers points until match over', async () => {
+  const bus = create_bus();
+  assert.equal(await initPlayFun(bus, { document: { querySelector: () => null } }), null);
+
+  const calls = [];
+  class FakeSDK {
+    constructor(cfg) { calls.push(['new', cfg.gameId]); }
+    async init() { calls.push(['init']); }
+    addPoints(n) { calls.push(['add', n]); }
+    savePoints() { calls.push(['save']); }
+  }
+  const env = {
+    __PLAYFUN_GAME_ID__: 'uuid-123',
+    PlayFunSDK: FakeSDK,
+    document: { querySelector: () => ({ getAttribute: () => 'pub-key-abc' }) },
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  const hook = await initPlayFun(bus, env);
+  assert.ok(hook);
+  bus.emit(Events.MATCH_POINT, { winner: 0 });
+  bus.emit(Events.MATCH_POINT, { winner: 1 });
+  bus.emit(Events.SPECTACLE_ACE, { side: 0 });
+  bus.emit(Events.MATCH_GAME, { winner: 0 });
+  assert.ok(!calls.some(([op]) => op === 'save'), 'never save during active play');
+  bus.emit(Events.MATCH_OVER, { won: true });
+  const totalAdded = calls.filter(([op]) => op === 'add').reduce((s, [, n]) => s + n, 0);
+  assert.equal(totalAdded, PLAYFUN_POINTS.POINT_WON + PLAYFUN_POINTS.ACE + PLAYFUN_POINTS.GAME_WON + PLAYFUN_POINTS.MATCH_WON);
+  assert.equal(calls.at(-1)[0], 'save');
+  hook.dispose();
 });
 
 test('spectacle triggers opening hook, smash, ace, line-clip, and caps particles', () => {

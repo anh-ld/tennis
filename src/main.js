@@ -9,6 +9,8 @@ import { load_settings, save_settings } from './settings.js';
 import { create_audio, loudness } from './sound/audio.js';
 import { say } from './sound/umpire.js';
 import { read, write } from './storage.js';
+import { entitlementSnapshot } from './systems/entitlements.js';
+import { initPlayFun } from './systems/playfun_hook.js';
 import { create_touch_controls } from './touch.js';
 
 const STAGE = 600;
@@ -264,6 +266,7 @@ function build_game_state() {
     mode: game.in_match() ? 'playing' : (screen === 'news' || screen === 'ending' ? 'game_over' : 'menu'),
     inMatch: Boolean(game.in_match()),
     muted,
+    entitlements: entitlementSnapshot(),
     match: snap,
   };
 }
@@ -327,4 +330,7 @@ function frame(now) {
   }
 }
 requestAnimationFrame(frame);
-requestAnimationFrame(() => setTimeout(start_audio));
+requestAnimationFrame(() => setTimeout(() => {
+  start_audio();
+  initPlayFun(bus).catch((err) => console.warn('Play.fun init failed:', err));
+}));

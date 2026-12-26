@@ -8,9 +8,11 @@ import { create_motion } from './motion.js';
 import { COURT_H, COURT_W, NET_H, SERVE_H, SMASH } from './physics.js';
 import { burst, FOOT, NET_Y } from './stage.js';
 import { PS_SERVE, PS_STROKE } from './states.js';
+import { isEntitled } from '../systems/entitlements.js';
 
 // The trail of a serve or smash, and of a shot with a lot of spin.
 const HOT = () => '#ffc46b', SPINNING = () => '#a8ecff', MUCH_SPIN = 8;
+const COSMIC = ['#ffd23c', '#ff5fa2', '#46d3ff', '#b6f04a'];
 const CHALK = () => '#ffffff';
 const DOTS = 9, DOTS_A_STEP = 3; // so close that they join up
 const BRUSH = 7, SHAKE = 24; // how closely over the net a ball makes it shake, and for how many steps
@@ -114,7 +116,8 @@ export function create_effects(t, court, played, cast, light) {
       if (smash && t.rally_cnt > 1) jolt = JOLT; // not a serve, which is struck in the same way
       const { motion } = players[side], saved = !smash && motion?.met && how_far(motion) > 0.5;
       burst(mcSpark, mcBall, smash ? 160 : saved ? 65 : 100);
-      mcTrail.tint = smash ? HOT : mcBall.spin >= MUCH_SPIN ? SPINNING : null;
+      const cosmic = isEntitled('custom_ball_trails') && t.rally_cnt >= 5 ? () => COSMIC[t.rally_cnt % COSMIC.length] : null;
+      mcTrail.tint = smash ? HOT : cosmic ?? (mcBall.spin >= MUCH_SPIN ? SPINNING : null);
     },
     expected() { saw = SEEN; },
     bounced() {
