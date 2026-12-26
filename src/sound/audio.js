@@ -91,9 +91,11 @@ export function create_audio(sounds, load) {
     fans.gain.setTargetAtTime(now, context.currentTime, 0.35);
   }
 
-  // The music made in code: groove, heart or '' for none, and a fanfare over what plays.
+  // The music made in code: groove, heart or '' for none and a fanfare over what plays.
   const band = create_band(context, music);
   let tune = '';
+  let muted = false;
+  let lastVolumes = { music: 10, sound: 10 };
   function mood(name) {
     tune = name;
     if (unlocked) band.mood(name);
@@ -126,14 +128,24 @@ export function create_audio(sounds, load) {
     else if (unlocked) context.resume();
   });
 
+  function apply_gains() {
+    music.gain.value = muted ? 0 : loudness(lastVolumes.music);
+    effects.gain.value = muted ? 0 : loudness(lastVolumes.sound);
+  }
+
   function set_volumes(settings) {
-    music.gain.value = loudness(settings.music);
-    effects.gain.value = loudness(settings.sound);
+    lastVolumes = { music: settings.music, sound: settings.sound };
+    apply_gains();
+  }
+
+  function set_muted(flag) {
+    muted = Boolean(flag);
+    apply_gains();
   }
 
   // The title's music comes first, for it is needed at once.
   const ids = Object.keys(sounds), title = ids.find((id) => sounds[id].music);
   fetch_sound(title).then(() => ids.filter((id) => id !== title).forEach(fetch_sound));
 
-  return { running: () => context.state === 'running', play, murmur, mood, fanfare, unlock, set_volumes };
+  return { running: () => context.state === 'running', play, murmur, mood, fanfare, unlock, set_volumes, set_muted, is_muted: () => muted };
 }

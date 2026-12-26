@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { create_bus, Events } from '../src/events.js';
 import { create_spectacle, SPECTACLE } from '../src/match/spectacle.js';
+import { create_touch_controls, detect_touch_device, joystick_directions } from '../src/touch.js';
+import { DOWN, LEFT, RIGHT, SPACE, UP } from '../src/keys.js';
 import { SMASH } from '../src/match/physics.js';
 import { RESULT_MISS } from '../src/match/states.js';
 import { fake_canvas } from './canvas.mjs';
@@ -90,4 +92,58 @@ test('spectacle triggers opening hook, smash, ace, line-clip, and caps particles
   quiet.new_point();
   quiet.struck({ side: 0, speed: 45 });
   assert.equal(tQuiet.spectacle_state().particles, 0);
+});
+
+test('only a finger as the main pointer shows the touch controls from the start', () => {
+  const laptop = { matchMedia: () => ({ matches: false }), ontouchstart: null, navigator: { maxTouchPoints: 10 } };
+  assert.equal(detect_touch_device(laptop), false);
+  assert.equal(detect_touch_device({ matchMedia: () => ({ matches: true }) }), true);
+});
+
+test('touch joystick handles deadzone, 8-way vectors, multi-touch independence, and releaseAll', () => {
+  assert.deepEqual([...joystick_directions(5, 5)], []);
+  assert.deepEqual([...joystick_directions(30, 0)], [RIGHT]);
+  assert.deepEqual([...joystick_directions(-30, 0)], [LEFT]);
+  assert.deepEqual([...joystick_directions(0, -30)], [UP]);
+  assert.deepEqual([...joystick_directions(0, 30)], [DOWN]);
+  assert.deepEqual([...joystick_directions(30, -28)].sort(), [RIGHT, UP].sort());
+
+  const makeEl = () => {
+    const map = {};
+    const cls = new Set();
+    return {
+      hidden: true,
+      textContent: '',
+      style: {},
+      classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c), toggle: (c, v) => (v ? cls.add(c) : cls.delete(c)), has: (c) => cls.has(c) },
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 120, height: 120 }),
+      addEventListener: (k, fn) => { map[k] = fn; },
+      removeEventListener: (k) => { delete map[k]; },
+      fire: (k, ev) => map[k]?.(ev),
+    };
+  };
+  const log = [];
+  const container = makeEl(), stick = makeEl(), knob = makeEl(), action = makeEl();
+  const touch = create_touch_controls({
+    container, stick, knob, action,
+    onPress: (c) => log.push(`+${c}`),
+    onRelease: (c) => log.push(`-${c}`),
+    isReady: () => true,
+    getActionLabel: () => 'SERVE',
+  });
+  touch.enable();
+  touch.sync(true);
+  assert.equal(container.hidden, false);
+  assert.equal(action.textContent, 'SERVE');
+  assert.ok(action.classList.has('ready'));
+
+  const noop = () => {};
+  stick.fire('pointerdown', { pointerId: 1, clientX: 95, clientY: 60, preventDefault: noop, stopPropagation: noop });
+  action.fire('pointerdown', { pointerId: 2, preventDefault: noop, stopPropagation: noop });
+  assert.deepEqual(log, [`+${RIGHT}`, `+${SPACE}`]);
+  action.fire('pointerup', { pointerId: 2, preventDefault: noop });
+  assert.deepEqual(log.slice(-1), [`-${SPACE}`]);
+  touch.releaseAll();
+  assert.deepEqual(log.slice(-1), [`-${RIGHT}`]);
+  touch.dispose();
 });

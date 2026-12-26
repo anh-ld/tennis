@@ -8,7 +8,7 @@ const game = JSON.parse(readFileSync(new URL('../assets/game.json', import.meta.
 // The page, as far as src/main.js needs it. on holds its listeners, and log what reaches the game.
 const on = {}, frames = [], log = [], said = [], saved = [];
 const element = (name) => ({ style: {}, hidden: true, blur() {}, getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }), addEventListener: (event, listener) => { on[`${name} ${event}`] = listener; } });
-const NAMES = { canvas: 'canvas', '[role=alert]': 'p', '#leave': 'leave', '#skip': 'skip', '#fullscreen': 'fullscreen', '#info': 'info', '#about': 'about', '#start': 'start', '#pause': 'pause' };
+const NAMES = { canvas: 'canvas', '[role=alert]': 'p', '#leave': 'leave', '#skip': 'skip', '#fullscreen': 'fullscreen', '#info': 'info', '#about': 'about', '#start': 'start', '#pause': 'pause', '#touch-controls': 'touch', '#touch-stick': 'stick', '#touch-knob': 'knob', '#touch-hit': 'hit' };
 const elements = Object.fromEntries(Object.entries(NAMES).map(([selector, name]) => [selector, element(name)]));
 const problem = elements['[role=alert]'], leave = elements['#leave'];
 let broken = false, movie;
@@ -18,7 +18,7 @@ const page = {
   fetch: async () => ({ ok: true, json: async () => game, arrayBuffer: async () => new ArrayBuffer(0) }),
   addEventListener: (event, listener) => { on[event] = listener; }, requestAnimationFrame: (frame) => frames.push(frame),
   setTimeout() {}, // which starts the sound
-  speechSynthesis: { getVoices: () => [{ localService: true, lang: 'en-GB', name: 'Daniel' }], speak: ({ text }) => said.push(text), cancel() {} }, SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } },
+  speechSynthesis: { getVoices: () => [{ localService: true, lang: 'en-GB', name: 'Daniel' }], speak: ({ text }) => said.push(text), cancel() { said.push('stop'); } }, SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } },
 };
 const methods = { key_down: (code) => log.push(`+${code}`), key_up: (code) => log.push(`-${code}`), draw() { movie = this; if (broken) throw new Error('no picture'); log.push('draw'); } };
 const swap = (target, parts) => {
@@ -139,9 +139,16 @@ test('the tips slow the match, stop it until their key is pressed, and can be sk
   on.keyup(key('Space'));
   assert.deepEqual(pressed, [32]);
   assert.equal(log.filter((it) => it === '+32').length, 1, 'a held key counts once');
-  for (let i = 0; i < 3; i++) picture();
-  const seen = log.filter((it) => it !== 'draw');
-  assert.ok(seen.indexOf('step') < seen.indexOf('-32'), `a quick tap lasts until a step: ${seen}`);
+  const lasts = (what) => {
+    for (let i = 0; i < 3; i++) picture();
+    const seen = log.splice(0).filter((it) => it !== 'draw');
+    assert.ok(seen.includes('+32') && seen.includes('step') && seen.indexOf('step') < seen.indexOf('-32'), `${what} lasts until a step: ${seen}`);
+  };
+  lasts('a quick tap');
+  const finger = { pointerId: 1, preventDefault() {}, stopPropagation() {} };
+  on['hit pointerdown'](finger);
+  on['hit pointerup'](finger);
+  lasts('a quick touch');
   on['skip click']();
   const full = count();
   assert.ok(full >= 59 && full <= 61, `${full} steps in two seconds`);
@@ -159,10 +166,25 @@ test('settings and career are saved when they change', () => {
 test('the first visit saves the settings, so that tips stay on after a first match', () => { assert.deepEqual(first_saved, ['tennis-settings']); });
 
 test('the umpire is silent when switched off', () => {
+  said.length = 0;
   movie.app.on_say('Out');
   movie.app.settings.umpire = false;
   movie.app.on_say('Fault');
   movie.app.settings.umpire = true;
+  assert.deepEqual(said, ['Out']);
+});
+
+test('M silences the umpire at once and once per press, and a call to stop still gets through', () => {
+  said.length = saved.length = 0;
+  on.keydown(key('KeyM', { key: 'm' }));
+  on.keydown(key('KeyM', { key: 'm', repeat: true }));
+  assert.deepEqual([said.splice(0), saved], [['stop'], ['tennis-muted']]);
+  movie.app.on_say('Out');
+  assert.deepEqual(said, []);
+  movie.app.on_say('');
+  assert.deepEqual(said.splice(0), ['stop']);
+  on.keydown(key('KeyM', { key: 'm' }));
+  movie.app.on_say('Out');
   assert.deepEqual(said, ['Out']);
 });
 

@@ -28,6 +28,33 @@ function start_match(t, { app }, fixture) {
   const picture = create_picture(t, app, fixture, played);
   t.replay_takes_space = picture.takes_space;
   listeners.push(create_record(t), create_sounds(t, app, fixture), ...picture.parts);
+  t.snapshot = () => ({
+    court: court?.name ?? '',
+    surface: court?.surface ?? '',
+    weather: weather?.kind ?? null,
+    names: [...(t.pname ?? [])],
+    games: [...(t.gpoint ?? [0, 0])],
+    point: [...(t.point ?? [0, 0])],
+    server: t.server ?? 0,
+    rally: t.rally_cnt ?? 0,
+    longest: t.record?.longest ?? 0,
+    serveSpeed: t.record?.serve || null,
+    result: t.play_result ?? 0,
+    betweenGames: Boolean(t.between_games),
+    matchWinner: t.match_winner ?? -1,
+    ball: {
+      x: Math.round(t.mcBall?.vx ?? 0),
+      y: Math.round(t.mcBall?.vy ?? 0),
+      h: Math.round(t.mcBall?.vh ?? 0),
+      visible: Boolean(t.mcBall?._visible),
+    },
+    players: [t.mcPlayer0, t.mcPlayer1].map((mc) => ({
+      x: Math.round(mc?.vx ?? 0),
+      y: Math.round(mc?.vy ?? 0),
+      stat: mc?.stat ?? 0,
+    })),
+    spectacle: t.spectacle_state?.() ?? null,
+  });
   rules.start();
   t.onUnload = () => tell('left');
 }
