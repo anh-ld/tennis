@@ -14,7 +14,8 @@ const try_shot = (x, y, pace) => {
   return { vx, vy, vh, down: 0, spin: 6, kick: 1, ax: (x - vx) / steps, ay: (y - vy) / steps, up: ((steps * (steps - 1) * 0.8) / 2 - vh) / steps };
 };
 const you = (change) => ({ vx: 0, vy: 380, moving: 0, foot: 7.5, weak: 0, ...change });
-const shots = (mind, setup, n = 200) => Array.from({ length: n }, () => mind.aim({ spread: 0.8, try_shot, ...setup }));
+const me = (change) => ({ vx: 0, vy: -360, foot: 7.5, ...change });
+const shots = (mind, setup, n = 200) => Array.from({ length: n }, () => mind.aim({ me: me(), spread: 0.8, try_shot, ...setup }));
 const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
 
 test('it hits into the open court', () => {
@@ -26,6 +27,39 @@ test('it goes for your weaker side, most of all with a style for it', () => {
   const x = (style, weak) => mean(shots(brain('normal', style), { you: you({ weak }) }).map((shot) => shot.x));
   assert.ok(x({}, -1) < x({}, 1));
   assert.ok(x({ backhand: 1 }, -1) < x({}, -1));
+});
+
+test('normal and hard look one shot ahead, by their own speed, and easy does not', () => {
+  const picks = (opponent, foot) => shots(brain(opponent), { you: you(), me: me({ vx: 150, foot }) }).map(({ x, y }) => [x, y]);
+  assert.deepEqual(picks('easy', 3), picks('easy', 9));
+  for (const opponent of ['normal', 'hard']) assert.notDeepEqual(picks(opponent, 3), picks(opponent, 9), opponent);
+  // The same shot is worth less to a slow player, who cannot get to your answer.
+  const values = (foot) => new Map(shots(brain('hard'), { you: you(), me: me({ vx: 150, foot }) }, 600).map(({ kind, take, value }) => [`${kind} ${take.vx} ${take.vy}`, value]));
+  const [slow, fast] = [values(3), values(9)], both = [...slow.keys()].filter((key) => fast.has(key));
+  assert.ok(both.length > 5 && both.every((key) => slow.get(key) <= fast.get(key)) && both.some((key) => slow.get(key) < fast.get(key) - 0.05));
+});
+
+test('it aims inside the lines in trouble, and only normal goes for them when it is far ahead', () => {
+  const near_lines = (opponent, bold) => shots(brain(opponent), { you: you(), bold }, 400).filter(({ x }) => Math.abs(x) > 130).length;
+  const [easy, normal, hard] = ['easy', 'normal', 'hard'].map((opponent) => [-1, 0, 1].map((bold) => near_lines(opponent, bold)));
+  assert.ok(easy[0] === easy[1] && easy[1] === easy[2], `${easy}`);
+  assert.ok(normal[0] < normal[1] && normal[1] < normal[2], `${normal}`);
+  assert.ok(hard[0] < hard[1] && hard[1] === hard[2], `${hard}`);
+});
+
+test('it passes you at the net, and on your way there once you have come in often', () => {
+  const past = (opponent, vy, seen) => {
+    const mind = brain(opponent);
+    for (let i = 0; i < 8; i++) mind.watch(you({ vy: seen }), 0);
+    return share(shots(mind, { you: you({ vy }) }, 300), ({ kind, take }) => !kind && Math.abs(take.vx) > 100);
+  };
+  for (const opponent of ['normal', 'hard']) {
+    assert.ok(past(opponent, 150, 380) > past('easy', 150, 380) + 0.3, `${opponent} at the net`);
+  }
+  // Hard nearly always hits past you from there anyway.
+  assert.ok(past('normal', 380, 150) > past('normal', 380, 380) + 0.08);
+  assert.ok(past('hard', 380, 150) >= past('hard', 380, 380));
+  assert.equal(past('easy', 380, 150), past('easy', 380, 380));
 });
 
 test('it plays drop shots when you stand far back, and lobs when you are at the net', () => {
@@ -69,14 +103,13 @@ test('its serves stay mixed: no third of the box gets nearly all or nearly none'
 
 test('it runs to where the ball can be hit, and sees a ball that lands out', () => {
   const mind = brain();
-  const me = { vx: 0, vy: -370 };
   const from_you = (x, y) => {
     const steps = Math.hypot(x, y - 360) / 23;
     return { vx: 0, vy: 360, vh: 40, down: 0, spin: 6, kick: 1, ax: x / steps, ay: (y - 360) / steps, up: ((steps * (steps - 1) * 0.8) / 2 - 40) / steps };
   };
-  const wide = mind.chase({ ball: from_you(120, -300), me, foot: 7, reach: 50, fore: -1 });
+  const wide = mind.chase({ ball: from_you(120, -300), me: me({ vy: -370 }), foot: 7, reach: 50, fore: -1 });
   assert.ok(wide.x > 60 && wide.y < -300, JSON.stringify(wide));
-  const out = mind.chase({ ball: from_you(0, -400), me, foot: 7, reach: 50, fore: -1 });
+  const out = mind.chase({ ball: from_you(0, -400), me: me({ vy: -370 }), foot: 7, reach: 50, fore: -1 });
   assert.ok(out.landing.vy < -380);
 });
 
@@ -115,7 +148,7 @@ test('a plan is two shots in a row, and it changes when it keeps losing', () => 
     const mind = brain('normal', STYLES.MURRAY);
     for (let i = 0; i < losses; i++) mind.learn(false);
     for (let i = 0; i < 600; i++) {
-      const setup = { you: you(), stroke: 'back', from: 100, spread: 0.1, try_shot };
+      const setup = { you: you(), me: me(), stroke: 'back', from: 100, spread: 0.1, try_shot };
       if (mind.aim(setup).kind !== 'slice') continue;
       slices++;
       const next = mind.aim(setup);

@@ -2,7 +2,7 @@
 // see and runs and hits by the same rules as you. Its strength is choosing well. src/match/rules.js carries the choices out.
 import { TOUR } from '../styles.js';
 import { clamp } from '../util.js';
-import { COURT_H, COURT_W, flight, HIT_Z, NEUTRAL, SWING, target_area } from './physics.js';
+import { COURT_H, COURT_W, flight, HIT_Z, launch, NEUTRAL, SWING, target_area } from './physics.js';
 
 const ARM = 50; // how far to the side a player reaches
 
@@ -10,10 +10,13 @@ const ARM = 50; // how far to the side a player reaches
 // serve_blur: the same for serves, which would otherwise all be aces. edge: how near the side lines it aims.
 // reads: how much it uses your habits. errors: how much being stretched, rushed or tired costs its aim.
 // guess: the reaction it expects of you, in steps. A lower one makes it look for better shots.
+// looks_ahead: how much it minds what you can do with its shot. plays_score: how safe it plays in trouble.
+// shows_off: how much it goes for the lines with points to spare. That loses points, so the strongest does not.
+// passing: how much it hits past you at the net, and expects you there.
 export const STRENGTHS = {
-  easy: { react: 10.5, blur: 0.16, serve_blur: 1.3, edge: 0.23, reads: 0.78, errors: 0.98, guess: 7.5 },
-  normal: { react: 8.25, blur: 0.12, serve_blur: 1.05, edge: 0.21, reads: 0.96, errors: 0.9, guess: 7 },
-  hard: { react: 6, blur: 0.07, serve_blur: 0.7, edge: 0.18, reads: 1, errors: 0.7, guess: 7 },
+  easy: { react: 10.5, blur: 0.16, serve_blur: 1.3, edge: 0.23, reads: 0.78, errors: 0.98, guess: 7.5, looks_ahead: 0, plays_score: 0, shows_off: 0, passing: 0 },
+  normal: { react: 8.25, blur: 0.12, serve_blur: 1.05, edge: 0.21, reads: 0.96, errors: 0.9, guess: 7, looks_ahead: 0.6, plays_score: 0.6, shows_off: 0.6, passing: 0.5 },
+  hard: { react: 6, blur: 0.035, serve_blur: 0.7, edge: 0.18, reads: 1, errors: 0.7, guess: 7, looks_ahead: 1, plays_score: 1, shows_off: 0, passing: 1 },
 };
 
 // The easiest place for a player to take the ball, and how many steps they have to spare there (below 0: too late).
@@ -41,6 +44,8 @@ const share_in = (x, half, low, high) => clamp((Math.min(high, x + half) - Math.
 // Real players differ too little to notice in a short match, so these make more of it.
 const DROPS = 2.5, LOBS = 10, SLICES = 1.2, LINES = 2;
 const PLANNED = 5; // how much likelier a shot is when it is the next step of a plan
+const AT_NET = 230; // nearer than this you are at the net
+const PASS = 12; // how much likelier it then hits past you than at you, and how much less likely it plays a drop shot
 const LOSING = 3; // points lost in a row, more or less, before it changes the plan
 const NERVE = 0.05, SHAKY = 0.2; // what a percent more or less on break points and in double faults does to the aim
 
@@ -65,13 +70,14 @@ const KEEPS = 0.7; // how much of what it knew about you is left at the next mat
 
 // memory is what memory() gave at the end of the last match against you.
 export function create_brain({ opponent, style = {}, court, random, memory }) {
-  const { react, blur, serve_blur, edge, reads, errors, guess } = STRENGTHS[opponent];
+  const { react, blur, serve_blur, edge, reads, errors, guess, looks_ahead, plays_score, shows_off, passing } = STRENGTHS[opponent];
   const { net = 12, backhand = 0, risk = 0, drop = 1.3, heavy = 0, slice = 0, lob = 1.3, wall = 0, first, second, faults = 0, pressure = [0, 0], plans = [] } = { ...style, ...style[court.surface] };
   // How often you hit left, middle or right: from each third of the court, and on serve from each side.
   const habits = Array.from({ length: 5 }, (_, from) => (memory?.[from] ?? FRESH).map((n) => 1 + (n - 1) * KEEPS));
   // Points won and played after its shots to each third of your court.
   const results = Array.from({ length: 3 }, () => ({ won: 1, played: 2 }));
   let last = null; // its last shot
+  let rushes = 0; // how often you hit from near the net, from 0 to 1
   let plan = 0, losing = 0;
   const deep = () => plans[plan]?.[2] ?? style.deep ?? 0;
   const next_step = () => (last && plans[plan] && AFTER[plans[plan][0]](last) ? plans[plan][1] : null);
@@ -85,6 +91,7 @@ export function create_brain({ opponent, style = {}, court, random, memory }) {
 
   // You hit to x. Older shots count for less, so a change of plan is noticed. Returns whether it saw that coming.
   function watch(you, x, serve_pos = 0) {
+    if (!serve_pos) rushes += ((you.vy < AT_NET ? 1 : 0) - rushes) * 0.2;
     const from = place(you, serve_pos);
     const to = third(serve_pos ? (x + Math.sign(serve_pos) * COURT_W / 2) * 2 : x);
     const expected = chances(from)[to] > 0.5;
@@ -98,15 +105,25 @@ export function create_brain({ opponent, style = {}, court, random, memory }) {
   // Being stretched, rushed or tired widens its shots. This is how you make it miss.
   const strain = ({ stretch, late, tired }) => 1 + errors * (0.5 * stretch + 0.4 * late + 0.6 * tired);
 
+  // How likely your best answer from there is to beat it, from 0 to 1: a plain shot to its left, middle or right.
+  function threat({ vx, vy }, me) {
+    const ball = { vx, vy, vh: 38, down: 0, spin: 7, kick: 1 };
+    return Math.max(...[-150, 0, 150].map((x) => {
+      const path = flight({ ...ball, ...launch(ball, x, -300, { side: 0, max_speed: 23, factor: 1, wind: court.wind }) }, court);
+      return sigmoid(-best_take(path, { ...me, react: 3, toward: -1 }).spare / 3);
+    }));
+  }
+
   // Picks a shot by its chance to win the point, times how often this player goes for it. try_shot(x, y, pace, kick) gives the ball as that shot would leave.
   // you: { vx, vy, moving (-1, 0, 1), foot, weak (-1 or 1: the side of your weaker stroke, or 0) }
-  // from is where it hits the ball, across, and stroke is 'fore' or 'back'. stretched: it has little time.
-  function aim({ you, spread, serve_pos = 0, second_serve = false, volleying = false, stretched = false, from = 0, stroke = 'fore', try_shot }) {
+  // me: { vx, vy, foot }, itself. bold is what the score asks for, from -1 (no risks) to 1. from is where it hits the ball, across, and stroke is 'fore' or 'back'. stretched: it has little time.
+  function aim({ you, me, bold = 0, spread, serve_pos = 0, second_serve = false, volleying = false, stretched = false, from = 0, stroke = 'fore', try_shot }) {
     const serve = !!serve_pos;
     const [x1, x2, near, depth] = target_area(serve, serve_pos, 1);
     // A shot lands evenly within a third of the target area around its aim, times the spread, as yours do.
     const half_x = ((x2 - x1) / 6) * spread, half_y = ((depth - near) / 6) * spread;
-    const parts = serve ? [1 / 6, 1 / 2, 5 / 6] : [edge, 0.25, 0.4, 0.5, 0.6, 0.75, 1 - edge];
+    const daring = bold * (bold > 0 ? shows_off : plays_score), line = edge * (1 - 0.4 * daring); // nearer the lines when it is ahead, and further inside in trouble
+    const parts = serve ? [1 / 6, 1 / 2, 5 / 6] : [line, 0.25, 0.4, 0.5, 0.6, 0.75, 1 - line];
     const xs = parts.map((part) => x1 + (x2 - x1) * part);
     const deep = serve ? [7, 9, 11].map((part) => (depth * part) / 12) : [200, 260, 300, 320];
     const ideas = xs.flatMap((x) => deep.map((y) => ({ x, y, pace: 1 })));
@@ -117,7 +134,7 @@ export function create_brain({ opponent, style = {}, court, random, memory }) {
         if (heavy && stroke === 'fore') ideas.push({ x, y: 280, pace: 0.95, kick: 1.3, kind: 'heavy' });
         if (slice && stroke === 'back') ideas.push({ x, y: 270, pace: 0.72, kick: 0.62, kind: 'slice' });
       }
-      if (you.vy < 230 || stretched) for (const x of [xs[1], xs[3], xs[5]]) ideas.push({ x, y: 310, pace: 0.5, kind: 'lob' });
+      if (you.vy < AT_NET || stretched) for (const x of [xs[1], xs[3], xs[5]]) ideas.push({ x, y: 310, pace: 0.5, kind: 'lob' });
     }
     for (const idea of ideas) {
       const { x, y, kind } = idea;
@@ -137,9 +154,14 @@ export function create_brain({ opponent, style = {}, court, random, memory }) {
       if (!kind && y >= 300) next += 0.12 * wall;
       if (kind === 'lob' && stretched) next += 0.2; // it buys the time to get back
       // The higher the risk, the less a miss counts.
-      const missing = second_serve ? 1 : serve ? 0.25 : 1 - 0.4 * risk;
+      const missing = second_serve ? 1 : (serve ? 0.25 : 1 - 0.4 * risk) * (1 - 0.4 * daring);
       idea.value = (wins + (1 - wins) * next) * (1 - (1 - lands) * missing);
       Object.assign(idea, { take, pressing: wins + 0.5 * hurried + 0.3 * pulled });
+    }
+    // One shot further: a shot that you can answer well is worth less, and one that you can only return weakly is worth more.
+    if (!serve && looks_ahead) for (const idea of ideas) {
+      const control = clamp((idea.take.spare + 2) / 10, 0, 1); // how freely you hit it
+      idea.value += looks_ahead * clamp((0.35 - threat(idea.take, me) * control) * 0.28, -0.22, 0.12);
     }
     // Picks at random. The better a shot and the more this player likes it, the more likely it is.
     const shares = { drop: DROPS * drop / 100, slice: SLICES * slice / 100, heavy: heavy / 100, lob: LOBS * lob / 100 };
@@ -148,11 +170,17 @@ export function create_brain({ opponent, style = {}, court, random, memory }) {
     const across = -Math.sign(from) || 1;
     const zones = serve && (second_serve ? second : first)?.[serve_pos > 0 ? 0 : 1];
     const then = !serve && THEN[next_step()];
+    // At the net it passes you, and also on your way there once it has seen you come in often.
+    const passes = serve ? 0 : passing * (you.vy < AT_NET ? 1 : rushes);
+    const past = ({ kind, take }) => {
+      if (kind === 'drop') return 1 / (1 + (PASS - 1) * passes);
+      return !kind && Math.abs(take.vx - you.vx) > 100 ? 1 + (PASS - 1) * passes : 1;
+    };
     const taste = (idea) => {
       if (serve) return zones ? zones[2 - Math.floor(Math.abs(idea.x) / 60)] / 100 : 1 / 3;
       const way = Math.abs(idea.x) < 30 ? 1 : idea.x * across > 0 ? 0 : 2;
       const likes = style[stroke] && !volleying ? (style[stroke][way] / TOUR[stroke][way]) ** LINES : 1;
-      return ((idea.kind ? shares[idea.kind] : rest) / count(idea.kind)) * likes * (then && then(idea, { you, across }) ? PLANNED : 1);
+      return ((idea.kind ? shares[idea.kind] : rest) / count(idea.kind)) * likes * (then && then(idea, { you, across }) ? PLANNED : 1) * past(idea);
     };
     const top = Math.max(...ideas.map((idea) => idea.value));
     const weights = ideas.map((idea) => taste(idea) * Math.exp((idea.value - top) / (serve ? serve_blur : blur)));

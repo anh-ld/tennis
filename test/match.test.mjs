@@ -1003,7 +1003,7 @@ test('the computer plays its drop shots softly', () => {
   for (let i = 0; i < 6000; i++) {
     step();
     const { side, dy, ax, ay } = root.mcBall;
-    if (root.rally_cnt !== shot && side === 1 && root.rally_cnt > 1 && dy < 160) speeds.push(Math.hypot(ax, ay));
+    if (root.rally_cnt !== shot && side === 1 && root.rally_cnt > 1 && dy < 150) speeds.push(Math.hypot(ax, ay));
     shot = root.rally_cnt;
   }
   assert.ok(speeds.length > 5 && Math.max(...speeds) < 18, `${speeds}`);

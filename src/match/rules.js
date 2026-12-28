@@ -400,6 +400,13 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
     start_move_ball(x, y, 1, pace, kick);
   }
 
+  // Safe when it is behind, most of all when you need one point for the game, and brave when it has points to spare for its own.
+  function boldness() {
+    const ahead = t.point[1] - t.point[0];
+    if (game_point(t.point, 0)) return -1;
+    return game_point(t.point, 1) && ahead > 1 ? 1 : Math.min(0, ahead / 3);
+  }
+
   // What it picks a shot by, with the ball where it hits it.
   function choice(ball) {
     const mc = players[1];
@@ -411,6 +418,8 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
     });
     return {
       you: { vx: you.vx, vy: you.vy, moving: running, foot: run_speed(0), weak: you.forehand > you.backhand ? -you.hand : you.hand },
+      me: { vx: mc.vx, vy: mc.vy, foot: run_speed(1) },
+      bold: boldness(),
       spread: spread_of(1) * strain * (break_point() ? brain.nerve(t.server === 1) : 1),
       serve_pos: serve ? t.serve_pos : 0,
       second_serve: t.fault_cnt > 0,
