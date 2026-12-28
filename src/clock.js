@@ -40,16 +40,30 @@ export function create_thinner() {
 const WATCHED = 60; // pictures looked at together
 const HEAVY = 12; // ms to draw one, of the 16.7 there are at 60 a second
 
-// Returns a function that takes how many ms each picture took, and says once when most of them take too long for this device.
-export function create_watch(on_slow) {
-  let seen = 0, heavy = 0, done = false;
-  return (ms) => {
-    if (done) return;
-    seen++;
-    if (ms > HEAVY) heavy++;
-    if (seen < WATCHED) return;
-    done = heavy > WATCHED / 2;
-    seen = heavy = 0;
-    if (done) on_slow();
+// Adaptive watcher for 120+ Hz displays:
+// Tier 1 disables WebGL antialiasing if >50% of 60 frames exceed 72% of the frame interval.
+// Tier 2 caps rendering to ~60 Hz (on_cap_60) only if a high-refresh screen still misses budget after Tier 1.
+// The interval is the shortest that was usual so far, as a screen that misses pictures looks like a slower one.
+export function create_adaptive_watch({ on_antialias_off, on_cap_60 }) {
+  let tier = 0, screen = 16.67, draws = [], gaps = [];
+  return (drawMs, frameDt) => {
+    if (tier >= 2) return;
+    draws.push(drawMs);
+    if (frameDt > 0) gaps.push(frameDt);
+    if (draws.length < WATCHED) return;
+    screen = Math.min(screen, gaps.sort((a, b) => a - b)[Math.floor(gaps.length / 4)] ?? screen);
+    const budget = Math.min(HEAVY, Math.max(5.5, screen * 0.72));
+    const slow = draws.filter((ms) => ms > budget).length > WATCHED / 2;
+    [draws, gaps] = [[], []];
+    if (!slow) return;
+    if (tier === 0) {
+      tier = 1;
+      on_antialias_off?.();
+    } else if (tier === 1 && screen < 11) {
+      tier = 2;
+      on_cap_60?.();
+    } else {
+      tier = 2;
+    }
   };
 }

@@ -1,5 +1,5 @@
 import { load_career, save_career } from './career.js';
-import { create_clock, create_thinner, create_watch } from './clock.js';
+import { create_adaptive_watch, create_clock, create_thinner } from './clock.js';
 import { create_bus, Events } from './events.js';
 import { draw_faster } from './figure/shapes3d.js';
 import { create_game } from './game.js';
@@ -290,7 +290,9 @@ console.info(`   .-""-.
    \`-..-'`);
 
 game.step(); // the original's first frame is empty
-const clock = create_clock(), watch = create_watch(draw_faster), wanted = create_thinner();
+const clock = create_clock(), wanted = create_thinner();
+let capped = false, last_frame = 0; // capped: a fast screen gets 60 pictures a second, as the device cannot do more
+const watch = create_adaptive_watch({ on_antialias_off: draw_faster, on_cap_60: () => { capped = true; } });
 const pace = () => game.tips()?.pace() ?? 1;
 let stale = true; // a step has not been drawn yet
 function sync_overlays() {
@@ -301,6 +303,8 @@ function sync_overlays() {
 }
 function frame(now) {
   requestAnimationFrame(frame); // first, so that one bad picture does not end the game
+  const gap = last_frame && now - last_frame;
+  last_frame = now;
   const still = reading || !pause.hidden;
   const due = clock(now, pace()), steps = still ? 0 : due;
   for (let i = 0; i < steps && pace(); i++) {
@@ -311,14 +315,14 @@ function frame(now) {
   skip.hidden = !game.tips();
   sync_overlays();
   const slow = pace() < 1; // so few steps a second would jerk
-  const smooth = settings.smooth || slow, draws = wanted(now);
+  const smooth = settings.smooth || slow, draws = !capped || wanted(now);
   if (steps) stale = true;
   if (resized || (smooth ? draws && (stale || (!still && pace())) : stale)) {
     resized = stale = false;
     const began = performance.now();
     try {
       game.draw(ctx, stage.scale, stage.x, stage.y, smooth ? clock.part() : 1);
-      if (smooth) watch(performance.now() - began);
+      if (smooth) watch(performance.now() - began, gap);
       problem.hidden = true;
     } catch (error) {
       if (problem.hidden) console.error(error);
