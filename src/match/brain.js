@@ -8,15 +8,17 @@ const ARM = 50; // how far to the side a player reaches
 
 // react: steps before it runs to your shot. blur: how loosely it picks between good and bad ideas.
 // serve_blur: the same for serves, which would otherwise all be aces. edge: how near the side lines it aims.
+// flair: how much it leans on what sets its player apart. The sharper the choice, the more it needs, or they all play alike.
+// steady: how far its shots stray, so that the strongest can afford its style.
 // reads: how much it uses your habits. errors: how much being stretched, rushed or tired costs its aim.
 // guess: the reaction it expects of you, in steps. A lower one makes it look for better shots.
 // looks_ahead: how much it minds what you can do with its shot. plays_score: how safe it plays in trouble.
 // shows_off: how much it goes for the lines with points to spare. That loses points, so the strongest does not.
 // passing: how much it hits past you at the net, and expects you there.
 export const STRENGTHS = {
-  easy: { react: 10.5, blur: 0.16, serve_blur: 1.3, edge: 0.23, reads: 0.78, errors: 0.98, guess: 7.5, looks_ahead: 0, plays_score: 0, shows_off: 0, passing: 0 },
-  normal: { react: 8.25, blur: 0.12, serve_blur: 1.05, edge: 0.21, reads: 0.96, errors: 0.9, guess: 7, looks_ahead: 0.6, plays_score: 0.6, shows_off: 0.6, passing: 0.5 },
-  hard: { react: 6, blur: 0.035, serve_blur: 0.7, edge: 0.18, reads: 1, errors: 0.7, guess: 7, looks_ahead: 1, plays_score: 1, shows_off: 0, passing: 1 },
+  easy: { react: 8.8, blur: 0.16, flair: 1.8, steady: 0.8, serve_blur: 1.3, edge: 0.23, reads: 0.78, errors: 0.98, guess: 7.5, looks_ahead: 0, plays_score: 0, shows_off: 0, passing: 0 },
+  normal: { react: 6.5, blur: 0.08, flair: 2, steady: 0.75, serve_blur: 1.05, edge: 0.21, reads: 0.96, errors: 0.9, guess: 7, looks_ahead: 0.6, plays_score: 0.6, shows_off: 0.6, passing: 0.5 },
+  hard: { react: 5, blur: 0.035, flair: 3, steady: 0.7, serve_blur: 0.7, edge: 0.18, reads: 1, errors: 0.7, guess: 7, looks_ahead: 1, plays_score: 1, shows_off: 0, passing: 1 },
 };
 
 // The easiest place for a player to take the ball, and how many steps they have to spare there (below 0: too late).
@@ -65,12 +67,14 @@ const THEN = {
   net: () => false, // attack() does it
 };
 
+const DEPTH = 110; // how much further back a player with deep 1 waits
+const USUAL = { drop: 1.3, slice: 15, lob: 1.3 }; // the average player's, in percent
 const FRESH = [1, 1, 1];
 const KEEPS = 0.7; // how much of what it knew about you is left at the next match
 
 // memory is what memory() gave at the end of the last match against you.
 export function create_brain({ opponent, style = {}, court, random, memory }) {
-  const { react, blur, serve_blur, edge, reads, errors, guess, looks_ahead, plays_score, shows_off, passing } = STRENGTHS[opponent];
+  const { react, blur, flair, steady, serve_blur, edge, reads, errors, guess, looks_ahead, plays_score, shows_off, passing } = STRENGTHS[opponent];
   const { net = 12, backhand = 0, risk = 0, drop = 1.3, heavy = 0, slice = 0, lob = 1.3, wall = 0, first, second, faults = 0, pressure = [0, 0], plans = [] } = { ...style, ...style[court.surface] };
   // How often you hit left, middle or right: from each third of the court, and on serve from each side.
   const habits = Array.from({ length: 5 }, (_, from) => (memory?.[from] ?? FRESH).map((n) => 1 + (n - 1) * KEEPS));
@@ -121,8 +125,9 @@ export function create_brain({ opponent, style = {}, court, random, memory }) {
     const serve = !!serve_pos;
     const [x1, x2, near, depth] = target_area(serve, serve_pos, 1);
     // A shot lands evenly within a third of the target area around its aim, times the spread, as yours do.
-    const half_x = ((x2 - x1) / 6) * spread, half_y = ((depth - near) / 6) * spread;
-    const daring = bold * (bold > 0 ? shows_off : plays_score), line = edge * (1 - 0.4 * daring); // nearer the lines when it is ahead, and further inside in trouble
+    const off = spread * (serve ? 1 : steady), half_x = ((x2 - x1) / 6) * off, half_y = ((depth - near) / 6) * off;
+    const daring = bold * (bold > 0 ? shows_off : plays_score), 
+      line = edge * (1 - 0.4 * daring) * (1 + 0.5 * (0.5 - (style?.risk ?? 0.5))); // nearer the lines when it is ahead or likes risks, and further inside in trouble
     const parts = serve ? [1 / 6, 1 / 2, 5 / 6] : [line, 0.25, 0.4, 0.5, 0.6, 0.75, 1 - line];
     const xs = parts.map((part) => x1 + (x2 - x1) * part);
     const deep = serve ? [7, 9, 11].map((part) => (depth * part) / 12) : [200, 260, 300, 320];
@@ -180,7 +185,9 @@ export function create_brain({ opponent, style = {}, court, random, memory }) {
       if (serve) return zones ? zones[2 - Math.floor(Math.abs(idea.x) / 60)] / 100 : 1 / 3;
       const way = Math.abs(idea.x) < 30 ? 1 : idea.x * across > 0 ? 0 : 2;
       const likes = style[stroke] && !volleying ? (style[stroke][way] / TOUR[stroke][way]) ** LINES : 1;
-      return ((idea.kind ? shares[idea.kind] : rest) / count(idea.kind)) * likes * (then && then(idea, { you, across }) ? PLANNED : 1) * past(idea);
+      const more = idea.kind === 'heavy' ? 2 : Math.max(1, { drop, slice, lob }[idea.kind] / USUAL[idea.kind] || 1); // its special shots
+      const own = likes * (then && then(idea, { you, across }) ? PLANNED : 1);
+      return ((idea.kind ? shares[idea.kind] : rest) / count(idea.kind)) * own ** flair * more ** (2 * (flair - 1)) * past(idea);
     };
     const top = Math.max(...ideas.map((idea) => idea.value));
     const weights = ideas.map((idea) => taste(idea) * Math.exp((idea.value - top) / (serve ? serve_blur : blur)));
@@ -201,15 +208,15 @@ export function create_brain({ opponent, style = {}, court, random, memory }) {
 
   // Whether it comes in behind its last shot: a strong one, or the one its plan comes in behind.
   const attack = (net_skill) => !!last && last.kind !== 'lob' && last.kind !== 'drop'
-    && last.pressing + 0.05 * (net_skill - NEUTRAL) + 0.03 * (net - 12) + (next_step() === 'net' ? 0.35 : 0) > 1.12;
+    && last.pressing + 0.05 * (net_skill - NEUTRAL) + 0.06 * (net - 12) + (next_step() === 'net' ? 0.35 : 0) > 1.12;
 
   // How far behind the baseline it waits for your serve. It comes closer for a second one.
-  const return_depth = (second_serve) => 20 + 70 * deep() * (second_serve && deep() > 0 ? 0.3 : 1);
+  const return_depth = (second_serve) => 20 + DEPTH * deep() * (second_serve && deep() > 0 ? 0.3 : 1);
 
   // Where to wait for your next shot: the middle if that covers everything, or else nearer to where you like to hit.
   // shortcut: it never leans further than it must, because anyone who then aims the other way beats it easily.
   function stand({ you, foot, speed, at_net }) {
-    const y = at_net ? -150 : -COURT_H - 10 - 70 * deep();
+    const y = at_net ? -150 : -COURT_H - 10 - DEPTH * deep();
     const from = last?.take ?? you;
     const odds = chances(third(from.vx));
     // It counts on only 0.6 of its run, because arriving early beats just reaching the ball.

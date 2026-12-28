@@ -25,7 +25,7 @@ export const STYLES = {
     fore: [68, 15, 17], back: [50, 30, 21],
     drop: 0.9, slice: 17.6, lob: 0.9, net: 9.1, faults: -1.2, pressure: [0.7, 0.2],
     clay: { drop: 1.1, slice: 10.1 }, grass: { drop: 1.2, slice: 28.3 },
-    backhand: 1, risk: 0.2, deep: 0.4, heavy: 55,
+    backhand: 1, risk: 0.5, deep: 0.4, heavy: 55,
     plans: [['heavy', 'open'], ['heavy', 'line']],
   },
   DJOKOVIC: {
@@ -57,7 +57,7 @@ export const STYLES = {
     fore: [59, 25, 17], back: [65, 26, 9],
     drop: 1.6, slice: 5.9, lob: 1, net: 10, faults: 1.5, pressure: [0.5, 1.2],
     clay: { drop: 2.9, slice: 6 }, grass: { drop: 2.2, slice: 8.1 },
-    backhand: 0.4, risk: 0, deep: 1, wall: 1,
+    backhand: 0.4, risk: 0.3, deep: 1, wall: 1,
     plans: [['deep', 'middle'], ['deep', 'open', 0]],
   },
   ALCARAZ: {

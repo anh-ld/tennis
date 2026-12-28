@@ -172,6 +172,13 @@ test('break points shake some players and lift others', () => {
   assert.equal(brain().nerve(true), 1);
 });
 
+test('on hard they keep their own special shots', () => {
+  const kinds = (name, stroke) => shots(brain('hard', STYLES[name]), { you: you({ vy: 420 }), stroke }, 400);
+  assert.ok(share(kinds('ALCARAZ', 'fore'), is('drop')) > 3 * share(kinds('MEDVEDEV', 'fore'), is('drop')));
+  assert.ok(share(kinds('FEDERER', 'back'), is('slice')) > 3 * share(kinds('MEDVEDEV', 'back'), is('slice')));
+  assert.ok(share(kinds('NADAL', 'fore'), is('heavy')) > 0.4);
+});
+
 test('the court changes the shots: more drop shots on clay', () => {
   const drops = (court) => share(shots(create_brain({ opponent: 'normal', style: STYLES.MEDVEDEV, court, random: seeded(5) }), { you: you() }, 2000), is('drop'));
   assert.ok(drops(COURTS.clay) > drops(COURTS.hard));
