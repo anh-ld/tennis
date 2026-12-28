@@ -172,11 +172,41 @@ test('break points shake some players and lift others', () => {
   assert.equal(brain().nerve(true), 1);
 });
 
-test('on hard they keep their own special shots', () => {
-  const kinds = (name, stroke) => shots(brain('hard', STYLES[name]), { you: you({ vy: 420 }), stroke }, 400);
-  assert.ok(share(kinds('ALCARAZ', 'fore'), is('drop')) > 3 * share(kinds('MEDVEDEV', 'fore'), is('drop')));
-  assert.ok(share(kinds('FEDERER', 'back'), is('slice')) > 3 * share(kinds('MEDVEDEV', 'back'), is('slice')));
-  assert.ok(share(kinds('NADAL', 'fore'), is('heavy')) > 0.4);
+test('on every level they keep their own special shots', () => {
+  for (const level of Object.keys(STRENGTHS)) {
+    const often = (name, stroke, kind) => share(shots(brain(level, STYLES[name]), { you: you({ vy: 420 }), stroke }), is(kind));
+    assert.ok(often('ALCARAZ', 'fore', 'drop') > 0.3, level);
+    assert.ok(often('FEDERER', 'back', 'slice') > 0.6, level);
+    assert.ok(often('NADAL', 'fore', 'heavy') > 0.65, level);
+  }
+});
+
+test('the more risk a player likes, the nearer the lines it aims', () => {
+  for (const level of Object.keys(STRENGTHS)) {
+    const widest = (risk) => Math.max(...shots(brain(level, { risk }), { you: you(), spread: 0.001 }, 100).map(({ x }) => Math.abs(x)));
+    assert.ok(widest(0) + 3 < widest(0.5) && widest(0.5) + 3 < widest(1), level);
+  }
+});
+
+test('everyone who starts a plan with a wide shot can hit one, on every level', () => {
+  for (const level of Object.keys(STRENGTHS)) {
+    for (const [name, style] of Object.entries(STYLES).filter(([, { plans }]) => plans.some(([start]) => start === 'wide'))) {
+      assert.ok(shots(brain(level, style), { you: you({ vx: -140 }) }, 100).some(({ x, wide }) => wide && Math.abs(x) > 60), `${name} ${level}`);
+    }
+  }
+});
+
+test('some wait far behind the baseline and others close to it', () => {
+  const waits = (name) => brain('normal', STYLES[name]).stand({ you: you(), foot: 7, speed: 20 }).y;
+  assert.ok(waits('MEDVEDEV') < waits('SHARAPOVA') - 130);
+});
+
+test('a net player comes in more often than one who stays back', () => {
+  const comes = (net) => {
+    const mind = brain('normal', { net });
+    return share(Array.from({ length: 200 }, () => { shots(mind, { you: you({ vx: -100, foot: 6 }) }, 1); return mind.attack(7); }), Boolean);
+  };
+  assert.ok(comes(17) > comes(6) + 0.1, `${comes(17)} ${comes(6)}`);
 });
 
 test('the court changes the shots: more drop shots on clay', () => {
