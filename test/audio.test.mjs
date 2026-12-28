@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
 import { after, test } from 'node:test';
 import { create_audio } from '../src/sound/audio.js';
 
@@ -147,4 +148,10 @@ test('music that loads after the first click starts then, unless it was stopped,
     await loaded();
     assert.deepEqual(started, stopped ? [] : ['music']);
   }
+});
+
+test('every sound and font of the game is there', () => {
+  const assets = new URL('../assets/', import.meta.url);
+  const { sounds, fonts } = JSON.parse(readFileSync(new URL('game.json', assets)));
+  for (const { file } of [...Object.values(sounds), ...Object.values(fonts)]) assert.ok(existsSync(new URL(file, assets)), file);
 });
