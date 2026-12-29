@@ -55,7 +55,7 @@ export function create_effects(t, court, played, cast, light) {
   const dust = () => court.dust;
   const path = []; // where the ball was drawn in the last steps, newest first
   let shaking = 0, was_vy = 0;
-  let jolt = 0;
+  let jolt = 0, played_on = false;
   t.jolt = () => jolt / JOLT;
   // A smash, an ace or a save holds the picture for a step. Only the picture: the match and the keys go on.
   let hit_stop = 0;
@@ -132,6 +132,7 @@ export function create_effects(t, court, played, cast, light) {
       burst(mcDust, mcBall, chalky ? 170 : 100);
     },
     moved() {
+      played_on = true;
       for (const motion of motions) motion.step();
       shake_net();
       dust_of_saves();
@@ -142,6 +143,9 @@ export function create_effects(t, court, played, cast, light) {
       jolt = Math.max(0, jolt - 1);
       hit_stop = Math.max(0, hit_stop - 1);
       draw_trail();
+      // Once a point is over the match stands still, but a player in the middle of a hop still lands.
+      if (!played_on) for (const motion of motions) motion.step();
+      played_on = false;
     },
     paint(ctx, world) {
       bounce_before_serve(ctx, world);

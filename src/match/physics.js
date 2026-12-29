@@ -48,12 +48,12 @@ export function move(ball, court) {
 }
 
 // Where the ball will be after each of the next steps, up to its second bounce.
-export function flight({ vx, vy, vh, ax, ay, up, down, bound = 0, moving = 1, spin, kick }, court, steps = 70) {
-  const ball = { vx, vy, vh, ax, ay, up, down, bound, moving, spin, kick, lift: 1 };
-  const path = [{ vx, vy, vh, bound }];
+export function flight({ vx, vy, vh, ax, ay, up, down, bound = 0, moving = 1, spin, kick, lift = 1 }, court, steps = 70) {
+  const ball = { vx, vy, vh, ax, ay, up, down, bound, moving, spin, kick, lift };
+  const path = [{ vx, vy, vh, bound, lift }];
   while (path.length < steps && ball.moving && ball.bound < 2) {
     const bounce = move(ball, court) && ball.bound === 1;
-    path.push({ vx: ball.vx, vy: ball.vy, vh: ball.vh, bound: ball.bound, bounce });
+    path.push({ vx: ball.vx, vy: ball.vy, vh: ball.vh, bound: ball.bound, bounce, lift: ball.lift });
   }
   return path;
 }

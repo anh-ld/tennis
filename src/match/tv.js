@@ -93,7 +93,7 @@ export function create_tv(t, who, figures, make_camera) {
       const { pose, swoosh, kit } = figures[i].filmed({ plain: a.plain, frame, motion: a.motion && between(a.motion, b.motion, k) });
       const [x, y] = [mix(a.x, b.x, k), mix(a.y, b.y, k)], near = i === 0;
       const away = Math.atan2(now.ball.x - x, now.ball.y - y) - (near ? Math.PI : 0);
-      const gaze = gaze_at(away, pose, mc.hand < 0);
+      const gaze = gaze_at(away, pose, mc.hand < 0, a.plain);
       return { x, y, near, hand: mc.hand, kit, swoosh, pose: { ...pose, gaze } };
     });
     const { side } = film[plan.last], hitter = film[plan.last].players[side];

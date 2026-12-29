@@ -241,11 +241,17 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
     plan_user();
   }
 
-  // A plan is where a shot is meant to go. Only the figures read it (src/match/motion.js). Yours is where the arrows point now.
+  // A plan is where a shot is meant to go, and the ball that would leave for there. Only the figures read it (src/match/motion.js).
+  // Yours is where the arrows point now, and soft with Down.
+  function plan_shot(side, { x, y, pace, kick, soft = false }) {
+    const mc = players[side], met = flight(mcBall, court, SWING - mc.cnt + 1).at(-1);
+    mc.plan = { x, y, soft, shot: t.rally_cnt > 0 ? { ...met, ...shot_to(x, y, side, pace, kick, met), bound: 0 } : null };
+  }
+
   function plan_user() {
     const [x1, x2, near, far] = target_area(t.rally_cnt === 0, t.serve_pos, 0);
     check_pad();
-    players[0].plan = { x: (x1 + x2) / 2 + (pad_hori * (x2 - x1)) / 3, y: -(near + far) / 2 + (pad_vart * (far - near)) / 3 };
+    plan_shot(0, { x: (x1 + x2) / 2 + (pad_hori * (x2 - x1)) / 3, y: -(near + far) / 2 + (pad_vart * (far - near)) / 3, soft: pad_vart > 0 });
   }
 
   const volleying = (ball = mcBall) => t.rally_cnt > 0 && ball.bound === 0;
@@ -397,7 +403,7 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
     // It picks its shot at the hit, by the same numbers, so this is nearly always that shot.
     dice = [random(), random(), random()];
     const numbers = [...dice];
-    mc.plan = brain.intend(choice(flight(mcBall, t.rally_cnt ? court : calm, SWING + 1).at(-1)));
+    plan_shot(1, brain.intend(choice(flight(mcBall, t.rally_cnt ? court : calm, SWING + 1).at(-1))));
     dice = numbers;
   }
 

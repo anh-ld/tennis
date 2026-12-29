@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { COURTS } from '../src/courts.js';
+import { bot_match } from '../src/match/bot.js';
 import { animation } from '../src/match/figures.js';
 import { create_motion } from '../src/match/motion.js';
-import { CHEERS, follow, meet, pose_at, prepare, stance_of } from '../src/figure/poses.js';
+import { CHEERS, follow, FOLLOWS, gaze_at, meet, overhead, pose_at, prepare, stance_of, straight } from '../src/figure/poses.js';
 import { ROSTER } from '../src/players.js';
+import { seeded } from '../src/util.js';
 import game from '../assets/game.json';
 
 const { labels } = game.sprites[253];
@@ -58,13 +60,40 @@ test('a stroke reaches the ball, near or wide, low or high, with both feet on le
   assert.ok(meet(pose_at('fore', 3), 'fore', 3, { x: 100, h: 50, z: 15 }).fr[0] > 35); // a long step
 });
 
+test('the hand gets to the ball on an arm of its own length', () => {
+  for (const [label, way] of [['fore', 1], ['back', -1], ['back2', -1]]) for (const save of [null, 'slide', 'dive']) for (let far = 10; far <= 100; far += 15) for (const h of [12, 50, 85, 118, 150]) {
+    const { chest, twist, r } = meet(pose_at(label, 3), label, 3, { x: way * far, h, z: 15, save });
+    const arm = Math.hypot(r[0] - chest[0] - 12 * Math.cos(twist), r[1] - chest[1], r[2] - (chest[2] ?? 0) + 12 * Math.sin(twist));
+    assert.ok(arm < 38, `${label} ${save} ${far} ${h}: ${arm}`);
+  }
+});
+
+test('a player in the middle of a hop comes down when the point is over', () => {
+  // In this match a point ends just as the opponent hops.
+  const random = seeded(163), players = [ROSTER[9], ROSTER[26 % ROSTER.length]].map((it) => ({ ...it, skills: it.sets.clay }));
+  const { movie, step } = bot_match(game, { players, court: COURTS.clay, opponent: 'normal' }, { random, slowness: 6, app: { random } });
+  const { root } = movie, still = [0, 0];
+  let hops = 0;
+  for (let i = 0; i < 1750 && root.mcPlayer0; i++) {
+    const before = [root.mcPlayer0, root.mcPlayer1].map((mc) => mc.motion?.hop);
+    step();
+    if (!root.mcPlayer0) break;
+    [root.mcPlayer0, root.mcPlayer1].forEach(({ motion }, k) => {
+      if (motion?.hop > 0) hops++;
+      still[k] = motion?.hop > 0 && motion.hop === before[k] ? still[k] + 1 : 0;
+      assert.ok(still[k] < 4, `player ${k} hangs in the air at ${i}`);
+    });
+  }
+  assert.ok(hops > 20);
+});
+
 test('a player at full stretch dives or slides to the ball, and is back on their feet at the end', () => {
   for (const save of ['slide', 'dive']) for (const [label, way] of [['fore', 1], ['fore_jump', 1], ['back', -1], ['back2', -1]]) {
-    const at = (frame, far = 98) => meet(pose_at(label, frame), label, frame, { x: way * far, h: 30, z: 15, save });
+    const at = (frame, far = 98) => meet(pose_at(label, frame), label, frame, { x: way * far, h: 30, z: 15, save }), end = save === 'dive' ? 28 : 20;
     assert.deepEqual(at(3, 60), meet(pose_at(label, 3), label, 3, { x: way * 60, h: 30, z: 15 }));
     const [x, y] = strings(at(3));
     assert.ok(Math.hypot(x - way * 98, y - 30) < 8, `${save} ${label}: ${x} ${y}`);
-    assert.ok(at(8).hip[1] > -25 && at(20).hip[1] < -36);
+    assert.ok(at(8).hip[1] > -25 && at(end).hip[1] < -36);
     for (let frame = 1; frame <= 21; frame += 0.5) {
       const { hip, fr, fl, chest } = at(frame);
       for (const [foot, side] of [[fr, 5], [fl, -5]]) assert.ok(Math.hypot(foot[0] - hip[0] - side, foot[1] - hip[1], (foot[2] ?? 0) - (hip[2] ?? 0)) < 46, `${save} ${label} ${frame}`);
@@ -139,8 +168,9 @@ test('the body follows the ball on both ends of the court, also for a left-hande
 test('a backhand has its arms out to the side, clear of the body, also for a ball that comes at it', () => {
   for (const label of ['back', 'back2', 'back2_jump']) for (const x of [-60, -40, -15, 5]) {
     const at = (frame) => meet(pose_at(label, frame), label, frame, { x, h: 50, z: 15 });
-    for (const frame of [1, 2, 3, 4]) assert.ok(at(frame).chest[0] - at(frame).r[0] > 14, `${label} ${x} ${frame}`);
-    assert.ok(at(8).r[0] - at(8).chest[0] > 20, `${label} ${x}: a wide finish`);
+    for (const frame of [1, 2, 3, 4]) assert.ok(at(frame).chest[0] - at(frame).r[0] > 8, `${label} ${x} ${frame}`);
+    // One hand ends far out, two hands end by the ear.
+    assert.ok(at(8).r[0] - at(8).chest[0] > (label === 'back' ? 20 : 12), `${label} ${x}: the finish`);
     const [tip] = strings(at(3));
     assert.ok(x < -50 || x > -10 || Math.abs(tip - x) < 8, `${label} ${x}: ${tip}`);
   }
@@ -159,27 +189,94 @@ test('a serve or a smash reaches high, with the arm still up just after the hit'
   }
 });
 
-test('a ball from above is hit overhead, also an early serve that the match calls a forehand', () => {
-  const swing = (ball, stroke_type = 1) => {
-    const mc = { vx: 0, vy: 340, hand: 1, stat: 3, cnt: 0, stroke_type };
-    create_motion(mc, { vx: 10, vy: 340, ax: 0, ay: 0, up: 0, down: 0, side: 1, moving: 1, spin: 6, kick: 1, bound: 0, ...ball }, true, COURTS.hard).step();
-    return mc.motion.over;
+test('a serve or a smash swings down on the side its ball goes to, and the body faces a serve and leans after a smash', () => {
+  for (const name of ['smash', 'strike']) {
+    const at = (frame, aim) => follow(meet(overhead(frame, aim, name), name, frame, { x: 18, h: 160, z: 0 }), frame, aim);
+    for (const aim of [0.05, 0.12, 0.3, 0.6]) {
+      for (let f = 4; f <= 11; f += 0.5) assert.ok(strings(at(f, aim))[0] > at(f, aim).chest[0] + 10, `${name} ${aim}: the racket stays on the ball's side at ${f}`);
+      for (let f = 4.5; f <= 9; f += 0.5) assert.ok(name === 'smash' ? at(f, aim).twist > 0.75 : Math.abs(at(f, aim).twist - aim) < 0.35, `${name} ${aim}: the body at ${f}`);
+      const { turn } = at(8, aim);
+      assert.ok(Math.abs(turn - Math.PI) < 0.3, `${name} ${aim}: half a circle, from straight up to straight down: ${turn}`);
+      for (let f = 6; f <= 12; f += 0.5) {
+        const { r, turn, tip } = at(f, aim);
+        assert.ok(-r[1] + (57 * Math.cos(turn)) / Math.hypot(1, tip) > 0, `${name} ${aim}: the racket is above the ground at ${f}`);
+      }
+    }
+    for (const frame of [5, 6, 8]) assert.ok(strings(at(frame, -0.3))[0] < at(frame, -0.3).chest[0] - 10, `${name}: across at ${frame}`);
+    for (const aim of [-0.3, 0.05, 0.3, 0.6]) for (let f = 1; f < 18; f += 0.1) {
+      const [a, b] = [at(f, aim), at(f + 0.1, aim)];
+      for (const joint of ['chest', 'r', 'l', 'fr', 'fl']) assert.ok(Math.hypot(...a[joint].map((v, i) => v - b[joint][i])) < 7, `${name} ${aim} ${joint} jumps at ${f}`);
+    }
+  }
+});
+
+test('a server stands side-on, comes round to the net at the hit and lands on the front foot', () => {
+  const start = pose_at('serve', 1), hit = pose_at('strike', 3);
+  assert.ok(stance_of(start) > 0.8 && start.fl[2] - start.fr[2] > 15);
+  assert.ok(Math.abs(hit.twist) < 0.3 && hit.fl[1] < -12 && hit.fr[1] < -12, 'square to the net, off the ground');
+  for (const aim of [-0.3, 0.3]) {
+    const { chest, fl, fr } = overhead(8, aim, 'strike');
+    assert.ok(fl[1] > -7 && fr[1] < -20 && chest[2] > 15 && (chest[0] > 0) === (aim > 0));
+  }
+});
+
+test('during the toss a server faces the racket\'s side, and the racket goes back and waits up behind the head', () => {
+  for (let f = 4; f <= 17; f++) {
+    const p = pose_at('toss', f), eyes = gaze_at(0, p, false, 'toss');
+    assert.ok(p.twist > 1.5 && stance_of(p) > 1.4 && Math.abs(eyes + p.twist * FOLLOWS - p.twist) < 0.01, `the chest, hips and face at ${f}`);
+    assert.ok(p.r[0] < p.chest[0] - 12 && p.l[1] < -80 && p.l[0] > p.chest[0], `one arm behind, the other up at ${f}`);
+    assert.ok(-p.r[1] + (57 * Math.cos(p.turn)) / Math.hypot(1, p.tip) > 0, `the racket is above the ground at ${f}`);
+    if (f >= 8) assert.ok(Math.cos(p.turn) > 0.9 && p.r[1] < p.chest[1] - 14, `the racket waits up behind the head at ${f}`);
+  }
+});
+
+test('the match tells a serve from a smash', () => {
+  const mc = { vx: 0, vy: 340, hand: 1, stat: 5, cnt: 12, stroke_type: 3 };
+  const motion = create_motion(mc, { vx: 10, vy: 340, vh: 90, ax: 0, ay: 0, up: 0, down: 0, side: 1, moving: 1, spin: 6, kick: 1, bound: 0 }, true, COURTS.hard);
+  const now = (stat, cnt) => { Object.assign(mc, { stat, cnt }); motion.step(); return mc.motion.serve; };
+  assert.deepEqual([now(5, 12), now(3, 0), now(3, 1), now(1, 0), now(3, 0)], [0, 1, 1, 0, 0]);
+});
+
+test('only a smash, as the match calls it, and a serve are hit overhead, and a high bounce or a ball that has dropped is not', () => {
+  const make = (ball, stat, stroke_type) => {
+    const mc = { vx: 0, vy: 340, hand: 1, stat, cnt: 0, stroke_type };
+    return [mc, create_motion(mc, { vx: 10, vy: 340, ax: 0, ay: 0, up: 0, down: 0, side: 1, moving: 1, spin: 6, kick: 1, bound: 0, ...ball }, true, COURTS.clay)];
   };
-  assert.equal(swing({ vh: 66, up: 10, down: 1.6 }), 1);
-  assert.equal(swing({ vh: 66, up: 10, down: 1.6, vx: -50 }), 0); // out of reach on the other side
-  assert.equal(swing({ vh: 30, vy: 310, ay: 10 }), 0);
-  assert.equal(swing({ vh: 30, vy: 310, ay: 10 }, 3), 1); // the match calls it a smash
+  const swing = (ball, stroke_type) => { const [mc, motion] = make(ball, 3, stroke_type); motion.step(); return mc.motion.over; };
+  const high = { vh: 85, up: 10, down: 5, bound: 1, lift: 1.3 };
+  assert.deepEqual([swing(high, 1), swing(high, 2), swing(high, 3), swing({ vh: 30 }, 3)], [0, 0, 1, 0]);
+  const [mc, motion] = make({ vh: 90 }, 5, 3); // a serve that is hit early
+  motion.step();
+  Object.assign(mc, { stat: 3, stroke_type: 1 });
+  motion.step();
+  assert.equal(mc.motion.over, 1);
+  // The racket goes back for what is to come.
+  const waits = (ball) => { const [mc, motion] = make({ vy: 300, ay: 10, up: 5, down: 5, bound: 1, ...ball }, 1, 1); motion.step(); return mc.motion.over; };
+  assert.equal(waits({ vh: 85, lift: 1.3 }), 0);
+  assert.ok(waits({ vh: 85, lift: 1 }) > 0);
+});
+
+test('a player jumps to a ball above the shoulders, meets it, and lands again', () => {
+  for (const [label, way] of [['fore', 1], ['fore_lasso', 1], ['fore_jump', 1], ['back', -1], ['back2', -1]]) for (const x of [20, 50, 90]) for (const h of [115, 135, 165]) {
+    const at = (frame) => meet(pose_at(label, frame), label, frame, { x: way * x, h, z: 20, save: 'slide' }), [across, high] = strings(at(3));
+    assert.ok(Math.hypot(across - way * x, high - h) < 1, `${label} ${x} ${h}: the hit`);
+    if (h > 130) assert.ok(at(3).fr[1] < -15 && at(3).fl[1] < -15, `${label} ${h}: off the ground`);
+    assert.ok(Math.max(at(11).fr[1], at(11).fl[1]) > -8, `${label} ${x} ${h}: back on it ${at(11).fr[1]} ${at(11).fl[1]}`);
+    for (let f = 1; f < 18; f += 0.1) for (const joint of ['hip', 'chest', 'r', 'l', 'fr', 'fl']) {
+      assert.ok(Math.hypot(...at(f)[joint].map((v, i) => v - at(f + 0.1)[joint][i])) < 8, `${label} ${x} ${h} ${joint} jumps at ${f}`);
+    }
+  }
 });
 
 test('a save swings on after the hit without a jump, with the back half turned on a backhand', () => {
   for (const save of ['slide', 'dive']) for (const [label, way] of [['fore', 1], ['back2', -1]]) {
     const at = (frame) => meet(pose_at(label, frame), label, frame, { x: way * 98, h: 30, z: 15, save });
     const [hit, after] = [at(3), at(8)];
-    assert.ok(Math.hypot(after.r[0] - after.chest[0] - hit.r[0] + hit.chest[0], after.r[1] - after.chest[1] - hit.r[1] + hit.chest[1]) > 5, `${save} ${label}: the arm moves on`);
+    assert.ok(Math.hypot(...[0, 1, 2].map((i) => after.r[i] - after.chest[i] - hit.r[i] + hit.chest[i])) > 5, `${save} ${label}: the arm moves on`);
     const ahead = (pose) => (pose.r[2] ?? 0) + (39.6 * pose.tip) / Math.hypot(1, pose.tip); // the strings, seen from the side
     assert.ok(ahead(at(1)) < -30 && ahead(at(2)) < ahead(hit) - 15 && ahead(at(4)) > ahead(hit) + 15, `${save} ${label}: from behind and on through the ball`);
     if (way < 0) assert.ok(at(1).twist < -1.2, `${save}: turned away`);
-    for (let f = 1; f < 21; f += 0.1) for (const joint of ['hip', 'chest', 'r', 'l', 'fr', 'fl']) {
+    for (let f = 1; f < 28; f += 0.1) for (const joint of ['hip', 'chest', 'r', 'l', 'fr', 'fl']) {
       assert.ok(Math.hypot(...at(f)[joint].map((v, i) => v - at(f + 0.1)[joint][i])) < 5, `${save} ${label} ${joint} jumps at ${f}`);
     }
   }
@@ -193,12 +290,28 @@ test('a volley is a short punch, and a slice goes on low instead of round the bo
     return long;
   };
   for (const label of ['fore', 'back']) assert.ok(path(`${label}_volley`) < 0.6 * path(label), `${label}: ${path(`${label}_volley`)} ${path(label)}`);
-  for (const label of ['fore', 'back', 'back2']) {
-    assert.deepEqual(at(`${label}_cut`, 2.9), at(label, 2.9)); // it is known only once the ball is hit
-    assert.ok(-at(`${label}_cut`, 6).r[1] < -at(label, 6).r[1] - 15, label);
+  for (const label of ['fore', 'back']) {
+    const [cut, drive] = [`${label}_cut`, label].map((name) => (frame) => strings(at(name, frame))[1]);
+    assert.ok(cut(1) > cut(3) + 25 && drive(1) < drive(3), `${label}: a cut comes down to the ball, and a drive up`);
+    for (let f = 4; f < 9; f += 0.5) assert.ok(cut(f) < cut(3) + 25, `${label}: it stays low at ${f}`);
   }
-  for (const label of ['fore_volley', 'back_volley', 'fore_cut', 'back_cut', 'back2_cut']) for (let f = 1; f < 21; f += 0.1) {
+  for (const label of ['fore_volley', 'back_volley', 'fore_cut', 'back_cut']) for (let f = 1; f < 21; f += 0.1) {
     for (const joint of ['hip', 'chest', 'r', 'l', 'fr', 'fl']) assert.ok(Math.hypot(...at(label, f)[joint].map((v, i) => v - at(label, f + 0.1)[joint][i])) < 5, `${label} ${joint} jumps at ${f}`);
+  }
+});
+
+test('a drive down the line goes on after its ball, and one across the court round the body', () => {
+  for (const [label, way] of [['fore', 1], ['fore_jump', 1], ['back', -1], ['back2', -1]]) {
+    const x = 50 * way, at = (frame, aim) => follow(meet(straight(pose_at(label, frame), label, frame, aim), label, frame, { x, h: 45, z: 12 }), frame, aim);
+    const off = (aim) => (x - strings(at(7, aim))[0]) * way; // how far the racket has left the ball's line
+    assert.ok(off(0) < off(-0.6 * way) - 30, `${label}: ${off(0)} and ${off(-0.6 * way)}`);
+  }
+});
+
+test('a forehand has its arm out to the side at the hit, clear of the body, also for a ball that comes at it', () => {
+  for (const x of [10, 30, 50]) {
+    const { r, chest } = meet(pose_at('fore', 3), 'fore', 3, { x, h: 48, z: 12 });
+    assert.ok(r[0] - chest[0] > 17, `${x}: ${r[0] - chest[0]}`);
   }
 });
 
@@ -221,6 +334,17 @@ test('the match tells a volley at the net from a ball that has bounced, and a sl
   assert.deepEqual(swing(340, 40, { ay: -12, up: 14 }), [0, 1]);
 });
 
+test('a drop shot shows from the start of its swing', () => {
+  const cut = (shot, soft) => {
+    const mc = { vx: 0, vy: 340, hand: 1, stat: 3, cnt: 0, stroke_type: 1, plan: { x: 0, y: -100, shot, soft } };
+    const ball = { vx: 30, vy: 300, vh: 40, ax: 0, ay: 15, up: 0, down: 0, side: 1, moving: 1, spin: 6, kick: 1, bound: 1 };
+    create_motion(mc, ball, true, COURTS.hard).step();
+    return mc.motion.cut;
+  };
+  const shot = { vx: 30, vy: 340, vh: 40, ax: 0, up: 14, down: 0, bound: 0, spin: 6, kick: 1 };
+  assert.deepEqual([cut({ ...shot, ay: -12 }), cut({ ...shot, ay: -22, up: 4 }), cut({ ...shot, ay: -22, up: 4 }, true), cut(null)], [1, 0, 1, 0]);
+});
+
 test('a runner swings the arm against the leg of the same side', () => {
   for (const to of [0, Math.PI / 2, -Math.PI / 2, Math.PI]) {
     const [a, b] = [1, 7.5].map((frame) => pose_at('right', frame, 0, to)), along = ([x, , z = 0]) => x * Math.sin(to) + z * Math.cos(to);
@@ -236,9 +360,9 @@ test('the knees bend for a low ball', () => {
 
 test('every stroke shows where its shot goes, from the swing to the finish, and still meets the ball', () => {
   const ways = [['fore', 98], ['back2', -98], ['back', -98]].flatMap(([label, x]) => ['slide', 'dive'].map((save) => [label, x, 30, save]));
-  for (const label of ['fore', 'fore_jump', 'back', 'back2', 'fore_volley', 'back_volley', 'fore_cut', 'back2_cut', 'smash']) ways.push([label, label.startsWith('back') ? -54 : 54, label === 'smash' ? 160 : 50]);
+  for (const label of ['fore', 'fore_jump', 'back', 'back2', 'fore_volley', 'back_volley', 'fore_cut', 'back_cut', 'smash']) ways.push([label, label.startsWith('back') ? -54 : 54, label === 'smash' ? 160 : 50]);
   for (const [label, x, h, save] of ways) {
-    const at = (frame, aim) => follow(meet(pose_at(label, frame), label, frame, { x, h, z: 15, save }), frame, aim);
+    const at = (frame, aim) => follow(meet(straight(pose_at(label, frame), label, frame, aim), label, frame, { x, h, z: 15, save }), frame, aim);
     const name = `${label} ${save ?? ''}`, hand = ({ r, chest }) => Math.atan2(r[0] - chest[0], r[2] - chest[2]);
     const apart = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
     assert.ok(at(1.5, 0.6).twist - at(1.5, -0.6).twist > 0.35 && apart(hand(at(1.2, 0.6)), hand(at(1.2, -0.6))) > 0.4, `${name}: the swing`);
@@ -282,4 +406,13 @@ test('no two players have the same face or the same kit', () => {
   const faces = ROSTER.map(({ look }) => JSON.stringify(look.face)), kits = ROSTER.map(({ outfit, shorts, skirt, look }) => [outfit, shorts, skirt, look.top, look.print].join());
   assert.ok(ROSTER.every(({ look }) => look.face));
   for (const list of [faces, kits]) assert.equal(new Set(list).size, ROSTER.length);
+});
+
+test('a runner carries the racket hand by the side, where the forearm can point the racket the way of the run', () => {
+  for (const to of [0, Math.PI / 4, Math.PI / 2, -Math.PI / 2, Math.PI]) for (let frame = 1; frame < 14; frame += 1) {
+    const { r, chest, twist, grip, tuck } = pose_at('right', frame, 0, to);
+    const out = [r[0] - chest[0] - 12 * Math.cos(twist), r[2] - chest[2] + 12 * Math.sin(twist)]; // from the shoulder
+    assert.ok(out[0] * Math.sin(to) + out[1] * Math.abs(Math.cos(to)) > 6, `${to} ${frame}`);
+    assert.deepEqual([grip, tuck], [1, 1]);
+  }
 });

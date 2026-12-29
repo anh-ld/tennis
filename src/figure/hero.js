@@ -3,7 +3,7 @@
 import { FOLLOWS, HEAD_AT, pose_at, stance_of } from './poses.js';
 import { hair_shape, head_shape, MAN, WOMAN } from './heads.js';
 import { bounds_of, FACES, frame, own_mesh, render } from './shapes3d.js';
-import { recent } from '../util.js';
+import { clamp, recent } from '../util.js';
 import { add, between, dot, length, unit, cross, times } from '../vectors.js';
 
 const SKIN = '#f0b088', BLINK = 118, SHUT = 4; // steps from one blink to the next, and how long the eyes stay shut
@@ -170,6 +170,20 @@ function paint_face({ hair, eyes, beard = 0, woman, skin, face }, mood, shut, si
   return canvas;
 }
 
+const WHIP = 4; // how far a racket can turn in a step of the match, a little more than in the fastest serve
+// Keeps a racket from flashing over to the other side between two pictures. memory is what it did in the last one.
+function steady(memory, to, time) {
+  const { way, at } = memory, gone = time - at;
+  let now = to;
+  if (way && gone >= 0 && gone < 2) {
+    const angle = Math.acos(clamp(dot(way, to), -1, 1)), most = WHIP * gone;
+    // From one side straight to the opposite one it goes over the top.
+    if (angle > most) now = unit(add(between(way, to, most / angle), UP, angle > 2.7 ? 0.3 : 0));
+  }
+  Object.assign(memory, { way: now, at: time });
+  return now;
+}
+
 // The shapes of a figure in a pose. look is as in src/players.js, and a figure without a racket is one of the crew.
 function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, pose, time, pitch) {
   const { hair = '#5a3a1c', band, cap, visor, tail, skin: tan = 1, cut, braid, frizz, ends = hair, top = 'polo', print = 'chest', sleeves } = look;
@@ -209,6 +223,7 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, pose
     const top = add(hip, across(pelvis, side), 4.9);
     const pointing = unit(add(facing(stance * (1 + 0.23 * stride)), [side * 0.42 * (1 - stride), 0, 0]));
     const [knee, ankle] = bend(top, point(foot), THIGH, SHIN, add(pointing, [side * (pose.squat ?? 0.25), 0, 0]));
+    knee[1] = Math.max(knee[1], 3.2); // a knee slides on the ground, not in it
     const mid = between(top, knee, 0.5);
     limb(top, mid, 5.6, 4.8, shorts ?? skirt, { gloss: 0.04 });
     limb(mid, knee, 4.6, 3.1, skin);
@@ -246,13 +261,42 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, pose
     for (const side of [-1, 1]) limb(add(add(neck, front, 3.4), across(body, side), 5), add(add(add(neck, front, 7), across(body, side), 1.7), UP, -2.6), 1.5, 0.9, '#ffffff', { gloss: 0.05 });
   }
 
-  const shaft = unit([Math.sin(pose.turn) * hand_side, Math.cos(pose.turn), pose.tip]);
-  const hold = {};
-  for (const [side, to, key] of [[hand_side, pose.r, 'r'], [-hand_side, pose.l, 'l']]) {
+  const { grip = 0 } = pose, aimed = unit([Math.sin(pose.turn) * hand_side, Math.cos(pose.turn), pose.tip]);
+  const arm = (side, key, goal) => {
     const shoulder = add(add(chest, across(yoke, side), woman ? 9.6 : 12), body.y, -0.6);
+    const [elbow, hand] = bend(shoulder, goal, UPPER_ARM, FOREARM, pose.akimbo && key === 'l' ? [side, 0, -0.3] : between([side * 0.55, -0.8, -0.45], [0, -1, -0.1], key === 'r' ? pose.tuck ?? 0 : 0));
+    return { shoulder, elbow, hand, along: unit(add(hand, elbow, -1)), side };
+  };
+  // In a loose grip the racket goes on from the forearm, and the wrist lifts it a little up and ahead, and its face lies as the palm does.
+  const lies = ({ along }) => (grip ? unit(add(times(aimed, 1 - grip), unit(add(along, [0, 0.5, 0.45])), grip)) : aimed);
+  // How far a point must go to be out of the head and the chest. The racket's arm goes round on its own side.
+  const clear = (at, room, own = 0) => {
+    const away = add(at, skull, -1), far = length(away), from = add(at, hip, -1), up = dot(from, body.y), flat = add(add(from, body.y, -up), body.x, own * hand_side);
+    const over = Math.max(0, room - far), out = Math.hypot(dot(flat, body.x) / 13, dot(flat, body.z) / 10);
+    const aside = up > 0 && up < 25 && out < 1 ? add(out > 0.2 ? flat : front, [0, 0, 0]) : null;
+    const push = over ? times(unit(add(away, UP, 4)), over) : [0, 0, 0];
+    return aside ? add(push, aside, (out > 0.2 ? 1 / out - 1 : 8) * Math.min(1, up / 4, (25 - up) / 4)) : push;
+  };
+  const goals = { r: point(pose.r), l: point(pose.l) };
+  if (racket && !pose.akimbo) {
+    goals.l = add(goals.l, clear(goals.l, 12), 1 - both);
+    for (let i = 0; i < 3; i++) {
+      const held = arm(hand_side, 'r', goals.r), way = lies(held);
+      let push = clear(held.hand, 12, 5);
+      for (let up = 10; up <= 54; up += 6) {
+        const other = clear(add(held.hand, way, up), 11, 5);
+        if (length(other) > length(push)) push = other;
+      }
+      goals.r = add(add(goals.r, push), UP, Math.max(0, 1 - held.hand[1] - way[1] * 55)); // and off the ground
+    }
+  }
+  let shaft = aimed;
+  const hold = {};
+  for (const [side, key] of [[hand_side, 'r'], [-hand_side, 'l']]) {
     // The other hand of a two-handed backhand holds the racket above the first.
-    const goal = key === 'l' && both ? between(point(to), add(hold.r.hand, shaft, 6.4), both) : point(to);
-    const [elbow, hand] = bend(shoulder, goal, UPPER_ARM, FOREARM, pose.akimbo && key === 'l' ? [side, 0, -0.3] : [side * 0.55, -0.8, -0.45]);
+    const goal = key === 'l' && both ? between(goals.l, add(hold.r.hand, shaft, 6.4), both) : goals[key];
+    const held = hold[key] = arm(side, key, goal), { shoulder, elbow, hand } = held;
+    if (key === 'r') shaft = pose.memory ? steady(pose.memory, lies(held), time) : lies(held);
     const upper = between(shoulder, elbow, 0.5);
     limb(shoulder, upper, woman ? 3.2 : 4.2, woman ? 2.9 : 3.8, skin);
     limb(upper, elbow, woman ? 2.9 : 3.8, woman ? 2.2 : 2.7, skin);
@@ -265,7 +309,6 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, pose
       oval(shoulder, [r, r, r], sleeve, { gloss: 0.07 });
       tube('sleeve', between(shoulder, elbow, woman ? 0.5 : 0.62), add(shoulder, unit(add(shoulder, elbow, -1)), 2.2), r + 0.2, r + 0.2, sleeve, { gloss: 0.07, stripe: [1, 0.06, 0.06], stripe_color: sleeve === accent ? outfit : accent });
     } else limb(add(neck, across(yoke, side), 4.6), add(add(chest, across(yoke, side), woman ? 7 : 9.6), body.y, -3), woman ? 1.5 : 2.3, woman ? 2.2 : 3.4, outfit, { gloss: 0.07 });
-    hold[key] = { hand, along: unit(add(hand, elbow, -1)), side };
   }
   for (const [key, { hand, along, side }] of Object.entries(hold)) {
     if (key === 'r' && racket) continue;
@@ -274,10 +317,11 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, pose
     for (const k of [-1.7, -0.55, 0.6, 1.7]) limb(add(add(middle, palm.x, k), along, 2), add(add(add(middle, palm.x, k), along, pose.happy || both > 0.5 ? 2.2 : 4.2), palm.z, pose.happy || both > 0.5 ? 2.6 : 1), 0.85, 0.75, skin);
     limb(add(middle, palm.x, -side * 1.8), add(add(middle, palm.x, -side * 3), along, 2.4), 0.95, 0.8, skin);
   }
+  const strung = add(times([hand_side * 0.3, pose.open, 1], 1 - grip), [-0.3 * clamp(shaft[0] * 3, -1, 1), -shaft[2], shaft[1]], grip);
   if (racket) {
     // Held near the end of a long handle, with an open throat and a head larger than the player's own, as this is a game.
     const { hand } = hold.r;
-    const flat = frame(shaft, unit([hand_side * 0.3, 0, 1]));
+    const flat = frame(shaft, unit(strung));
     const at = (up, over = 0) => add(add(hand, shaft, up), flat.x, over);
     const near = (up, over) => at(HEAD_AT - (HEAD_AT - up) * 0.84, over * 0.84); // of the head, which is a little smaller than it was drawn
     const shiny = { gloss: 0.75 };
