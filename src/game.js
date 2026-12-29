@@ -51,6 +51,7 @@ export function create_game(file, services) {
       mouse_move(x, y);
     },
     draw(ctx, scale, x = 0, y = 0, part = 1) {
+      if (movie.app.settings.smooth && match_clip()?.hit_stop?.()) part = 0;
       draw(ctx, scale, x, y, part);
       menu.paint(ctx, [scale, 0, 0, scale, x, y]);
       shake(ctx, scale, part);

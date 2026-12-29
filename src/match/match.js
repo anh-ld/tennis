@@ -27,6 +27,8 @@ function start_match(t, { app }, fixture) {
   });
   const picture = create_picture(t, app, fixture, played);
   t.replay_takes_space = picture.takes_space;
+  // The title's match has no closer look, as its menu is in front.
+  if (!app.demo) Object.assign(t, picture.reviews);
   listeners.push(create_record(t), create_sounds(t, app, fixture), ...picture.parts);
   t.snapshot = () => ({
     court: court?.name ?? '',
@@ -58,6 +60,8 @@ function start_match(t, { app }, fixture) {
   rules.start();
   t.onUnload = () => tell('left');
 }
+
+const reviewed = (t, then) => (t.review ? t.review(then) : then());
 
 const stroke_end = (pn) => (t) => t._parent._parent.start_wait(pn);
 
@@ -93,11 +97,11 @@ export const match_scripts = (fixture_of) => ({
   },
   275: { // the message box
     2: stop,
-    8: (t) => after(t, 29, () => t._parent.start_score()),
-    13: (t) => after(t, 29, () => {
+    8: (t) => after(t, 29, () => reviewed(t._parent, () => t._parent.start_score())),
+    13: (t) => after(t, 29, () => reviewed(t._parent, () => {
       t.gotoAndStop('inplay');
       t._parent.after_score();
-    }),
+    })),
     19: (t) => {
       t.takes_space = () => t._parent.replay_takes_space();
       t.after_space = () => t._parent.after_game_winner();

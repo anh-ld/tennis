@@ -46,7 +46,7 @@ function prepare_player(mc, { skills, trait = {}, left, look }, more_stamina) {
 }
 
 // players, opponent and memory are the fixture's (src/match/match.js). court is the court as it plays in the weather, run a factor
-// on the running speed, and more_stamina is added to both players'. held() says whether a replay holds the match still.
+// on the running speed, and more_stamina is added to both players'. held() says whether a replay or a closer look holds the match still.
 // tell(event, ...) is called with
 //   new_point; struck, { side, speed }; whiffed: you swung and hit nothing; expected: the computer saw your shot coming; bounced;
 //   result, res: a ball decided it, before anyone gets the point; point, game: the winner has got it; match_over;
@@ -273,7 +273,7 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
   }
 
   function start_wait(pn) {
-    if (held()) return;
+    if (t.between_games) return;
     const mc = players[pn];
     if (mc.stat === PS_STROKE && mc.stroke_type === SMASH) {
       mc.vy += pn === 1 ? 20 : -20;
@@ -624,7 +624,7 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
     }
     tell('step');
   };
-  t.onKeyDown = (code) => { keydata[code] = true; };
+  t.onKeyDown = (code) => { keydata[code] = !(code === SPACE && t.review_takes_space?.()); };
   t.onKeyUp = (code) => { keydata[code] = false; };
 
   return { start: init_game };

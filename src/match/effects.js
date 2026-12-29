@@ -7,7 +7,7 @@ import { paint_ball, paint_ball_shadow } from './court.js';
 import { create_motion } from './motion.js';
 import { COURT_H, COURT_W, NET_H, SERVE_H, SMASH } from './physics.js';
 import { burst, FOOT, NET_Y } from './stage.js';
-import { PS_SERVE, PS_STROKE } from './states.js';
+import { PS_SERVE, PS_STROKE, RESULT_MISS } from './states.js';
 import { isEntitled } from '../systems/entitlements.js';
 
 // The trail of a serve or smash, and of a shot with a lot of spin.
@@ -18,6 +18,7 @@ const DOTS = 9, DOTS_A_STEP = 3; // so close that they join up
 const BRUSH = 7, SHAKE = 24; // how closely over the net a ball makes it shake, and for how many steps
 const SEEN = 18; // steps of the mark over the computer's head that says it saw your shot coming
 const JOLT = 9; // steps that a smash shakes the picture
+const HIT_STOP = 2; // steps with the one of the hit, as the picture stands still until the last
 const SAVE = 5; // the step of a stroke at which a player at full stretch slides or lands
 
 const hide_drawing = (clip) => { for (const child of clip._children.values()) child._visible = false; };
@@ -56,6 +57,9 @@ export function create_effects(t, court, played, cast, light) {
   let shaking = 0, was_vy = 0;
   let jolt = 0;
   t.jolt = () => jolt / JOLT;
+  // A smash, an ace or a save holds the picture for a step. Only the picture: the match and the keys go on.
+  let hit_stop = 0;
+  t.hit_stop = () => hit_stop > 0;
   let saw = 0; // steps left of that mark
   let waiting = 0; // steps the server has bounced the ball
 
@@ -115,10 +119,12 @@ export function create_effects(t, court, played, cast, light) {
       const smash = players[side].stroke_type === SMASH;
       if (smash && t.rally_cnt > 1) jolt = JOLT; // not a serve, which is struck in the same way
       const { motion } = players[side], saved = !smash && motion?.met && how_far(motion) > 0.5;
+      if (jolt === JOLT || saved) hit_stop = HIT_STOP;
       burst(mcSpark, mcBall, smash ? 160 : saved ? 65 : 100);
       const cosmic = isEntitled('custom_ball_trails') && t.rally_cnt >= 5 ? () => COSMIC[t.rally_cnt % COSMIC.length] : null;
       mcTrail.tint = smash ? HOT : cosmic ?? (mcBall.spin >= MUCH_SPIN ? SPINNING : null);
     },
+    result(res) { if (res === RESULT_MISS && t.rally_cnt === 1) hit_stop = HIT_STOP; }, // an ace
     expected() { saw = SEEN; },
     bounced() {
       const chalky = mcBall.bound === 1 && on_line();
@@ -134,6 +140,7 @@ export function create_effects(t, court, played, cast, light) {
     },
     step() {
       jolt = Math.max(0, jolt - 1);
+      hit_stop = Math.max(0, hit_stop - 1);
       draw_trail();
     },
     paint(ctx, world) {

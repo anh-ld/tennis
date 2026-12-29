@@ -20,7 +20,7 @@ const NET = [-215, -60, 225, 30]; // all of the net with its posts, in its own u
 const NO_TV = { on: () => false, replaying: () => false, takes_space: () => false };
 
 // played is the court as it plays in this weather. Returns the parts, holds(), which says that a replay needs the match to stand still,
-// and takes_space(), which offers a press of Space to the replay.
+// takes_space(), which offers a press of Space to the replay, and reviews, what a closer look at a ball adds to the match's clip.
 export function create_picture(t, app, { players: who, court, weather, city }, played) {
   const { settings } = app, { effects } = settings;
   const { mcBall, mcGround } = t;
@@ -60,7 +60,10 @@ export function create_picture(t, app, { players: who, court, weather, city }, p
     });
     sky?.splashes(ctx, world);
     marks?.paint(ctx, world);
-    if (!tv.on()) tips?.paint_spot(ctx, world);
+    if (!tv.on()) {
+      tips?.paint_spot(ctx, world);
+      spectacle.paint_words(ctx, world, part);
+    }
     cast.draw(world, part);
   };
   const keep_top = create_kept(600, 44);
@@ -90,5 +93,5 @@ export function create_picture(t, app, { players: who, court, weather, city }, p
   t.mcTrail._visible = effects;
   t.all_for_vietnam = stadium.all_for_vietnam;
 
-  return { holds: tv.on, takes_space: tv.takes_space, parts: [tv, stadium, board, reasons, sky, extras, spectacle, marks, feelings, tips].filter(Boolean) };
+  return { holds: tv.on, takes_space: tv.takes_space, reviews: effects ? { review: tv.review, reviewing: tv.reviewing, review_takes_space: tv.review_takes_space } : {}, parts: [tv, stadium, board, reasons, sky, extras, spectacle, marks, feelings, tips].filter(Boolean) };
 }

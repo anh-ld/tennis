@@ -13,6 +13,8 @@ export const SPECTACLE = Object.freeze({
   SAFE_TOP: 64,
   STAGE_CENTER_X: 300,
   STAGE_CENTER_Y: 300,
+  CALLOUT_X: 155, // from the middle, to a corner behind the far baseline
+  CALLOUT_Y: 84,
   MAX_PARTICLES: 60,
   MAX_RINGS: 6,
   BURST_NORMAL: 14,
@@ -23,6 +25,8 @@ export const SPECTACLE = Object.freeze({
   LINE_EPSILON: 7,
   SAVE_REACH: 0.5,
 });
+
+const EVERYWHERE = [-1000, -700, 2600, 2000]; // past the edges of any window
 
 const PALETTE = Object.freeze({
   GOLD: '#ffd23c',
@@ -149,7 +153,7 @@ export function create_spectacle(t, app) {
   let openingFlash = SPECTACLE.OPENING_FLASH_STEPS;
   let pulseSteps = 0;
   let pulseColor = PALETTE.GOLD;
-  let banner = null; // { text, sub, color, x, y, size, life, maxLife, kind }
+  let banner = null; // { text, sub, x, y, size, life, maxLife, kind }
   let clock = 0;
   let maxRally = 0;
   let lastCallout = '';
@@ -157,10 +161,13 @@ export function create_spectacle(t, app) {
 
   const emit = (event, payload) => bus?.emit?.(event, payload);
 
-  function show_banner(text, { sub = '', color = PALETTE.GOLD, x = SPECTACLE.STAGE_CENTER_X, y = 172, size = 34, steps = SPECTACLE.BANNER_STEPS, kind = true } = {}) {
+  // The corner away from the opponent, so that play goes on clear of the words.
+  const corner_x = () => SPECTACLE.STAGE_CENTER_X + (t.mcPlayer1._x > SPECTACLE.STAGE_CENTER_X ? -1 : 1) * SPECTACLE.CALLOUT_X;
+
+  function show_banner(text, { sub = '', x = corner_x(), y = SPECTACLE.CALLOUT_Y, size = 34, steps = SPECTACLE.BANNER_STEPS, kind = true } = {}) {
     lastCallout = text;
     if (!enabled()) return;
-    banner = { text, sub, color, x, y: Math.max(SPECTACLE.SAFE_TOP + 22, y), size, life: steps, maxLife: steps, kind };
+    banner = { text, sub, x, y, size, life: steps, maxLife: steps, kind };
   }
 
   function ball_pos() {
@@ -179,7 +186,7 @@ export function create_spectacle(t, app) {
 
   let startedEmitted = false;
   // Opening hook on match start so promo clips never begin on static frames.
-  show_banner('PLAY!', { y: 215, size: 54, steps: 26 });
+  show_banner('PLAY!', { x: SPECTACLE.STAGE_CENTER_X, y: 215, size: 54, steps: 26 });
 
   t.spectacle_state = () => ({
     rally: t.rally_cnt || 0,
@@ -192,12 +199,12 @@ export function create_spectacle(t, app) {
     if (pointBannerShown || t.rally_cnt > 0 || t.play_result) return;
     if (on_match_point(t)) {
       pointBannerShown = true;
-      show_banner('MATCH POINT!', { y: 158, size: 38, steps: 42, color: PALETTE.GOLD });
+      show_banner('MATCH POINT!', { size: 38, steps: 42 });
       return;
     }
     if (game_point(t.point, t.receiver)) {
       pointBannerShown = true;
-      show_banner('BREAK POINT!', { y: 158, size: 34, steps: 36, color: PALETTE.CYAN, kind: 'flash' });
+      show_banner('BREAK POINT!', { size: 34, steps: 36, kind: 'flash' });
     }
   }
 
@@ -230,7 +237,7 @@ export function create_spectacle(t, app) {
 
       if (smash) {
         emit(Events.SPECTACLE_SMASH, { side, speed, rally });
-        show_banner('SMASH!', { x: clamp(bx, 110, 490), y: clamp(by - 28, 110, 320), size: 36, steps: 26, color: PALETTE.ORANGE });
+        show_banner('SMASH!', { size: 36, steps: 26 });
         if (enabled()) {
           particles.spawn(bx, by, SPECTACLE.BURST_SMASH, PALETTE.ORANGE, 2.2, 6.2, 3, 6, 18, random);
           particles.spawn(bx, by, Math.floor(SPECTACLE.BURST_NORMAL / 2), PALETTE.GOLD, 1.5, 4.2, 2, 4, 14, random);
@@ -238,7 +245,7 @@ export function create_spectacle(t, app) {
         }
       } else if (saved) {
         emit(Events.SPECTACLE_SAVE, { side, rally });
-        show_banner('CLUTCH SAVE!', { x: clamp(bx, 120, 480), y: clamp(by - 26, 115, 340), size: 22, steps: 24, color: PALETTE.CYAN, kind: 'flash' });
+        show_banner('CLUTCH SAVE!', { size: 22, steps: 24, kind: 'flash' });
         if (enabled()) {
           particles.spawn(bx, by, SPECTACLE.BURST_NORMAL, PALETTE.CYAN, 1.6, 4.8, 2, 4.5, 16, random);
           rings.spawn(bx, by, 52, PALETTE.CYAN, 15);
@@ -251,7 +258,7 @@ export function create_spectacle(t, app) {
       emit(Events.MATCH_BOUNCED, { x: bx, y: by, bound: t.mcBall?.bound ?? 1 });
       if (t.mcBall?.bound === 1 && !t.play_result && is_on_line()) {
         emit(Events.SPECTACLE_LINE, { x: bx, y: by, rally: t.rally_cnt });
-        show_banner('ON THE LINE!', { x: clamp(bx, 120, 480), y: clamp(by - 20, 115, 360), size: 22, steps: 24, kind: 'flash' });
+        show_banner('ON THE LINE!', { size: 22, steps: 24, kind: 'flash' });
         if (enabled()) {
           particles.spawn(bx, by, SPECTACLE.BURST_NORMAL, PALETTE.WHITE, 1.2, 3.8, 2, 4, 14, random);
           rings.spawn(bx, by, 44, PALETTE.WHITE, 14);
@@ -264,7 +271,7 @@ export function create_spectacle(t, app) {
         const side = t.mcBall?.side ?? t.server;
         const speed = t.record?.serve || '';
         emit(Events.SPECTACLE_ACE, { side, speed });
-        show_banner('ACE!', { sub: speed ? `${speed} KM/H` : '', y: 175, size: 50, steps: 42, color: PALETTE.GOLD });
+        show_banner('ACE!', { sub: speed ? `${speed} KM/H` : '', x: SPECTACLE.STAGE_CENTER_X, y: 175, size: 50, steps: 42 });
         const [bx, by] = ball_pos();
         if (enabled()) {
           particles.spawn(bx, by, SPECTACLE.BURST_SMASH, PALETTE.GOLD, 2.4, 6.8, 2.5, 5.5, 22, random);
@@ -302,44 +309,13 @@ export function create_spectacle(t, app) {
       check_point_tension();
     },
 
-    paint(ctx, world, part = 1) {
+    // Behind the players and the ball, so that no word ever hides the ball.
+    paint_words(ctx, world, part = 1) {
       if (!enabled()) return;
-      start(ctx, world);
-
-      // Subtle pulsing gold vignette while serving/returning on match point.
-      if (on_match_point(t) && !t.play_result) {
-        const beat = 0.5 + 0.5 * Math.sin((clock + part) * 0.28);
-        const vig = ctx.createRadialGradient(300, 300, 175, 300, 300, 420);
-        vig.addColorStop(0, 'rgba(255, 210, 60, 0)');
-        vig.addColorStop(1, `rgba(255, 190, 30, ${(0.08 + 0.14 * beat).toFixed(3)})`);
-        ctx.fillStyle = vig;
-        ctx.fillRect(0, 0, 600, 600);
-      }
-
-      // Opening entrance flash.
-      if (openingFlash > 0) {
-        const alpha = (openingFlash / SPECTACLE.OPENING_FLASH_STEPS) ** 2 * 0.36;
-        ctx.fillStyle = `rgba(255, 250, 215, ${alpha.toFixed(3)})`;
-        ctx.fillRect(0, 0, 600, 600);
-      }
-
-      // Additive edge pulse on point/game won.
-      if (pulseSteps > 0) {
-        const alpha = (pulseSteps / SPECTACLE.POINT_PULSE_STEPS) * 0.18;
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = pulseColor;
-        ctx.fillRect(0, 0, 600, 600);
-        ctx.restore();
-      }
-
-      rings.paint(ctx, world);
-      particles.paint(ctx, world);
-
       // Elastic slam banner for aces, smashes, line-clips, saves, and clutch points.
       const showBanner = banner && (banner.text !== 'PLAY!' || (t.rally_cnt === 0 && !t.play_result && !t.mcBall?.moving));
       if (showBanner) {
+        start(ctx, world);
         const elapsed = banner.maxLife - banner.life + part;
         const enterT = Math.min(1, elapsed / 6);
         const exitT = banner.life < 9 ? banner.life / 9 : 1;
@@ -356,6 +332,42 @@ export function create_spectacle(t, app) {
         ctx.restore();
         ctx.globalAlpha = 1;
       }
+    },
+
+    paint(ctx, world, part = 1) {
+      if (!enabled()) return;
+      start(ctx, world);
+
+      // Subtle pulsing gold vignette while serving/returning on match point.
+      if (on_match_point(t) && !t.play_result) {
+        const beat = 0.5 + 0.5 * Math.sin((clock + part) * 0.28);
+        const vig = ctx.createRadialGradient(300, 300, 175, 300, 300, 420);
+        vig.addColorStop(0, 'rgba(255, 210, 60, 0)');
+        vig.addColorStop(1, `rgba(255, 190, 30, ${(0.08 + 0.14 * beat).toFixed(3)})`);
+        ctx.fillStyle = vig;
+        ctx.fillRect(...EVERYWHERE);
+      }
+
+      // Opening entrance flash.
+      if (openingFlash > 0) {
+        const alpha = (openingFlash / SPECTACLE.OPENING_FLASH_STEPS) ** 2 * 0.36;
+        ctx.fillStyle = `rgba(255, 250, 215, ${alpha.toFixed(3)})`;
+        ctx.fillRect(...EVERYWHERE);
+      }
+
+      // Additive edge pulse on point/game won.
+      if (pulseSteps > 0) {
+        const alpha = (pulseSteps / SPECTACLE.POINT_PULSE_STEPS) * 0.18;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = pulseColor;
+        ctx.fillRect(...EVERYWHERE);
+        ctx.restore();
+      }
+
+      rings.paint(ctx, world);
+      particles.paint(ctx, world);
     },
   };
 }

@@ -14,7 +14,7 @@ const MOST = 300; // the most pixels a figure is painted tall. A closer one is e
 const NEAR = 12; // nothing closer than this is drawn
 const SIDE = 330, END = 620; // where the walls stand
 const WALL = 46, ROWS = 11, STEP = 28, RISE = 19, SEAT = 28;
-const LINE = 5;
+export const LINE = 5, MARK = 3.4; // how wide the lines are, and half of the mark a ball leaves
 const CELL_W = 14, CELL_H = 22; // a fan on the sheet, with a clear edge
 
 // The lens: from where, looking at what. zoom is the picture's height over the height it shows one unit away.
@@ -199,8 +199,8 @@ export function create_camera({ court, signs, climate = {}, fans, fan_sheet }) {
     ctx.drawImage(close_up, spot[0] - foot[0] * grown, spot[1] - foot[1] * grown, close_up.width * grown, close_up.height * grown);
   }
 
-  // now: { ball: { x, y, h, seen, trail }, players, cheer, time }
-  return (ctx, where, { ball, players, cheer = 0, time }) => {
+  // now: { ball: { x, y, h, seen, trail }, players, mark, cheer, time }. mark is where a ball came down: { x, y }
+  return (ctx, where, { ball, players, mark, cheer = 0, time }) => {
     const { width, height } = ctx.canvas;
     const view = lens(where, width, height);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -218,6 +218,10 @@ export function create_camera({ court, signs, climate = {}, fans, fan_sheet }) {
       ctx.globalCompositeOperation = 'source-over';
     }
     for (const { x, y } of players) shade(ctx, view, x, y, 17, 0.34);
+    if (mark) {
+      ctx.fillStyle = '#0a1030c8';
+      view.shape(ctx, oval(mark.x, mark.y, MARK, MARK, 24));
+    }
     if (ball.seen) shade(ctx, view, ball.x, ball.y, 5, 0.4);
     const things = [{ y: 0, paint: () => paint_net(ctx, view) }, ...players.map((player) => ({ y: player.y, paint: () => paint_player(ctx, view, player, time) }))];
     if (ball.seen) things.push({ y: ball.y, paint: () => {

@@ -41,17 +41,23 @@ export function create_sky(weather, effects) {
   const wind = { x: Math.cos(weather.angle) * weather.kmh, y: Math.sin(weather.angle) * weather.kmh / 2 };
   let clock = 0;
   const wrap = (v, size) => ((v % size) + size) % size;
-  // Spread over the window by golden steps, as (x, y, a number of its own from 0 to 1).
+  // Spread over the window by golden steps, as (x, y, a number of its own from 0 to 1). count is for a window of 1300 by 640.
+  let [left, top, wide, high] = [-350, -20, 1300, 640];
+  function fill({ canvas }, [scale, , , , x, y]) {
+    [left, top, wide, high] = [-x / scale - 50, -y / scale - 40, canvas.width / scale + 100, canvas.height / scale + 60];
+  }
   function scatter(count, vx, vy, each) {
+    count *= (wide * high) / (1300 * 640);
     for (let i = 0; i < count; i++) {
       const own = (i * 0.618) % 1;
-      each(wrap(i * 377 + clock * vx * (0.8 + 0.4 * own), 1300) - 350, wrap(i * 173 + clock * vy * (0.8 + 0.4 * own), 640) - 20, own);
+      each(wrap(i * 0.2918 * wide + clock * vx * (0.8 + 0.4 * own), wide) + left, wrap(i * 0.2703 * high + clock * vy * (0.8 + 0.4 * own), high) + top, own);
     }
   }
 
   const LEAVES = ['#c8642a', '#9c4a22', '#dca044'];
   function falling(ctx, world) {
     if (!effects) return;
+    fill(ctx, world);
     ctx.setTransform(...world);
     ctx.globalAlpha = 1;
     if (weather.kind === 'rain') {

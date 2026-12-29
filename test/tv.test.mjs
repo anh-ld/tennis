@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { direct, place } from '../src/match/tv.js';
+import { line_call } from '../src/match/reasons.js';
+import { direct, place, place_review } from '../src/match/tv.js';
 
 // A film of a point: who hit at which step, and when it was decided.
 const film_of = (hits, over, length) => Array.from({ length }, (_, i) => {
@@ -43,5 +44,20 @@ test('the camera stays inside the stadium and clear of the hitter', () => {
       assert.ok(Math.hypot(from[0] - x, from[2] - way * y) > 70, `${angle} ${from} ${x} ${way * y}`);
       assert.ok(Math.hypot(from[0] - to[0], from[2] - to[2]) > 20);
     }
+  }
+});
+
+test('a line call goes by the nearest line, for both sides and for a serve', () => {
+  assert.deepEqual(line_call({ vx: 183, vy: -100, side: 0 }, false, 1), { by: -3, away: [1, 0] });
+  assert.deepEqual(line_call({ vx: 20, vy: -358, side: 0 }, false, 1), { by: 2, away: [0, -1] });
+  assert.deepEqual(line_call({ vx: -20, vy: 364, side: 1 }, false, 1), { by: -4, away: [0, 1] });
+  assert.deepEqual(line_call({ vx: 3, vy: -150, side: 0 }, true, 1), { by: -3, away: [1, 0] }); // over the middle line
+  assert.equal(line_call({ vx: 0, vy: 50, side: 0 }, false, 1), null); // in the net
+});
+
+test('the closer look stays inside the stadium', () => {
+  for (const [x, y, away] of [[186, 100, [1, 0]], [-186, -350, [-1, 0]], [170, 366, [0, 1]], [0, -366, [0, -1]]]) for (const near of [0, 1]) {
+    const { from } = place_review({ x, y }, away, near);
+    assert.ok(Math.abs(from[0]) < 330 && from[1] > 20 && Math.abs(from[2]) < 620, `${from}`);
   }
 });

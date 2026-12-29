@@ -123,8 +123,13 @@ test('spectacle triggers opening hook, smash, ace, line-clip, and caps particles
   assert.ok(particles > 0 && particles <= SPECTACLE.MAX_PARTICLES, `${particles} particles`);
 
   // Paint safely with fake canvas
-  const { page } = fake_canvas();
+  const { page, texts } = fake_canvas();
   spec.paint(page, [1, 0, 0, 1, 0, 0], 1);
+
+  // The words are painted apart, behind the ball
+  assert.deepEqual(texts, []);
+  spec.paint_words(page, [1, 0, 0, 1, 0, 0], 1);
+  assert.ok(texts.includes('SMASH!'));
 
   // Line clip
   t.rally_cnt = 3;
@@ -139,7 +144,7 @@ test('spectacle triggers opening hook, smash, ace, line-clip, and caps particles
   // A replay may hold the match while ACE! is still up: the next point starts without it
   const written = () => {
     const { page: next, texts } = fake_canvas();
-    spec.paint(next, [1, 0, 0, 1, 0, 0], 1);
+    spec.paint_words(next, [1, 0, 0, 1, 0, 0], 1);
     return texts;
   };
   assert.ok(written().length > 0);

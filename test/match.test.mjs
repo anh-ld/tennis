@@ -913,19 +913,24 @@ test('the computer sees a ball fly just as it does, with spin, wind and both bou
 });
 
 test('effects are drawing only: a match plays the same with them on and off', () => {
+  let reviews = 0;
   const [on, off] = [true, false].map((effects) => {
     let drawn = 0;
-    const own = seeded(7), bot = seeded(9);
+    const own = seeded(60), bot = seeded(9);
     const [near, far] = [ROSTER[1], ROSTER[6]].map((player) => ({ ...player, skills: player.sets.clay }));
     const port = new_match({ pname: ['A', 'B'], players: [near, far], court: COURTS.clay, random: () => { drawn++; return own(); }, settings: { effects }, opponent: 'hard' });
     const act = create_bot(port.root, COURTS.clay, bot, port.key, 8);
+    const reviewing = () => !!port.root.reviewing?.();
     return Array.from({ length: 2500 }, () => {
       act();
       port.step();
+      if (reviewing()) reviews++;
+      while (reviewing()) port.step(); // the match stands still for a closer look
       return [drawn, port.root.score_txt, ...Object.values(pick(port.root.mcBall, 'vx vy vh')), ...Object.values(pick(port.root.mcPlayer0, 'vx vy stat')), ...Object.values(pick(port.root.mcPlayer1, 'vx vy stat'))].join();
     });
   });
   assert.ok(on.at(-1).split(',')[0] > 100);
+  assert.ok(reviews > 0, 'a ball near a line');
   assert.deepEqual(on, off);
 });
 
@@ -1081,4 +1086,56 @@ test('Up is a lob over a computer at the net, deep and out of its reach, and a n
   assert.ok(lob.over > 120 && lob.lands.vy < -270, JSON.stringify(lob));
   assert.ok(shot({ keys: [UP, LEFT] }).to < -50 && shot({ keys: [UP, RIGHT] }).to > 50);
   for (const keys of [[], [LEFT], [RIGHT]]) assert.ok(shot({ keys }).speed > 0.9 * shot({ keys, com: -380 }).speed); // to pass it
+});
+
+// Your shot comes down at vx in a rally, and nobody gets to it.
+const shot_down_at = (vx, settings) => {
+  const port = situation({ rally_cnt: 4 }, { settings });
+  Object.assign(port.root.mcBall, { moving: 1, side: 0, bound: 0, vx, vy: -100, vh: 1, ax: 0, ay: -5, up: 0, down: 3, _visible: true });
+  port.step();
+  return port;
+};
+
+test('a ball that is just out gets a closer look, for a second and a half, and then the point goes on', () => {
+  for (const [vx, looks] of [[183, true], [194, false], [230, false]]) {
+    const port = shot_down_at(vx), { root } = port;
+    assert.equal(root.play_result, 2);
+    let from = 0, seen = 0;
+    for (let i = 1; i < 90 && root.mcMes._currentframe !== 13; i++) {
+      port.step();
+      if (root.reviewing()) { from ||= i; seen++; }
+    }
+    assert.equal(seen > 0, looks, `${vx}`);
+    assert.deepEqual(root.point, [0, 1]);
+    if (looks) assert.deepEqual([from, seen], [30, 45]); // after the call, and 45 steps are 1.5 s
+    assert.ok(root.mcPlayer0._visible && root.mcBall._visible);
+  }
+  const off = shot_down_at(183, { effects: false });
+  run(off, 31);
+  assert.equal(off.root.mcMes._currentframe, 13);
+});
+
+test('Space skips the closer look, but neither serves nor swings', () => {
+  const port = shot_down_at(183), { root } = port;
+  while (!root.reviewing()) port.step();
+  press_and_hold(port, 2);
+  assert.ok(root.reviewing(), 'not at once: that press was meant for the ball');
+  run(port, 8);
+  port.key(SPACE, true);
+  run(port, 2);
+  assert.ok(!root.reviewing());
+  run(port, 40);
+  assert.equal(root.mcPlayer0.stat, PS_SERVE); // the key is still down
+});
+const press_and_hold = (port, steps) => { port.key(SPACE, true); run(port, steps); port.key(SPACE, false); };
+
+test('a smash holds the picture for one step, and the ball goes on', () => {
+  const port = situation({ rally_cnt: 4 }), { root } = port, { mcPlayer0, mcBall } = root;
+  Object.assign(mcPlayer0, { stat: 1, vx: 0, vy: 300 });
+  Object.assign(mcBall, { moving: 1, side: 1, bound: 1, lift: 1, vx: 10, vy: 280, vh: 100, ax: 0, ay: 1, up: 3, down: 0, _visible: true });
+  port.key(SPACE, true);
+  const held = Array.from({ length: 8 }, () => { const was = mcBall.vy; port.step(); return [root.hit_stop(), mcBall.vy !== was]; });
+  assert.equal(root.mcPlayer0.stroke_type, SMASH);
+  assert.equal(held.filter(([stops]) => stops).length, 1);
+  assert.ok(held.every(([, moves]) => moves));
 });

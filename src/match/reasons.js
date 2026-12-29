@@ -6,7 +6,7 @@ import { RESULT_FAULT, RESULT_MISS, RESULT_OUT } from './states.js';
 
 const CM_ALONG = 3.3, CM_ACROSS = 2.3; // to a court unit, as on a real court of 8.23 by 23.77 metres
 
-function out_by({ mcBall: { vx, vy, side }, rally_cnt, serve_pos }) {
+export function out_by({ mcBall: { vx, vy, side }, rally_cnt, serve_pos }) {
   const serve = rally_cnt <= 1, forward = side === 0 ? -vy : vy;
   if (forward < 0) return 'NET';
   const long = (forward - (serve ? SERVE_H : COURT_H)) * CM_ALONG;
@@ -21,6 +21,16 @@ function miss_of({ mcBall, mcPlayer0: { vy, hit_y1, hit_y2 } }) {
   if (ahead < hit_y1) return 'TOO EARLY';
   if (ahead > hit_y2) return 'TOO LATE';
   return mcBall.vh > HIT_Z ? 'TOO HIGH' : 'TOO FAR';
+}
+
+// How far inside the lines a ball came down, in the court's units, where below 0 is out, and which way out is from the nearest line.
+// Null for a ball that did not cross the net.
+export function line_call({ vx, vy, side }, serve, serve_pos) {
+  const forward = side === 0 ? -vy : vy, [x1, x2] = serve ? service_half(serve_pos, side) : [-COURT_W, COURT_W];
+  if (forward < 0) return null;
+  const lines = [[vx - x1, [-1, 0]], [x2 - vx, [1, 0]], [(serve ? SERVE_H : COURT_H) - forward, [0, side === 0 ? -1 : 1]]];
+  const [by, away] = lines.reduce((a, b) => (b[0] < a[0] ? b : a));
+  return { by, away };
 }
 
 export function create_reasons(t) {
