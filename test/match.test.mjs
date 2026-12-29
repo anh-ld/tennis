@@ -1139,3 +1139,37 @@ test('a smash holds the picture for one step, and the ball goes on', () => {
   assert.equal(held.filter(([stops]) => stops).length, 1);
   assert.ok(held.every(([, moves]) => moves));
 });
+
+// Your serve with Space at a step of the toss: what was told of the hit, and where the ball was going.
+const serve_at = (press, { fault = 0, skills = { control: 1 }, seed = 7 } = {}) => {
+  const port = situation({}, { you: athlete(skills), random: seeded(seed) }), { root } = port, { mcPlayer0: me, mcBall } = root;
+  root.fault_cnt = fault;
+  if (fault) port.key(UP, true); // deep, where a serve can go long
+  port.key(SPACE, true);
+  port.step();
+  port.key(SPACE, false);
+  while (me.cnt < press - 1) port.step();
+  port.key(SPACE, true);
+  port.step();
+  port.key(SPACE, false);
+  run(port, 3);
+  assert.equal(root.rally_cnt, 1, `pressed at step ${press}`);
+  return { pace: Math.hypot(mcBall.ax, mcBall.ay), kick: mcBall.kick, x: mcBall.dx, y: mcBall.dy, banner: root.spectacle_state().lastCallout };
+};
+
+test('a serve at the top of the toss is faster, and any other is as it was', () => {
+  const perfect = Array.from({ length: 21 }, (_, i) => i + 10).filter((press) => serve_at(press).banner === 'PERFECT!');
+  assert.deepEqual(perfect, [14, 15, 16, 17, 18, 19, 20]);
+  const [early, top, late] = [10, 17, 28].map((press) => serve_at(press));
+  assert.ok(Math.abs(early.pace - late.pace) < 0.5, `${early.pace} ${late.pace}`);
+  assert.ok(top.pace / early.pace > 1.05, `${top.pace} ${early.pace}`);
+  assert.equal(top.kick, early.kick);
+});
+
+test('a second serve at the top of the toss lands safely and bounces higher', () => {
+  const out = (press) => Array.from({ length: 60 }, (_, seed) => serve_at(press, { fault: 1, seed })).filter(({ x, y }) => y < -200 || y > 0 || x < -180 || x > 0).length;
+  assert.ok(out(10) > 3, `${out(10)}`);
+  assert.equal(out(17), 0);
+  const [plain, top] = [10, 17].map((press) => serve_at(press, { fault: 1 }));
+  assert.ok(top.kick > plain.kick);
+});

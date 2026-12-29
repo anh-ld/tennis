@@ -23,6 +23,9 @@ const SAVED = 0.45; // the speed a shot loses in a save at full stretch
 const NERVES = 1.25; // the server's spread on a break point
 
 const TOSS_H = 50;
+const TOP_H = 114; // a serve hit this high is at the top of the toss, which goes up to 118: 7 of the 21 steps in which Space serves
+// What that gives: more speed on a first serve, and on a second one a safe place and a high bounce for a little speed.
+const FIRST_PACE = 1.08, SECOND_PACE = 0.94, SECOND_KICK = 1.2, SECOND_SPREAD = 0.4;
 const WM_WAIT = 1, WM_MOVE = 2; // the computer standing or running
 
 // skills are eight numbers, from 1 to 10. The original's ran from 0 to 9.
@@ -48,7 +51,7 @@ function prepare_player(mc, { skills, trait = {}, left, look }, more_stamina) {
 // players, opponent and memory are the fixture's (src/match/match.js). court is the court as it plays in the weather, run a factor
 // on the running speed, and more_stamina is added to both players'. held() says whether a replay or a closer look holds the match still.
 // tell(event, ...) is called with
-//   new_point; struck, { side, speed }; whiffed: you swung and hit nothing; expected: the computer saw your shot coming; bounced;
+//   new_point; struck, { side, speed, perfect }, where perfect is a serve at the top of the toss; whiffed: you swung and hit nothing; expected: the computer saw your shot coming; bounced;
 //   result, res: a ball decided it, before anyone gets the point; point, game: the winner has got it; match_over;
 //   before_step; moved: the match has gone on by a step; step: a step is over, also one that was held.
 export function create_rules(t, { players: who, court, run, more_stamina, opponent, memory }, { random, tell, held, on_end }) {
@@ -216,6 +219,7 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
 
   function start_toss(pn) {
     const mc = players[pn];
+    if (pn === 1) mc.on_top = !!brain && random() < brain.top_serves; // the computer always hits at the same moment, so this stands for it
     mc.stat = PS_TOSS;
     mc.gotoAndStop('toss');
     mc.cnt = 0;
@@ -246,6 +250,9 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
 
   const volleying = (ball = mcBall) => t.rally_cnt > 0 && ball.bound === 0;
 
+  const top_serve = (side, ball) => t.rally_cnt === 0 && (side === 1 ? players[1].on_top : ball.vh >= TOP_H);
+  const serve_spread = (side, ball) => (top_serve(side, ball) && t.fault_cnt ? SECOND_SPREAD : 1);
+
   const reach_of = (mc, volley) => (volley ? mc.reach : 0) + (mc.trait.reach ?? 0);
 
   const check_hit = (pn) => meets(mcBall, players[pn], reach_of(players[pn], volleying()));
@@ -266,7 +273,7 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
     check_pad();
     const cx = Math.sign(pad_hori) + 1;
     const cy = Math.sign(pad_vart) + 1;
-    const [x, y] = land_in(cx, cy, spread_of(0));
+    const [x, y] = land_in(cx, cy, spread_of(0) * serve_spread(0, mcBall));
     // A deep shot goes high over a computer that has come to the net.
     lobbed = !!brain && t.rally_cnt > 0 && players[0].stroke_type !== SMASH && pad_vart < 0 && players[1].vy > -LOB_OVER;
     start_move_ball(x, y, 0, lobbed ? LOB : 1);
@@ -420,7 +427,7 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
       you: { vx: you.vx, vy: you.vy, moving: running, foot: run_speed(0), weak: you.forehand > you.backhand ? -you.hand : you.hand },
       me: { vx: mc.vx, vy: mc.vy, foot: run_speed(1) },
       bold: boldness(),
-      spread: spread_of(1) * strain * (break_point() ? brain.nerve(t.server === 1) : 1),
+      spread: spread_of(1) * serve_spread(1, ball) * strain * (break_point() ? brain.nerve(t.server === 1) : 1),
       serve_pos: serve ? t.serve_pos : 0,
       second_serve: t.fault_cnt > 0,
       volleying: volleying(ball),
@@ -480,18 +487,21 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
   function shot_to(dx, dy, side, pace = 1, kick = 1, from = mcBall) {
     const mc = players[side];
     const max_speed = { [FORE]: mc.forehand, [BACK]: mc.backhand, [SMASH]: mc.serve }[mc.stroke_type];
-    const factor = (volleying(from) ? mc.volley : 1) * effect(side, 'speed') * Math.min(pace, save_pace(mc, from));
+    const top = top_serve(side, from), second = t.fault_cnt > 0;
+    if (top && second) kick *= SECOND_KICK;
+    const factor = (volleying(from) ? mc.volley : 1) * effect(side, 'speed') * (top ? (second ? SECOND_PACE : FIRST_PACE) : 1) * Math.min(pace, save_pace(mc, from));
     const ball = launch(from, dx, dy, { side, max_speed, factor, serve: t.rally_cnt === 0, wind: court.wind });
     return { ...ball, down: 0, spin: mc.spin, kick: effect(side, 'bounce') * kick };
   }
 
   function start_move_ball(dx, dy, side, pace, kick) {
+    const perfect = top_serve(side, mcBall);
     const { speed, ...ball } = shot_to(dx, dy, side, pace, kick);
     const touched = t.rally_cnt === 1 && mcBall.bound === 0; // a serve must bounce first
     Object.assign(mcBall, { side, dx, dy, bound: 0, ...ball });
     t.rally_cnt++;
     if (touched) set_result(RESULT_VOLLEY);
-    tell('struck', { side, speed, aimed: side === 0 && pad_hori !== 0 });
+    tell('struck', { side, speed, perfect, aimed: side === 0 && pad_hori !== 0 });
   }
 
   function move_ball() {

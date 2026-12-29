@@ -5,6 +5,7 @@ import { create_brain, habit_text, STRENGTHS } from '../src/match/brain.js';
 import { STYLES } from '../src/styles.js';
 import { seeded } from '../src/util.js';
 
+const SLOW = { timeout: 30_000 }; // thousands of shots, which take over 5 seconds on a busy computer
 const brain = (opponent = 'normal', style) => create_brain({ opponent, style, court: COURTS.hard, random: seeded(5) });
 
 // A hit from the middle of its baseline, a little simpler than the match's own.
@@ -29,7 +30,7 @@ test('it goes for your weaker side, most of all with a style for it', () => {
   assert.ok(x({ backhand: 1 }, -1) < x({}, -1));
 });
 
-test('normal and hard look one shot ahead, by their own speed, and easy does not', () => {
+test('normal and hard look one shot ahead, by their own speed, and easy does not', SLOW, () => {
   const picks = (opponent, foot) => shots(brain(opponent), { you: you(), me: me({ vx: 150, foot }) }).map(({ x, y }) => [x, y]);
   assert.deepEqual(picks('easy', 3), picks('easy', 9));
   for (const opponent of ['normal', 'hard']) assert.notDeepEqual(picks(opponent, 3), picks(opponent, 9), opponent);
@@ -39,7 +40,7 @@ test('normal and hard look one shot ahead, by their own speed, and easy does not
   assert.ok(both.length > 5 && both.every((key) => slow.get(key) <= fast.get(key)) && both.some((key) => slow.get(key) < fast.get(key) - 0.05));
 });
 
-test('it aims inside the lines in trouble, and only normal goes for them when it is far ahead', () => {
+test('it aims inside the lines in trouble, and only normal goes for them when it is far ahead', SLOW, () => {
   const near_lines = (opponent, bold) => shots(brain(opponent), { you: you(), bold }, 400).filter(({ x }) => Math.abs(x) > 130).length;
   const [easy, normal, hard] = ['easy', 'normal', 'hard'].map((opponent) => [-1, 0, 1].map((bold) => near_lines(opponent, bold)));
   assert.ok(easy[0] === easy[1] && easy[1] === easy[2], `${easy}`);
@@ -47,7 +48,7 @@ test('it aims inside the lines in trouble, and only normal goes for them when it
   assert.ok(hard[0] < hard[1] && hard[1] === hard[2], `${hard}`);
 });
 
-test('it passes you at the net, and on your way there once you have come in often', () => {
+test('it passes you at the net, and on your way there once you have come in often', SLOW, () => {
   const past = (opponent, vy, seen) => {
     const mind = brain(opponent);
     for (let i = 0; i < 8; i++) mind.watch(you({ vy: seen }), 0);
@@ -142,7 +143,7 @@ test('each player serves where they do in real life', () => {
   assert.ok(zones('VENUS', 1)[1] > 2 * zones('MEDVEDEV', 1)[1], 'at the body');
 });
 
-test('a plan is two shots in a row, and it changes when it keeps losing', () => {
+test('a plan is two shots in a row, and it changes when it keeps losing', SLOW, () => {
   const after = (losses) => {
     let lines = 0, slices = 0;
     const mind = brain('normal', STYLES.MURRAY);
@@ -188,7 +189,7 @@ test('the more risk a player likes, the nearer the lines it aims', () => {
   }
 });
 
-test('everyone who starts a plan with a wide shot can hit one, on every level', () => {
+test('everyone who starts a plan with a wide shot can hit one, on every level', SLOW, () => {
   for (const level of Object.keys(STRENGTHS)) {
     for (const [name, style] of Object.entries(STYLES).filter(([, { plans }]) => plans.some(([start]) => start === 'wide'))) {
       assert.ok(shots(brain(level, style), { you: you({ vx: -140 }) }, 100).some(({ x, wide }) => wide && Math.abs(x) > 60), `${name} ${level}`);
@@ -209,7 +210,7 @@ test('a net player comes in more often than one who stays back', () => {
   assert.ok(comes(17) > comes(6) + 0.1, `${comes(17)} ${comes(6)}`);
 });
 
-test('the court changes the shots: more drop shots on clay', () => {
+test('the court changes the shots: more drop shots on clay', SLOW, () => {
   const drops = (court) => share(shots(create_brain({ opponent: 'normal', style: STYLES.MEDVEDEV, court, random: seeded(5) }), { you: you() }, 2000), is('drop'));
   assert.ok(drops(COURTS.clay) > drops(COURTS.hard));
 });

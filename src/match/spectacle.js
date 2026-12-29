@@ -224,7 +224,7 @@ export function create_spectacle(t, app) {
       check_point_tension();
     },
 
-    struck({ side, speed }) {
+    struck({ side, speed, perfect }) {
       const rally = t.rally_cnt || 0;
       if (rally > maxRally) maxRally = rally;
       const mc = players[side];
@@ -235,6 +235,7 @@ export function create_spectacle(t, app) {
       emit(Events.MATCH_STRUCK, { side, speed, rally, smash, saved });
       emit(Events.SPECTACLE_HIT, { side, x: bx, y: by, smash, saved, rally });
 
+      if (perfect && side === 0) show_banner('PERFECT!', { size: 26, steps: 26 });
       if (smash) {
         emit(Events.SPECTACLE_SMASH, { side, speed, rally });
         show_banner('SMASH!', { size: 36, steps: 26 });
