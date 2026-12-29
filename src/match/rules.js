@@ -506,7 +506,10 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
 
   function move_ball() {
     if (mcBall.moving !== 1) return;
-    const bounced = move(mcBall, t.rally_cnt ? court : calm); // the wind leaves a toss alone
+    // On a plain copy: once move() has seen a clip, browsers run it at half the speed, also for the thousands of steps the computer thinks ahead.
+    const { vx, vy, vh, ax, ay, up, down, bound, moving, spin, kick, lift } = mcBall, ball = { vx, vy, vh, ax, ay, up, down, bound, moving, spin, kick, lift };
+    const bounced = move(ball, t.rally_cnt ? court : calm); // the wind leaves a toss alone
+    Object.assign(mcBall, ball);
     place_ball(mcBall, mcBallShadow);
     if (!bounced) return;
     mcBound._x = mcBall._x;

@@ -2,7 +2,7 @@
 // the joints of src/figure/poses.js. Sizes are for a player 100 tall who stands on y = 0. Drawing only.
 import { FOLLOWS, HEAD_AT, pose_at, stance_of } from './poses.js';
 import { hair_shape, head_shape, MAN, WOMAN } from './heads.js';
-import { FACES, frame, own_mesh, render } from './shapes3d.js';
+import { bounds_of, FACES, frame, own_mesh, render } from './shapes3d.js';
 import { recent } from '../util.js';
 import { add, between, dot, length, unit, cross, times } from '../vectors.js';
 
@@ -377,11 +377,12 @@ function plan({ a, d, e, f }, [x, y, size, kit, { time = 0, pose = pose_at('stan
   const { build: [wide, tall] = [1, 1], eyes = '#5a3a1c', hair = '#5a3a1c', beard, face: features } = kit.look ?? {};
   const scale = (d * size * tall) / 100, stretch = (a * wide) / (d * tall);
   const [px, py] = [e + x * a, f + y * d];
-  const [from_x, from_y] = [Math.floor(px - ROOM.side * scale * stretch), Math.floor(py - ROOM.above * scale)];
-  const w = Math.ceil(2 * ROOM.side * scale * stretch) + 2, h = Math.ceil((ROOM.above + ROOM.below) * scale) + 2;
   const { shapes, skin, ...rest } = build(kit, pose, time, pitch);
   const face = face_of({ hair, eyes, beard, woman: !kit.shorts, skin, face: features }, pose.happy ? 'happy' : pose.sad ? 'sad' : pose.effort ? 'effort' : '', time % BLINK >= BLINK - SHUT, scale < 0.9 ? 128 : scale < 3 ? 256 : 512);
-  return { ...rest, shapes, face, w, h, from_x, from_y, foot_x: px - from_x, foot_y: py - from_y, scale: scale / Math.cos(pitch), stretch, yaw: yaw + (back ? Math.PI : 0), pitch, ground, light };
+  const view = { scale: scale / Math.cos(pitch), stretch, yaw: yaw + (back ? Math.PI : 0), pitch };
+  // Only the pixels that it fills, as each one is copied several times in every picture.
+  const [left, top, right, bottom] = bounds_of(shapes, view), from_x = Math.floor(px + left) - 1, from_y = Math.floor(py + top) - 1;
+  return { ...rest, ...view, shapes, face, w: Math.ceil(px + right) + 1 - from_x, h: Math.ceil(py + bottom) + 1 - from_y, from_x, from_y, foot_x: px - from_x, foot_y: py - from_y, ground, light };
 }
 
 export function paint_hero(ctx, ...how) {

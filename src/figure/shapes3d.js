@@ -241,9 +241,28 @@ function draw_all(shapes, meshes) {
   }
 }
 
+// How far a mesh goes from its own middle at most: round ones 1, a head in its own units, and all others.
+const REACH = { ball: 1.01, disc: 1.01 }, HEAD_REACH = 26, USUAL_REACH = 1.5;
+// The part of the picture that shapes fill, in pixels from the feet: [left, top, right, bottom]. The rest are as for draw_figure.
+export function bounds_of(shapes, { yaw, pitch, scale, stretch }) {
+  const [c, s, sin, cos] = [Math.cos(yaw), Math.sin(yaw), Math.sin(pitch), Math.cos(pitch)];
+  const across = (v) => (v[0] * c + v[2] * s) * scale * stretch, down = (v) => ((v[2] * c - v[0] * s) * sin - v[1] * cos) * scale;
+  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const { mesh, at, axes: [x, y, z], size: [r1, r2, long] = [1, 1, 0] } of shapes) {
+    const reach = (REACH[mesh] ?? (own_shapes.has(mesh) ? HEAD_REACH : USUAL_REACH)) * Math.max(r1, r2);
+    const wide = reach * Math.hypot(across(x), across(y), across(z)), high = reach * Math.hypot(down(x), down(y), down(z));
+    const px = across(at), py = down(at), ex = across(y) * long, ey = down(y) * long; // a limb goes on to its other end
+    left = Math.min(left, px + Math.min(0, ex) - wide);
+    right = Math.max(right, px + Math.max(0, ex) + wide);
+    top = Math.min(top, py + Math.min(0, ey) - high);
+    bottom = Math.max(bottom, py + Math.max(0, ey) + high);
+  }
+  return [left, top, right, bottom];
+}
+
 // The canvas grows in steps, because each one stops the picture for a moment. What it has too much costs time as well, in every
 // picture, so it shrinks after a while of small ones.
-const GROW = 64, PATIENCE = 60;
+const GROW = 512, PATIENCE = 60;
 let small = 0; // pictures in a row that needed less than half of it
 function fit(canvas, w, h) {
   const [wide, high] = [w, h].map((v) => Math.ceil(v / GROW) * GROW);

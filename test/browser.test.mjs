@@ -151,3 +151,28 @@ test('a slow device draws the same player with rough edges', options, async () =
   assert.ok(seen.smooth > 5000, `${seen.smooth}`);
   for (const rough of seen.rough) assert.ok(Math.abs(rough / seen.smooth - 1) < 0.02, `${rough} ${seen.smooth}`);
 });
+
+test('the picture of a player has room for all of them, racket and hair too', options, async () => {
+  const seen = await visit(`<!DOCTYPE html>${WATCH}<script type="module">
+    try {
+      const [{ paint_sheet }, { pose_at }, { ROSTER }] = await Promise.all(['figure/hero', 'figure/poses', 'players'].map((name) => import('/src/' + name + '.js')));
+      const sheet = document.createElement('canvas'), cut = [];
+      let widest = 0;
+      ROSTER.forEach((player, i) => ['toss', 'fore', 'back', 'smash', 'dive', 'left', 'win'].forEach((label, k) => {
+        const frame = 1 + (i + k) % 9, view = { time: frame, pose: pose_at(label, frame, frame), yaw: i - 8, pitch: 0.2 * (k % 5) };
+        const [{ w, h }] = paint_sheet(sheet, [{ m: { a: 1, d: 1, e: 0.3, f: 0.7 }, how: [0, 0, 160, player, view] }]);
+        const { data } = sheet.getContext('2d').getImageData(0, 0, w, h);
+        for (let at = 0; at < w * h; at++) if (data[4 * at + 3] && (at % w === 0 || at % w === w - 1 || at < w || at >= w * (h - 1))) return cut.push(player.name + ' ' + label + ' ' + frame);
+        widest = Math.max(widest, w);
+      }));
+      check_cards();
+      report({ cut, widest });
+    } catch (error) {
+      errors.push(error.stack);
+      report();
+    }
+  </script>`);
+  assert.deepEqual(seen.errors, []);
+  assert.deepEqual(seen.cut, []);
+  assert.ok(seen.widest < 320, `${seen.widest} pixels, as each one costs time`);
+});
