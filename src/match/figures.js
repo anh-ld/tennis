@@ -12,7 +12,7 @@ const TIRED = 130; // the ms a weary player takes to sink down, or to come up ag
 const TURN_TIME = 30, VEER = 45; // and a body to turn to another aim, and to another way to run
 const FLOWS = ['ux', 'uz', 'slide_x', 'slide_z', 'ready', 'hop', 'from']; // what goes smoothly from one step of the match to the next
 const STROKES = ['fore', 'back', 'smash'];
-const SETTLE = 110, SWING = 60, LUNGE = 25, RISE = 380, CLIMB = 560; // ms a change of animation takes to look smooth, the last two after a save, and after a dive with time to get up
+const SETTLE = 110, SWING = 60, LUNGE = 25, RISE = 380; // ms a change of animation takes to look smooth, the last after a save
 
 // The clip inside a player's clip that holds the drawings of a stroke.
 const inner = (clip) => [...clip._children.values()].find((child) => child._sprite);
@@ -28,7 +28,7 @@ export function animation({ _currentframe: now, _sprite: { labels } }) {
 // Its motion (src/match/motion.js) says where it runs and where it meets the ball.
 export function create_figure(clip, player, { back, ground, light, ball }) {
   const kit = { ...player, look: { ...player.look, build: [1, 1], head: 0.66 } }; // the clip itself is scaled by the build, and the head is a little large, to be seen from afar
-  const { one_hand, fore = 'fore', back: back_look, save } = player.look ?? {};
+  const { one_hand, fore = 'fore', back: back_look, save: own_save } = player.look ?? {};
   const backhand = one_hand ? 'back' : 'back2', strokes = { fore, back: back_look ?? backhand };
   let swoosh = null;
   let label = null, from = null, since = 0, shown = null;
@@ -58,7 +58,7 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
   }
 
   function pose({ plain, frame, motion }, now) {
-    const { mood, weary = 0 } = clip.act ?? {};
+    const { mood, weary = 0 } = clip.act ?? {}, save = motion?.dive ? 'dive' : own_save; // everybody dives for a ball that passes them
     const next = mood && ['wait', 'win', 'lose'].includes(plain) ? mood : plain;
     if (next !== label) [label, from, since] = [next, shown, now];
     const stroke = STROKES.includes(label), name = stroke ? stroke_name(motion) : label;
@@ -90,7 +90,7 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
     if (motion && (plain === 'left' || plain === 'right' || label === 'wait')) target = follow(prepare(target, motion.ready, backhand, motion.over, motion.volley), 1, 0, motion.from * (1 - 0.6 * (target.stride ?? 0)));
     if (motion && label === 'wait') target = settle(target, motion);
     if (motion && (plain === 'left' || plain === 'right')) target = drive(target, motion);
-    const done = (now - since) / (lunge ? LUNGE : stroke ? SWING : from?.saved > 0.2 ? (save === 'dive' && label === 'wait' ? CLIMB : RISE) : SETTLE);
+    const done = (now - since) / (lunge ? LUNGE : stroke ? SWING : from?.saved > 0.2 ? RISE : SETTLE);
     // The racket goes the short way round, also after a swing through a whole circle.
     if (from) from.turn += 2 * Math.PI * Math.round((target.turn - from.turn) / (2 * Math.PI));
     shown = from && done < 1 ? blend(from, target, done) : target;

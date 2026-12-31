@@ -225,6 +225,8 @@ export function create_spectacle(t, app) {
       check_point_tension();
     },
 
+    dived() { show_banner('DIVE!', { size: 42, steps: 34 }); },
+
     struck({ side, speed, perfect }) {
       const rally = t.rally_cnt || 0;
       if (rally > maxRally) maxRally = rally;
@@ -247,7 +249,7 @@ export function create_spectacle(t, app) {
         }
       } else if (saved) {
         emit(Events.SPECTACLE_SAVE, { side, rally });
-        show_banner('CLUTCH SAVE!', { size: 22, steps: 24, kind: 'flash' });
+        if (!mc.dive) show_banner('CLUTCH SAVE!', { size: 22, steps: 24, kind: 'flash' });
         if (enabled()) {
           particles.spawn(bx, by, SPECTACLE.BURST_NORMAL, PALETTE.CYAN, 1.6, 4.8, 2, 4.5, 16, random);
           rings.spawn(bx, by, 52, PALETTE.CYAN, 15);

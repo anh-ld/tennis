@@ -19,6 +19,9 @@ const TIRED_PER_SHOT = 0.02, TIRED_FLOOR = 0.7; // running lost per shot once a 
 const LOB = 0.55; // how fast your lob is, next to a normal shot
 const LOB_OVER = 250; // how near the net the computer must be for it
 const TURN = 14; // steps the computer needs to turn round and run back after a lob
+const DIVE = 60; // how much further to the side a dive gets the computer
+const GET_UP = 4, SLOW = 48; // after the stroke it needs these steps to stand up, and then these to run at full speed again
+const BARELY = 18; // it also dives for a ball that is this near the end of its reach
 const SAVED = 0.45; // the speed a shot loses in a save at full stretch
 const NERVES = 1.25; // the server's spread on a break point
 
@@ -51,7 +54,7 @@ function prepare_player(mc, { skills, trait = {}, left, look }, more_stamina) {
 // players, opponent and memory are the fixture's (src/match/match.js). court is the court as it plays in the weather, run a factor
 // on the running speed, and more_stamina is added to both players'. held() says whether a replay or a closer look holds the match still.
 // tell(event, ...) is called with
-//   new_point; struck, { side, speed, perfect }, where perfect is a serve at the top of the toss; whiffed: you swung and hit nothing; expected: the computer saw your shot coming; bounced;
+//   new_point; struck, { side, speed, perfect }, where perfect is a serve at the top of the toss; whiffed: you swung and hit nothing; expected: the computer saw your shot coming; dived: it throws itself at a ball that passes it; bounced;
 //   result, res: a ball decided it, before anyone gets the point; point, game: the winner has got it; match_over;
 //   before_step; moved: the match has gone on by a step; step: a step is over, also one that was held.
 export function create_rules(t, { players: who, court, run, more_stamina, opponent, memory }, { random, tell, held, on_end }) {
@@ -64,6 +67,7 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
   let expected = false; // the computer saw your last shot coming
   let leaving = false; // your ball is going out, so it lets it go
   let lobbed = false; // your last shot was a lob
+  let dives; // whether it dives for your last shot: undefined until that is needed
   let running = 0, last_x = 0; // which way you run
 
   players.forEach((mc, i) => prepare_player(mc, who[i], more_stamina));
@@ -111,6 +115,7 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
       players[1].vy = -COURT_H - brain.return_depth(t.fault_cnt > 0);
       player_position(1);
     }
+    players[1].dive = players[1].down = 0;
     init_ball();
   }
 
@@ -179,6 +184,7 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
         set_ball_dest_user();
         expected = !!brain && brain.watch(mc, mcBall.dx, t.rally_cnt === 1 ? t.serve_pos : 0);
         if (expected) tell('expected');
+        dives = undefined;
         leaving = false;
         if (players[1].stat === PS_WAIT) {
           players[1].stat = PS_FREEZE;
@@ -326,20 +332,35 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
         if (mc.cnt > 22) start_stroke_com();
         break;
       case PS_WAIT: {
+        if (mc.down > 0 && --mc.down >= SLOW) break;
         if (mc.wm === WM_MOVE) run_to_dest(mc);
         if (leaving && mcBall.bound === 0) break;
         const volley = volleying() && airborne_at_hit(mcBall);
-        if (mcBall.vy + mcBall.ay * 4 < mc.vy && Math.abs(mcBall.vx + mcBall.ax * 4 - mc.vx) < 60 + reach_of(mc, volley)) start_stroke_com();
+        if (mcBall.vy + mcBall.ay * 4 >= mc.vy) break;
+        const off = mcBall.vx + mcBall.ax * 4 - mc.vx, short = Math.abs(off) - 60 - reach_of(mc, volley);
+        if (short > -BARELY && short < DIVE && mcBall.vy > mc.vy && may_dive(mc, volley)) {
+          start_stroke_com();
+          mc.dive = (Math.sign(off) * Math.max(4, short + 8)) / SWING;
+          mc.down = GET_UP + SLOW;
+          tell('dived');
+        } else if (short < 0) start_stroke_com();
         break;
       }
       case PS_STROKE:
         mc.cnt++;
+        if (mc.dive && mc.cnt <= SWING) {
+          mc.vx += mc.dive;
+          player_position(1);
+        }
         if (mc.cnt === SWING && check_hit(1)) set_ball_dest_com();
         break;
       case PS_FREEZE:
         mc.cnt++;
         if (brain) {
-          if (mc.cnt > brain.react - (expected ? 4 : 0) + (lobbed ? TURN : 0)) chase_ball();
+          if (mc.cnt > brain.react - (expected ? 4 : 0) + (lobbed ? TURN : 0) + Math.max(0, mc.down - SLOW)) {
+            mc.down = Math.min(mc.down, SLOW);
+            chase_ball();
+          }
         } else if (mc.cnt > 10) {
           if (mc.vy > mcBall.dy) {
             mc.dest_x = (mcBall.ax / mcBall.ay) * (mc.vy - mcBall.vy) + mcBall.vx;
@@ -354,8 +375,16 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
     }
   }
 
+  // Not for a serve, so that an ace stays an ace, nor for a ball above its head or one that bounces twice before the racket is there.
+  function may_dive(mc, volley) {
+    const chance = brain?.dives[mc.net_flg ? 0 : 1];
+    if (!chance || mc.down || t.rally_cnt < 2 || t.play_result || mcBall.vh > 100 || (!volley && mcBall.bound !== 1)) return false;
+    if (flight(mcBall, court, SWING + 2).at(-1).bound > 1 || stroke_at(mcBall, mc.vx, -mc.hand).stroke_type === SMASH) return false;
+    return (dives ??= random() < chance);
+  }
+
   function run_to_dest(mc) {
-    const foot = run_speed(1);
+    const foot = run_speed(1) * (1 - (0.9 * mc.down) / SLOW);
     let arrived = 0;
     let lr = 0;
     if (mc.vy < mc.dest_y - 10) mc.vy += foot;
@@ -397,6 +426,7 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
   function start_stroke_com() {
     const mc = players[1];
     start_stroke(mc, -mc.hand); // the computer faces the other way
+    mc.dive = 0;
     mc.hit_y1 = -HIT_Y2;
     mc.hit_y2 = -HIT_Y1;
     if (!brain) return;
@@ -486,7 +516,7 @@ export function create_rules(t, { players: who, court, run, more_stamina, oppone
   // A ball at the end of the reach is only blocked back. It goes by the same measure as the dives and slides that are drawn.
   function save_pace(mc, ball) {
     if (!brain || t.rally_cnt === 0 || mc.stroke_type === SMASH) return 1;
-    return 1 - SAVED * how_far({ x: ((ball.vx - mc.vx) * 100) / TALL, h: (ball.vh * 100) / TALL + 10 });
+    return 1 - SAVED * how_far({ x: ((ball.vx - mc.vx) * 100) / TALL, h: (ball.vh * 100) / TALL + 10, dive: mc.dive });
   }
 
   // How the ball would leave for (dx, dy). pace below 1 is a softer shot, and kick changes how high it bounces.

@@ -24,8 +24,9 @@ const MAX_DPR = 2;
 const WAIT_SCREENS = new Set(['versus', 'news', 'ending', 'tournament']);
 
 const canvas = document.querySelector('canvas');
-const [leave, skip, mute, fullscreen, info, about, start, pause] = ['#leave', '#skip', '#mute', '#fullscreen', '#info', '#about', '#start', '#pause'].map((id) => document.querySelector(id));
+const [leave, replay, skip, mute, fullscreen, info, about, start, pause] = ['#leave', '#replay', '#skip', '#mute', '#fullscreen', '#info', '#about', '#start', '#pause'].map((id) => document.querySelector(id));
 const [touchContainer, touchStick, touchKnob, touchHit] = ['#touch-controls', '#touch-stick', '#touch-knob', '#touch-hit'].map((id) => document.querySelector(id));
+const viewer = Object.fromEntries(['box', 'time', 'back', 'play', 'on', 'speed', 'angle', 'close'].map((name) => [name, document.querySelector(`#viewer-${name}`)]));
 const problem = document.querySelector('[role=alert]');
 
 async function load(file) {
@@ -151,7 +152,7 @@ const held = new Set();
 const SECRET = 'anhld';
 let typed = '';
 let reading = false; // the window about the game is open, and the game waits
-const uiButtons = [leave, skip, mute, fullscreen, info].filter(Boolean);
+const uiButtons = [leave, replay, skip, mute, fullscreen, info].filter(Boolean);
 addEventListener('keydown', (event) => {
   if (event.metaKey) release_all();
   if (!reading && /^[a-z]$/i.test(event.key)) {
@@ -163,6 +164,8 @@ addEventListener('keydown', (event) => {
     if (!event.repeat) toggle_mute();
     return;
   }
+  if (game.viewer() && !reading && pause.hidden) return viewer_key(event);
+  if (event.code === 'KeyR' && !reading && pause.hidden && !event.repeat && !event.metaKey && !event.ctrlKey && !event.altKey) game.replay_last();
   const code = KEYS[event.code];
   if (!code || reading || uiButtons.includes(event.target) || event.metaKey || event.ctrlKey || event.altKey) return;
   event.preventDefault(); // no page scrolling
@@ -200,7 +203,7 @@ function release_all() {
 }
 addEventListener('blur', () => {
   release_all();
-  if (game.in_match()) pause.hidden = false; // no point is lost to another window
+  if (game.in_match() && !game.viewer()) pause.hidden = false; // no point is lost to another window
 });
 pause.addEventListener('click', () => { pause.hidden = true; });
 addEventListener('contextmenu', release_all);
@@ -258,6 +261,37 @@ leave.addEventListener('click', () => {
   leave.blur();
 });
 
+replay.addEventListener('click', () => {
+  game.replay_last();
+  replay.blur();
+});
+
+// The replay screen. Its keys: Space plays, the arrows go a step back or on and change the camera, and R or Escape closes it.
+const VIEW = {
+  back: (it) => it.nudge(-1), play: (it) => it.toggle(), on: (it) => it.nudge(1), speed: (it) => it.change_speed(), angle: (it) => it.turn(), close: (it) => it.close(),
+};
+const VIEW_KEYS = {
+  Space: VIEW.play, ArrowLeft: VIEW.back, ArrowRight: VIEW.on, ArrowDown: VIEW.angle, ArrowUp: (it) => it.turn(-1), KeyC: VIEW.angle, KeyS: VIEW.speed, KeyR: VIEW.close, Escape: VIEW.close,
+};
+function viewer_key(event) {
+  const act = VIEW_KEYS[event.code], own = event.target?.closest?.('#viewer-box'); // a control reached with Tab has keys of its own
+  if (!act || event.metaKey || event.ctrlKey || event.altKey || (own && /^(Space|Arrow)/.test(event.code))) return;
+  event.preventDefault();
+  if (!event.repeat || act === VIEW.back || act === VIEW.on) act(game.viewer());
+}
+for (const [name, act] of Object.entries(VIEW)) viewer[name].addEventListener('click', () => { if (game.viewer()) act(game.viewer()); });
+viewer.time.addEventListener('input', () => game.viewer()?.seek(Number(viewer.time.value)));
+viewer.time.addEventListener('pointerup', () => viewer.time.blur()); // so that the arrows go by steps again
+function sync_viewer() {
+  const now = game.viewer()?.now();
+  viewer.box.hidden = !now;
+  if (!now) return;
+  Object.assign(viewer.time, { min: now.start, max: now.end, value: now.at });
+  viewer.play.setAttribute('aria-label', now.playing ? 'Pause' : 'Play');
+  viewer.speed.textContent = `${now.speed}x`;
+  viewer.angle.textContent = now.angle;
+}
+
 // Expose QA and AI-agent inspection globals per viral-game / game-qa conventions.
 function build_game_state() {
   const snap = game.snapshot?.() ?? null;
@@ -299,7 +333,7 @@ const pace = () => game.tips()?.pace() ?? 1;
 let stale = true; // a step has not been drawn yet
 function sync_overlays() {
   const inMatch = game.in_match();
-  touch.sync(inMatch && !reading && pause.hidden);
+  touch.sync(inMatch && !reading && pause.hidden && !game.viewer());
   const portraitTouch = touch.active() && inMatch && innerHeight > innerWidth * 1.15;
   if (portraitTouch !== lastTouchPortrait) resize();
 }
@@ -313,9 +347,13 @@ function frame(now) {
     game.step();
     stepped();
   }
-  if (steps) leave.hidden = !game.in_match();
+  if (steps) {
+    leave.hidden = !game.in_match();
+    replay.hidden = !game.can_replay();
+  }
   skip.hidden = !game.tips();
   sync_overlays();
+  sync_viewer();
   const slow = pace() < 1; // so few steps a second would jerk
   const smooth = settings.smooth || slow, draws = !capped || wanted(now);
   if (steps) stale = true;

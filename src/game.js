@@ -38,6 +38,7 @@ export function create_game(file, services) {
     start(ctx, [1, 0, 0, 1, 0, 0]);
     ctx.drawImage(ctx.canvas, size * Math.sin(left * 2.6), size * Math.cos(left * 3.1));
   }
+  const can_replay = () => in_match() && !movie.tips() && !!match_clip()?.can_replay?.();
   return Object.assign(movie, {
     in_match,
     screen_name,
@@ -60,6 +61,10 @@ export function create_game(file, services) {
     tips: () => [...root._children.values()].find((screen) => screen.tips?.running())?.tips,
     snapshot: () => match_clip()?.snapshot?.() ?? null,
     use_rematch: () => movie.act(() => use_rematch(root, movie.app)),
+    can_replay,
+    replay_last: () => { if (can_replay()) movie.act(() => match_clip().replay_last()); },
+    // The controls of the replay screen (src/match/tv.js) while it is open, or undefined.
+    viewer: () => { const it = match_clip()?.viewer; return it?.now() ? it : undefined; },
     leave: () => movie.act(() => root.gotoAndStop('title')),
     // After the secret word: the fans of the match behind the title.
     secret: () => movie.act(() => { for (const screen of root._children.values()) screen.secret?.(); }),

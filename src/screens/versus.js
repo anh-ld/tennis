@@ -59,6 +59,7 @@ export const versus = {
         court, players, past: rivalry(career, them.name), challenge: cup && challenge_of(day).text, done: career.last_challenge === day,
         level: opponent, tip: tip_against(them), habit: habit_text(memory), time: ticks(t.mcPage), effects: settings.effects,
       });
+      if (!cup) t.back = () => main.gotoAndStop('court');
       t.after_space = () => {
         app.on_mood('');
         main.gotoAndStop('play');

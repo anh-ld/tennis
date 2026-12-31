@@ -6,6 +6,7 @@ import { clamp } from '../util.js';
 import { choose_court } from './flow.js';
 import { music, SETTLE, strength_picker, ticks } from './pieces.js';
 
+const FIRST_BUTTON = 425; // the first court's; the others follow
 const PICKABLE = [COURTS.hard, COURTS.clay, COURTS.grass];
 const SKIES = [null, ...Object.keys(WEATHER)];
 
@@ -32,15 +33,28 @@ function skies_page(ctx, world, chosen, over) {
     } else dots(ctx, '?', x + 36, 122, { size: 26, align: 'center', color: lit ? '#000000' : YELLOW });
     dots(ctx, kind ? WEATHER[kind].name : 'Any', x + 36, 141, { size: 14, align: 'center', color: lit ? '#000000' : YELLOW });
   });
-  write(ctx, 'OPPONENT', 198, 534, { size: 18, align: 'right' });
+  write(ctx, 'OPPONENT', 198, 486, { size: 18, align: 'right' });
 }
 
+// A yellow edge around the card of the chosen court.
+function chosen_card(ctx, world, i) {
+  start(ctx, world);
+  Object.assign(ctx, { strokeStyle: YELLOW, lineWidth: 5 });
+  ctx.beginPath();
+  ctx.roundRect(34 + 190.3 * i, 160, 151.4, 286.9, 7);
+  ctx.stroke();
+}
+
+// Clicks and the arrows choose, and Space goes on.
 export const court_select = {
   id: 420,
   script: {
     1: (t, movie) => {
       const { app } = movie, main = t._parent, { quick } = main;
       t.stop();
+      let chosen = Math.max(0, PICKABLE.findIndex(({ surface }) => surface === app.picks.court));
+      const button = () => [...t._children.values()].find(({ _id }) => _id === FIRST_BUTTON + chosen);
+      t.mcChosen.paint = (ctx, world) => chosen_card(ctx, world, chosen);
       t.mcSky._visible = t.mcOpponent._visible = !!quick;
       if (quick) {
         strength_picker(t.mcOpponent, app);
@@ -48,6 +62,7 @@ export const court_select = {
         t.heading = 'COURT AND WEATHER';
         const under = () => SKIES[clamp(Math.floor(t.mcSky._xmouse / SKY_STEP), 0, SKIES.length - 1)];
         t.mcPage.paint = (ctx, world) => skies_page(ctx, world, quick.sky, movie.hovered === t.mcSky ? under() : undefined);
+        t.mcSky.slides = true;
         t.mcSky.cells = SKIES.map((_, i) => [i * SKY_STEP, 1, 72, 50]);
         t.mcSky.at = () => SKIES.indexOf(quick.sky);
         t.mcSky.onPress = () => {
@@ -70,11 +85,18 @@ export const court_select = {
         t[`mcSpeed${i}`].mcBar._xscale = Math.round((speed - 0.3) * 20) * 10;
         t[`mcBounce${i}`].mcBar._xscale = Math.round((height - 0.42) * 25) * 10;
       });
-      const last = Math.max(0, PICKABLE.findIndex(({ surface }) => surface === app.picks.court));
-      t.focus = () => [...t._children.values()].find(({ _id }) => _id === 425 + last);
-      const age = ticks(t);
-      t.on_court = (court) => { if (age() >= SETTLE) choose_court(main, app, court); };
+      const age = ticks(t), is_court = ({ _id }) => _id - FIRST_BUTTON in PICKABLE;
+      t.focus = button;
+      t.row = (clip) => (is_court(clip) ? button() : clip);
+      t.chooses = (clip) => {
+        if (is_court(clip)) chosen = clip._id - FIRST_BUTTON;
+        return is_court(clip) || clip === t.mcSky || clip === t.mcOpponent;
+      };
+      t.on_court = (i) => { if (age() >= SETTLE) chosen = i; };
+      t.takes_space = () => age() < SETTLE;
+      t.mcSpace.onPress = () => { if (!t.takes_space()) t.mcSpace.gotoAndPlay(2); };
+      t.after_space = () => choose_court(main, app, PICKABLE[chosen]);
     },
   },
-  buttons: Object.fromEntries(PICKABLE.map((court, i) => [425 + i, { release: (t) => t.on_court(court) }])),
+  buttons: Object.fromEntries(PICKABLE.map((_, i) => [FIRST_BUTTON + i, { release: (t) => t.on_court(i) }])),
 };

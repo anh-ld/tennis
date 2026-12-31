@@ -14,12 +14,12 @@ export function fake_canvas() {
     const odd = args.flat().some((v) => (v === undefined && !name.endsWith('Text')) || Number.isNaN(v) || Math.abs(v) === Infinity);
     if (odd) assert.fail(`${name}(${args})`); // written only when needed, as a shape has thousands of numbers
   };
-  const make_gl = (it) => {
+  const make_gl = (it, kind) => {
     const gl = new Proxy({ canvas: it }, {
       get: (own, name) => (name === 'canvas' ? own.canvas : /^[A-Z_\d]+$/.test(name) ? name : (...args) => {
         if (name.startsWith('uniform') || name === 'bufferData' || name === 'bufferSubData') finite(name, args.map((v) => (ArrayBuffer.isView(v) ? [...v] : v)));
         if (name === 'getExtension') return gl;
-        if (name === 'createTexture') count.faces++;
+        if (name === 'createTexture' && kind === 'webgl2') count.faces++; // the ground of a replay has a card of its own
         if (name === 'deleteTexture') count.faces--;
         if (args[0] === 'view') { count.figures++; assert.ok(args[1] > 0 && args[2] > 0, `a figure of size ${args}`); }
         return name === 'getUniformLocation' ? args[1] : name === 'getShaderParameter' || name === 'getProgramParameter' ? true : name === 'isContextLost' ? false : {};
@@ -52,7 +52,7 @@ export function fake_canvas() {
       }),
       set: (_, name, value) => { finite(name, [value]); set[name] = value; return true; },
     });
-    it.getContext = (kind) => (kind === 'webgl2' || kind === 'webgl' ? (gl ??= make_gl(it)) : ctx);
+    it.getContext = (kind) => (kind === 'webgl2' || kind === 'webgl' ? (gl ??= make_gl(it, kind)) : ctx);
     return it;
   }
   const page_parts = { document: { createElement: () => { made.push(canvas()); return made.at(-1); } }, Path2D: class { addPath() {} }, DOMMatrix: class { inverse() { return this; } multiply() { return this; } } };

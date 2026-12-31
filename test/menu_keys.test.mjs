@@ -24,15 +24,20 @@ test('Space alone goes from the title to a quick match, and the next time with t
   assert.equal(first.over(), 283, 'your own player cannot be the opponent');
   first.press(RIGHT, SPACE);
   assert.equal(first.screen(), 'court');
-  first.press(RIGHT, UP, RIGHT, SPACE, DOWN, SPACE);
+  first.press(RIGHT, UP, RIGHT, DOWN); // clay, the next weather, and back to the courts
+  assert.equal(first.over(), 426, 'the court stays chosen');
+  first.press(DOWN, RIGHT, SPACE); // from the strength of the opponent Space goes on too
   assert.equal(first.screen(), 'versus');
+  assert.equal(picks.court, 'clay');
   assert.deepEqual([picks.you, picks.them], [ROSTER[1].name, ROSTER[8].name]);
   assert.ok(picks.sky && picks.court, JSON.stringify(picks));
   first.press(SPACE);
   assert.equal(first.screen(), 'play');
 
   const again = start({ picks: { ...picks } });
-  again.press(SPACE, SPACE, SPACE, SPACE, SPACE);
+  again.press(SPACE, SPACE, SPACE, SPACE);
+  again.run();
+  again.press(SPACE);
   assert.equal(again.screen(), 'play');
   const { players, court, weather } = again.root.fixture;
   assert.deepEqual([...players.map(({ name }) => name), court.surface, weather.kind], [picks.you, picks.them, picks.court, picks.sky]);

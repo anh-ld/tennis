@@ -208,10 +208,10 @@ const SAVES = {
       [3, { hip: [15, -33], chest: [35, -41, 6], out: [-7, -16, -1], push: [-17, -31, -8], hand: [25, 6, 5], free: [9, 13, 15], twist: 0.35, stance: 0.3, turn: 1.5, tip: 0.2, lean: 0.5, prone: 0.4 }],
       [4, { hip: [19, -28], chest: [41, -33, 8], out: [-4, -20, -2], push: [-13, -33, -8], hand: [22, 3, 20], free: [12, 14, 12], twist: 0, stance: 0.2, turn: 1.2, tip: 1.4, lean: 0.5, prone: 0.6 }],
       [6.3, { hip: [26, -16], chest: [47, -17, 8], out: [0, -20, -3], push: [-6, -29, -7], hand: [16, 2, 24], free: [14, 11, 10], twist: -0.1, stance: 0.1, turn: 0.95, tip: 1.7, lean: 0.45, prone: 0.8 }],
-      [9.5, { hip: [31, -9.5], chest: [53, -13, 8], out: [-4, -6, -4], push: [0, -17, -8], hand: [15, 4, 22], free: [9, 8, 13], twist: 0, stance: 0.1, turn: 0.9, tip: 1.5, lean: 0.35, prone: 0.85 }],
-      [16.5, { hip: [31, -11], chest: [49, -23, 8], out: [2, -5.5, -3], push: [-3, -5.5, -8], hand: [16, 15, 16], free: [5, 19, 15], twist: 0.1, stance: 0.1, turn: 1.1, tip: 1, lean: 0.25, prone: 0.6 }],
-      [21, { hip: [25, -21], chest: [35, -39, 10], out: [39, -6.2, 11], push: [-2, -5, -8], hand: [12, 16, 17], free: [3, 28, 13], twist: 0.2, stance: 0.2, turn: 1, tip: 0.6, lean: 0.1, prone: 0.1 }],
-      [25, { hip: [12, -32], chest: [15, -53, 9], out: [24, -6.2, 5], push: [-9, -6.2, -4], hand: [-1, 6, 18], free: [-9, 5, 18], twist: 0, stance: 0, turn: 0, tip: 0.6, lean: 0 }],
+      [8.5, { hip: [31, -9.5], chest: [53, -13, 8], out: [-4, -6, -4], push: [0, -17, -8], hand: [15, 4, 22], free: [9, 8, 13], twist: 0, stance: 0.1, turn: 0.9, tip: 1.5, lean: 0.35, prone: 0.85 }],
+      [12, { hip: [31, -11], chest: [49, -23, 8], out: [2, -5.5, -3], push: [-3, -5.5, -8], hand: [16, 15, 16], free: [5, 19, 15], twist: 0.1, stance: 0.1, turn: 1.1, tip: 1, lean: 0.25, prone: 0.6 }],
+      [16, { hip: [25, -21], chest: [35, -39, 10], out: [39, -6.2, 11], push: [-2, -5, -8], hand: [12, 16, 17], free: [3, 28, 13], twist: 0.2, stance: 0.2, turn: 1, tip: 0.6, lean: 0.1, prone: 0.1 }],
+      [20, { hip: [12, -32], chest: [15, -53, 9], out: [24, -6.2, 5], push: [-9, -6.2, -4], hand: [-1, 6, 18], free: [-9, 5, 18], twist: 0, stance: 0, turn: 0, tip: 0.6, lean: 0 }],
     ],
     back: [
       [1, { hip: [7, -30], chest: [13, -49, 5], out: [22, -6.2, 9], push: [-15, -8, -6], hand: [11, 10, -14], free: [12, 5, -14], twist: 1.8, stance: 1.2, turn: 2.0, tip: -1.8, lean: 0.1 }],
@@ -219,16 +219,16 @@ const SAVES = {
       [3, { hip: [15, -33], chest: [35, -41, 6], out: [-8, -31, 0], push: [-17, -18, -8], hand: [25, 6, 8], free: [-4, 13, -12], twist: 0.75, stance: 0.6, turn: 1.5, tip: 0.2, lean: 0.45, prone: 0.45 }],
       [4, { hip: [19, -28], chest: [41, -33, 7], out: [-5, -32, 0], push: [-12, -21, -8], hand: [23, 2, 20], free: [6, 14, -8], twist: 0.45, stance: 0.45, turn: 1.2, tip: 1.3, lean: 0.45, prone: 0.62 }],
       [6.3, { hip: [26, -16], chest: [47, -17, 7], out: [-1, -29, 0], push: [-6, -19, -7], hand: [17, 1, 24], free: [14, 11, -4], twist: 0.2, stance: 0.3, turn: 0.95, tip: 1.6, lean: 0.42, prone: 0.8 }],
-      [9.5, { hip: [31, -9.5], chest: [53, -13, 7], out: [0, -17, 0], push: [-4, -6, -8], hand: [16, 3, 22], free: [12, 8, -5], twist: 0.1, stance: 0.2, turn: 0.9, tip: 1.4, lean: 0.35, prone: 0.85 }],
-      [16.5, { hip: [31, -11], chest: [49, -23, 7], out: [2, -5.5, 2], push: [-3, -5.5, -8], hand: [16, 15, 16], free: [5, 19, -3], twist: 0.1, stance: 0.2, turn: 1.1, tip: 1, lean: 0.25, prone: 0.6 }],
-      [21, { hip: [25, -21], chest: [35, -39, 10], out: [-2, -5, -4], push: [39, -6.2, 8], hand: [12, 16, 17], free: [3, 28, 6], twist: 0.2, stance: 0.3, turn: 1, tip: 0.6, lean: 0.1, prone: 0.1 }],
-      [25, { hip: [12, -32], chest: [15, -53, 9], out: [-9, -6.2, 2], push: [24, -6.2, 0], hand: [-1, 9, 20], free: [-6, 8, 20], twist: 0.1, stance: 0.1, turn: 0.6, tip: 0.8, lean: 0 }],
+      [8.5, { hip: [31, -9.5], chest: [53, -13, 7], out: [0, -17, 0], push: [-4, -6, -8], hand: [16, 3, 22], free: [12, 8, -5], twist: 0.1, stance: 0.2, turn: 0.9, tip: 1.4, lean: 0.35, prone: 0.85 }],
+      [12, { hip: [31, -11], chest: [49, -23, 7], out: [2, -5.5, 2], push: [-3, -5.5, -8], hand: [16, 15, 16], free: [5, 19, -3], twist: 0.1, stance: 0.2, turn: 1.1, tip: 1, lean: 0.25, prone: 0.6 }],
+      [16, { hip: [25, -21], chest: [35, -39, 10], out: [-2, -5, -4], push: [39, -6.2, 8], hand: [12, 16, 17], free: [3, 28, 6], twist: 0.2, stance: 0.3, turn: 1, tip: 0.6, lean: 0.1, prone: 0.1 }],
+      [20, { hip: [12, -32], chest: [15, -53, 9], out: [-9, -6.2, 2], push: [24, -6.2, 0], hand: [-1, 9, 20], free: [-6, 8, 20], twist: 0.1, stance: 0.1, turn: 0.6, tip: 0.8, lean: 0 }],
     ],
   },
 };
 const LUNGES = [[1, 0.3], [3, 1], [5, 1], [12, 0]];
 const REACH = [[1, 0], [2, 0.4], [3, 1], [4, 0.35], [5.5, 0]]; // how much of the arm in a save goes to the ball at each frame
-const SAVED = { slide: [[1, 0.9], [2, 1], [12, 1], [19.5, 0]], dive: [[1, 0.9], [2, 1], [22, 1], [28, 0]] }; // how much of a save there is at each frame
+const SAVED = { slide: [[1, 0.9], [2, 1], [12, 1], [19.5, 0]], dive: [[1, 0.9], [2, 1], [16.5, 1], [22, 0]] }; // how much of a save there is at each frame
 
 // The racket up and back, before the ball is there: the start of the loop that the stroke swings through.
 const LOADED = {
@@ -390,7 +390,7 @@ function short_of(chest, twist, hand) {
 
 // Bends a stroke so that the racket meets the ball at (x, z), h above the ground: a long step for a wide ball, bent knees for a
 // low one, a hop for a high one, and room for the arm when it comes at the body.
-export function meet(pose, label, frame, { x, h, z, save = null }) {
+export function meet(pose, label, frame, { x, h, z, save = null, dive = 0 }) {
   const smash = is_overhead(label), way = label.startsWith('fore') || smash ? 1 : -1;
   const body = ramp(BODY, frame), arm = ramp(ARM, frame);
   const hit = { ...base, ...STROKES[label].find(([at]) => at === 3)[1] };
@@ -439,7 +439,7 @@ export function meet(pose, label, frame, { x, h, z, save = null }) {
     head: pose.head + way * 0.1 * wide * body,
   };
   if (jump) for (const joint of ['hip', 'chest', 'fr', 'fl', 'r', 'l']) met[joint] = plus(met[joint], [0, jump]);
-  const need = save && !smash ? how_far({ x: far, h }) * ramp(SAVED[save], frame) : 0;
+  const need = save && !smash ? how_far({ x: far, h, dive }) * ramp(SAVED[save], frame) : 0;
   return need ? rescue(met, SAVES[save], frame, need, way, { hand, ...turned }) : met;
 }
 
@@ -503,8 +503,8 @@ export function follow(pose, frame, aim, from = 0) {
   };
 }
 
-// How much of a save a ball needs, from 0 to 1: only one far to the side that is not too high.
-export const how_far = ({ x, h }) => clamp((Math.abs(x) - 74) / 12, 0, 1) * clamp((92 - h) / 14, 0, 1);
+// How much of a save a ball needs, from 0 to 1: only one far to the side that is not too high, or a dive.
+export const how_far = ({ x, h, dive }) => dive ? 1 : clamp((Math.abs(x) - 74) / 12, 0, 1) * clamp((92 - h) / 14, 0, 1);
 
 function rescue(pose, sides, frame, need, way, { hand, turn, tip }) {
   const keys = sides[way > 0 ? 'fore' : 'back'], arm = ramp(REACH, frame);

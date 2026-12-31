@@ -15,7 +15,7 @@ const CUTS = 0.8, SLOW = 15, SHORT = 170; // a shot that bounces this low is a s
 const HOP = 7, SINK = 6; // steps of the hop as the opponent hits, and of the landing
 
 export function create_motion(mc, ball, near, court) {
-  const now = { ux: 0, uz: 0, slide_x: 0, slide_z: 0, ready: 0, hop: 0, from: 0, aim: 0, serve: 0, over: 0, volley: 0, cut: 0, met: 0, x: 0, h: 0, z: 0 };
+  const now = { ux: 0, uz: 0, slide_x: 0, slide_z: 0, ready: 0, hop: 0, from: 0, aim: 0, serve: 0, over: 0, volley: 0, cut: 0, met: 0, x: 0, h: 0, z: 0, dive: 0 };
   let last = null, side = null, hop = 0, was = null;
 
   const across = (x) => (x - mc.vx) * mc.hand * (near ? 1 : -1);
@@ -95,6 +95,7 @@ export function create_motion(mc, ball, near, court) {
       const rest = clamp((z * 0.93 - deep * 0.45) * 0.7, -20, 35) * (near ? 1 : -1);
       Object.assign(now, { x: x * UNIT, z: deep, h: clamp(h * UNIT + 10 + rest, 8, now.over === 1 ? 190 : 165) });
     }
+    now.dive = mc.dive ? 1 : 0;
     mc.motion = { ...now };
   }
   return { step };

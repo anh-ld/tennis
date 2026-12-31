@@ -1,6 +1,8 @@
 // The menus with the keyboard: the arrows move a ring from one thing to click to the next, and Space clicks it. The ring takes the
 // place of the mouse, so that a screen does not know the difference. A screen may tell more about its clips:
 //   screen.focus() is the clip where the ring starts, and turn() changes when the screen asks something new
+//   screen.chooses(clip) is told where the ring is, and says whether Space goes on from there instead of clicking
+//   screen.row(clip) is where the ring lands when it comes to clip from above or below
 //   clip.cells are the parts of a clip that is more than one thing, as [x, y, w, h], at() is the one in use, and slides says that
 //   moving along them already picks one
 import { NIGHT, start } from '../ink.js';
@@ -18,6 +20,7 @@ export function create_menu_keys({ root, game }, { point, press, pass }) {
   let in_use = true; // the keyboard was used last, and not the mouse
   let ring = null; // { clip, cell }
   let asked = null, focus = null;
+  const screen = () => [...root._children.values()].find((child) => child.focus);
 
   const shape_of = (clip) => {
     const button = game.buttons[clip._id];
@@ -61,14 +64,16 @@ export function create_menu_keys({ root, game }, { point, press, pass }) {
       return gap < -8 ? Infinity : gap + 3 * aside + 0.1 * middle;
     };
     const [best] = targets().filter((it) => it !== clip).map((it) => [it, far(shape_of(it))]).filter(([, d]) => d < Infinity).sort(([, a], [, b]) => a - b);
-    if (best) put(best[0]);
+    if (!best) return;
+    put(axis && screen()?.row ? screen().row(best[0]) : best[0]);
+    screen()?.chooses?.(ring.clip);
   }
 
   // Another screen, or another question on the same one, has its own start.
   function update() {
-    const screen = [...root._children.values()].find((child) => child.focus), now = `${root._currentframe} ${screen?.turn?.()}`;
+    const asks = screen(), now = `${root._currentframe} ${asks?.turn?.()}`;
     if (asked === now) return;
-    [asked, focus, ring] = [now, screen?.focus() ?? null, null];
+    [asked, focus, ring] = [now, asks?.focus() ?? null, null];
     if (!in_use) return;
     if (focus) put(focus, undefined, true);
     else point(null, true);
@@ -81,7 +86,7 @@ export function create_menu_keys({ root, game }, { point, press, pass }) {
       in_use = true;
       const go_on = targets().find(({ _id }) => _id === GO_ON);
       if (code === SPACE) {
-        if (ring && ring.clip !== go_on) press();
+        if (ring && ring.clip !== go_on && !(go_on && screen()?.chooses?.(ring.clip))) press();
         else if (ring || go_on || !focus) pass(code);
         else put(focus); // the mouse was in use, so first show what Space would pick
       } else if (code in WAYS) {

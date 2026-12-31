@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { line_call } from '../src/match/reasons.js';
-import { direct, place, place_review } from '../src/match/tv.js';
+import { aim, ANGLES, cheer_at, direct, place, place_review } from '../src/match/tv.js';
 
 // A film of a point: who hit at which step, and when it was decided.
 const film_of = (hits, over, length) => Array.from({ length }, (_, i) => {
@@ -60,4 +60,25 @@ test('the closer look stays inside the stadium', () => {
     const { from } = place_review({ x, y }, away, near);
     assert.ok(Math.abs(from[0]) < 330 && from[1] > 20 && Math.abs(from[2]) < 620, `${from}`);
   }
+});
+
+test('the cameras of the replay screen keep their place, and the winner of the point stays in the picture', () => {
+  for (const camera of Object.keys(ANGLES)) for (const way of [1, -1]) for (const wide of [0.46, 1.4, 1.8]) {
+    const places = new Set();
+    for (const x of [-250, 0, 250]) for (const y of [60, 250, 420]) for (const ball of [{ x: -200, y: -300, h: 0 }, { x: 180, y: 350, h: 60 }]) {
+      const star = { x, y: way * y }, { from, to, zoom } = aim(camera, { star, way, near: way > 0 ? star : { x: 0, y: 380 }, ball, wide });
+      places.add(from.join());
+      const turned = ([a, , b]) => Math.atan2(a - from[0], (from[2] - b) * way), off = Math.abs(turned([star.x, 0, star.y]) - turned(to));
+      assert.ok(Math.min(off, 2 * Math.PI - off) < Math.atan(wide / 2 / zoom), `${camera} ${way} ${wide}: ${x}, ${y}`);
+    }
+    assert.equal(places.size, 1);
+  }
+});
+
+test('in a replay the fans of the winner jump when the point is won, and then sit down again', () => {
+  const film = Array.from({ length: 100 }, (_, i) => ({ won: i < 30 ? -1 : 1 }));
+  assert.equal(cheer_at(film, 29).much, 0);
+  assert.equal(cheer_at(film, 40).much, 1);
+  assert.equal(cheer_at(film, 40).whom, 1);
+  assert.equal(cheer_at(film, 80).much, 0);
 });

@@ -7,7 +7,7 @@ import { COURTS } from '../src/courts.js';
 import { LEFT, RIGHT, SPACE, UP } from '../src/keys.js';
 import { MATCH, match_scripts } from '../src/match/match.js';
 import { BACK, flight, FORE, SMASH } from '../src/match/physics.js';
-import { PS_SERVE } from '../src/match/states.js';
+import { PS_SERVE, PS_STROKE, PS_WAIT } from '../src/match/states.js';
 import { Movie } from '../src/movie.js';
 import { ROSTER } from '../src/players.js';
 import { points_text } from '../src/score.js';
@@ -784,6 +784,118 @@ test('Space during any angle of a replay shows the charts, and a second one star
   }
 });
 
+test('the replay screen shows a point from the toss until the score has been called', () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const port = situation({}, { random: seeded(seed) }), { root } = port;
+    let steps = 0, served = 0, over = 0;
+    port.key(SPACE, true);
+    while (!root.play_result || !over) {
+      port.step();
+      steps++;
+      if (steps === 20) port.key(SPACE, false);
+      if (root.rally_cnt && !served) served = steps;
+      if (root.play_result) {
+        if (root.play_winner >= 0) over = steps;
+        else while (root.play_result) { port.step(); steps++; }
+      }
+      if (!over && !root.rally_cnt && steps % 60 === 30) port.key(SPACE, true);
+      if (steps % 60 === 50) port.key(SPACE, false);
+    }
+    port.key(SPACE, false);
+    while (root.play_result) { port.step(); steps++; }
+    root.replay_last();
+    port.step();
+    const { at, start, end } = root.viewer.now();
+    assert.ok(at <= start + 1, 'it opens at the start');
+    assert.ok(end - start >= steps - over + 20, `${seed}: ${end - start} steps, ${steps - over} of them after the point`);
+  }
+});
+
+// A point that you serve and somebody wins, up to the next one.
+const point_played = (port) => {
+  const { root } = port;
+  port.key(SPACE, true);
+  run(port, 20);
+  port.key(SPACE, false);
+  assert.equal(root.can_replay(), false, 'not during a point');
+  while (!(root.play_winner >= 0)) port.step();
+};
+
+test('the replay screen opens before the next serve, and the match goes on as if nothing had been shown', () => {
+  const port = situation({}), { root } = port, { mcPlayer0: you, mcBall: ball, viewer } = root;
+  assert.equal(root.can_replay(), false, 'nothing to show yet');
+  point_played(port);
+  root.replay_last(); // while the score is called
+  assert.equal(viewer.now(), null);
+  while (root.play_result) port.step();
+  const now = () => JSON.stringify([root.point, root.rally_cnt, you.stat, you.vx, you.vy, root.mcPlayer1.stat, ball.vx, ball.vy]), before = now();
+  port.step();
+  assert.deepEqual([viewer.now().playing, you._visible, root.mcScore._visible], [true, false, false]);
+  run(port, 600);
+  assert.deepEqual([viewer.now().playing, viewer.now().at], [false, viewer.now().end], 'it stops at the end, and stays open');
+  press_space(port);
+  assert.ok(viewer.now(), 'Space is for the controls of the page');
+  viewer.close();
+  assert.equal(viewer.now(), null);
+  assert.deepEqual([you, root.mcPlayer1, root.mcMes, root.mcScore].map((clip) => clip._visible), [true, true, true, true]);
+  assert.equal(now(), before);
+  port.step();
+  assert.equal(now(), before, 'and nobody serves');
+});
+
+test('the controls of the replay screen', () => {
+  const port = situation({}), { root } = port, { viewer } = root;
+  point_played(port);
+  while (root.play_result) port.step();
+  root.replay_last();
+  port.step();
+  const { start, end } = viewer.now(), at = () => viewer.now().at;
+  const moved = () => { const from = at(); port.step(); return at() - from; };
+  assert.equal(moved(), 0.5);
+  viewer.change_speed();
+  assert.equal(moved(), 1);
+  viewer.toggle();
+  assert.equal(moved(), 0);
+  viewer.seek(-50);
+  viewer.nudge(-1);
+  assert.equal(at(), start);
+  viewer.nudge(1);
+  assert.equal(at(), start + 1);
+  viewer.seek(1e4);
+  assert.equal(at(), end);
+  viewer.toggle();
+  assert.ok(viewer.now().playing && at() < end, 'from the end it starts again');
+  const seen = [1, 2, 3].map(() => { viewer.turn(); return viewer.now().angle; });
+  assert.deepEqual(seen, ['BASELINE', 'COURTSIDE', 'BROADCAST']);
+  viewer.turn(-1);
+  assert.equal(viewer.now().angle, 'COURTSIDE');
+});
+
+test('a point without a hit opens too, and one from the charts after a game goes back to them', () => {
+  const missed = situation({}), { root } = missed;
+  for (let i = 0; !(root.play_winner >= 0); i++) { // two tosses and no swing
+    if (i % 40 === 0) missed.key(SPACE, true);
+    if (i % 40 === 6) missed.key(SPACE, false);
+    missed.step();
+  }
+  missed.key(SPACE, false);
+  while (root.play_result) missed.step();
+  root.replay_last();
+  missed.step();
+  assert.ok(root.viewer.now());
+
+  const { from, length } = replay_of([1, 0]), port = game_won([1, 0]), { root: won } = port;
+  run(port, from + length);
+  assert.deepEqual([won.mcPlayer0._visible, won.can_replay()], [true, true]);
+  won.replay_last();
+  assert.ok(won.viewer.now() && !won.mcMes._visible);
+  press_space(port);
+  won.viewer.close();
+  assert.deepEqual([won.server, won.mcPlayer0._visible, won.mcMes._visible, won.mcBall._visible], [0, true, true, false]);
+  press_space(port);
+  assert.equal(won.server, 1);
+});
+
 test('Space during any angle of the match point replay shows the end of the match', () => {
   const { from, length } = replay_of([2, 0]);
   for (let part = 0; part < 1; part += 0.1) {
@@ -1172,4 +1284,35 @@ test('a second serve at the top of the toss lands safely and bounces higher', ()
   assert.equal(out(17), 0);
   const [plain, top] = [10, 17].map((press) => serve_at(press, { fault: 1 }));
   assert.ok(top.kick > plain.kick);
+});
+
+test('only on hard the computer dives for a ball that passes it, also further back but never for a serve, and then needs time to get up', () => {
+  // You hit to the left from the middle, with the computer further and further to the right.
+  const dives = (opponent, vy, net_flg = 1, rally_cnt = 3) => {
+    let count = 0;
+    for (let vx = 0; vx <= 170; vx += 10) {
+      const port = situation({ rally_cnt }, { opponent, random: seeded(vx + 1) }), { root } = port, { mcPlayer0: you, mcPlayer1: com, mcBall } = root;
+      Object.assign(you, { stat: PS_WAIT, vx: 0, vy: 350 });
+      Object.assign(com, { stat: PS_WAIT, wm: 1, vx, vy, net_flg });
+      Object.assign(mcBall, { vx: 20, vy: 310, vh: 40, ax: 0, ay: 8, up: 0, down: 0, side: 1, bound: 1, moving: 1 });
+      port.key(LEFT, true);
+      port.key(SPACE, true);
+      let down = 0;
+      for (let k = 0; k < 55; k++) {
+        port.step();
+        port.key(SPACE, false);
+        if (com.down && !down) {
+          down = com.down;
+          count++;
+          assert.ok(down > 15 && com.stat === PS_STROKE);
+          assert.equal(root.spectacle_state().lastCallout, 'DIVE!');
+        }
+      }
+    }
+    return count;
+  };
+  for (const opponent of ['easy', 'normal']) assert.equal(dives(opponent, -90) + dives(opponent, -370, 0), 0);
+  assert.ok(dives('hard', -90) > 0, 'at the net');
+  assert.ok(dives('hard', -370, 0) > 0, 'further back');
+  assert.equal(dives('hard', -370, 0, 0), 0, 'an ace stays an ace');
 });

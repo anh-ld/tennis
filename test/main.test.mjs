@@ -7,8 +7,8 @@ const game = JSON.parse(readFileSync(new URL('../assets/game.json', import.meta.
 
 // The page, as far as src/main.js needs it. on holds its listeners, and log what reaches the game.
 const on = {}, frames = [], log = [], said = [], saved = [];
-const element = (name) => ({ style: {}, hidden: true, blur() {}, getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }), addEventListener: (event, listener) => { on[`${name} ${event}`] = listener; } });
-const NAMES = { canvas: 'canvas', '[role=alert]': 'p', '#leave': 'leave', '#skip': 'skip', '#fullscreen': 'fullscreen', '#info': 'info', '#about': 'about', '#start': 'start', '#pause': 'pause', '#touch-controls': 'touch', '#touch-stick': 'stick', '#touch-knob': 'knob', '#touch-hit': 'hit' };
+const element = (name) => ({ style: {}, hidden: true, blur() {}, setAttribute() {}, getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }), addEventListener: (event, listener) => { on[`${name} ${event}`] = listener; } });
+const NAMES = { canvas: 'canvas', '[role=alert]': 'p', '#leave': 'leave', '#replay': 'replay', ...Object.fromEntries(['box', 'time', 'back', 'play', 'on', 'speed', 'angle', 'close'].map((name) => [`#viewer-${name}`, `viewer-${name}`])), '#skip': 'skip', '#fullscreen': 'fullscreen', '#info': 'info', '#about': 'about', '#start': 'start', '#pause': 'pause', '#touch-controls': 'touch', '#touch-stick': 'stick', '#touch-knob': 'knob', '#touch-hit': 'hit' };
 const elements = Object.fromEntries(Object.entries(NAMES).map(([selector, name]) => [selector, element(name)]));
 const problem = elements['[role=alert]'], leave = elements['#leave'];
 let broken = false, movie;
@@ -186,6 +186,38 @@ test('M silences the umpire at once and once per press, and a call to stop still
   on.keydown(key('KeyM', { key: 'm' }));
   movie.app.on_say('Out');
   assert.deepEqual(said, ['Out']);
+});
+
+test('R and its button show the last point again, but not while the match is paused', () => {
+  let asked = 0;
+  movie.replay_last = () => asked++;
+  on.keydown(key('KeyR', { key: 'r' }));
+  on.keydown(key('KeyR', { key: 'r', metaKey: true })); // reloads the page
+  on['replay click']();
+  assert.equal(asked, 2);
+  elements['#pause'].hidden = false;
+  on.keydown(key('KeyR', { key: 'r' }));
+  elements['#pause'].hidden = true;
+  assert.equal(asked, 2);
+});
+
+test('while the replay screen is open the keys are for its controls', () => {
+  const { viewer } = movie, did = [];
+  const it = { now: () => ({ at: 3, start: 0, end: 9, playing: false, speed: 0.5, angle: 'NET' }), ...Object.fromEntries(['toggle', 'nudge', 'turn', 'change_speed', 'close', 'seek'].map((name) => [name, (value) => did.push([name, value].filter((v) => v !== undefined).join(' '))])) };
+  movie.viewer = () => it;
+  picture();
+  assert.deepEqual([elements['#viewer-box'].hidden, elements['#viewer-time'].value, elements['#viewer-angle'].textContent], [false, 3, 'NET']);
+  log.length = 0;
+  for (const code of ['Space', 'ArrowLeft', 'ArrowRight', 'KeyC', 'KeyS', 'Escape']) { on.keydown(key(code, { key: code })); on.keyup(key(code)); }
+  on.keydown(key('Space', { key: ' ', target: { closest: () => elements['#viewer-box'] } })); // the browser clicks that control
+  on['viewer-angle click']();
+  assert.deepEqual(did, ['toggle', 'nudge -1', 'nudge 1', 'turn', 'change_speed', 'close', 'turn']);
+  assert.ok(!log.some((it) => /^[+]/.test(it)), 'none reaches the match');
+  on.blur();
+  assert.equal(elements['#pause'].hidden, true);
+  movie.viewer = viewer;
+  picture();
+  assert.equal(elements['#viewer-box'].hidden, true);
 });
 
 test('pressing a button of the page does not focus it', () => {

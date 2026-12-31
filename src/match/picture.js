@@ -20,7 +20,7 @@ const NET = [-215, -60, 225, 30]; // all of the net with its posts, in its own u
 const NO_TV = { on: () => false, replaying: () => false, takes_space: () => false };
 
 // played is the court as it plays in this weather. Returns the parts, holds(), which says that a replay needs the match to stand still,
-// takes_space(), which offers a press of Space to the replay, and reviews, what a closer look at a ball adds to the match's clip.
+// takes_space(), which offers a press of Space to the replay, and reviews, what a closer look at a ball and a second look at a point add to the match's clip.
 export function create_picture(t, app, { players: who, court, weather, city }, played) {
   const { settings } = app, { effects } = settings;
   const { mcBall, mcGround } = t;
@@ -38,7 +38,7 @@ export function create_picture(t, app, { players: who, court, weather, city }, p
   const board = create_scoreboard(t, settings);
   const reasons = create_reasons(t);
   const sky = weather && create_sky(weather, effects);
-  const tv = effects ? create_tv(t, who, figures, () => create_camera({ court, signs, climate, fans: stadium.fans, fan_sheet: stadium.fan_sheet })) : NO_TV;
+  const tv = effects ? create_tv(t, who, figures, () => create_camera({ court, signs, climate, fans: stadium.fans, fan_sheet: stadium.fan_sheet, paint_turf: (own, world) => paint_ground(own, world, bare) })) : NO_TV;
   const extras = effects ? create_effects(t, court, played, cast, { night, dull: climate.dull, high: climate.high, mirror: cover === 'wet' && court.surface === 'hard', sun }) : null;
   const spectacle = create_spectacle(t, app);
   const marks = effects ? create_marks(t, court) : null;
@@ -51,13 +51,15 @@ export function create_picture(t, app, { players: who, court, weather, city }, p
   t.mcNet.keep = NET;
   mcGround._visible = false; // it is part of the stadium's picture
   t.mcStep0.tint = t.mcStep1.tint = () => court.dust;
-  const { game } = t._movie, lines = game.shapes[mcGround._id].paths.filter(({ stroke }) => stroke);
+  const { game } = t._movie, whole = game.shapes[mcGround._id], lines = whole.paths.filter(({ stroke }) => stroke);
+  const bare = { shapes: { [mcGround._id]: { ...whole, paths: whole.paths.filter(({ stroke }) => !stroke) } } }; // the TV camera draws its own lines, sharp from close by
+  const paint_ground = (own, world, from = game) => {
+    paint_shape(from, mcGround._id, own, world, ground);
+    if (effects) paint_surface(own, world, court, lines, climate);
+  };
   t.mcStadium.paint = (ctx, world, part) => {
     if (tv.replaying()) return; // the TV camera covers it
-    stadium.paint(ctx, world, (own) => {
-      paint_shape(game, mcGround._id, own, world, ground);
-      if (effects) paint_surface(own, world, court, lines, climate);
-    });
+    stadium.paint(ctx, world, (own) => paint_ground(own, world));
     sky?.splashes(ctx, world);
     marks?.paint(ctx, world);
     if (!tv.on()) {
@@ -93,5 +95,5 @@ export function create_picture(t, app, { players: who, court, weather, city }, p
   t.mcTrail._visible = effects;
   t.all_for_vietnam = stadium.all_for_vietnam;
 
-  return { holds: tv.on, takes_space: tv.takes_space, reviews: effects ? { review: tv.review, reviewing: tv.reviewing, review_takes_space: tv.review_takes_space } : {}, parts: [tv, stadium, board, reasons, sky, extras, spectacle, marks, feelings, tips].filter(Boolean) };
+  return { holds: tv.on, takes_space: tv.takes_space, reviews: effects ? { review: tv.review, reviewing: tv.reviewing, review_takes_space: tv.review_takes_space, can_replay: tv.can_replay, replay_last: () => tv.replay_last(), viewer: tv.viewer } : {}, parts: [tv, stadium, board, reasons, sky, extras, spectacle, marks, feelings, tips].filter(Boolean) };
 }

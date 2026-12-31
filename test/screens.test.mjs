@@ -61,7 +61,11 @@ function start(seed = 1, options) {
       g.click(31, item);
       if (item === 400) return;
       if (item === QUICK) for (const pn of [0, 1]) g.click(316, 283 + pn);
+      g.play_on(court);
+    },
+    play_on: (court) => {
       g.click(420, court);
+      g.press_space();
     },
     press_space: () => { movie.key_down(SPACE); movie.key_up(SPACE); run(13); },
     space: () => {
@@ -103,7 +107,9 @@ test('quick match: you, an opponent, the weather and the court, then the match a
   g.press(mcSky, 5 * 75 + 20);
   g.press(g.child(420).mcOpponent, 280);
   assert.equal(g.app.settings.opponent, 'hard');
-  g.click(420, CLAY);
+  for (const court of [GRASS, CLAY]) g.click(420, court);
+  assert.equal(g.screen(), 'court', 'a click only chooses');
+  g.press_space();
   assert.equal(g.screen(), 'versus');
   assert.deepEqual(g.players.map(without_form), [ROSTER[6], ROSTER[1]]);
   assert.deepEqual([g.court, g.weather.kind], [COURTS.clay, 'rain']);
@@ -235,7 +241,7 @@ test('each title item leads to its screens, and the court step of a Tournament h
       return mcGround.tint?.('#5f9700') ?? '#5f9700';
     });
     assert.deepEqual(grounds, [COURTS.hard.ground['#5f9700'], COURTS.clay.ground['#5f9700'], '#5f9700']);
-    g.click(420, GRASS);
+    g.play_on(GRASS);
     assert.equal(g.screen(), 'tournament_init');
     assert.equal(g.court, COURTS.grass);
   }
@@ -477,7 +483,19 @@ test('a double-click does not pick on the next screen too', () => {
   assert.equal(g.screen(), 'court');
   g.run(10);
   twice(100, 200);
-  assert.equal(g.screen(), 'tournament_init');
+  assert.equal(g.screen(), 'court', 'a click only chooses');
+  g.leave();
+  g.run(1);
+  g.click(31, QUICK);
+  g.run(10);
+  twice(60, 110);
+  assert.deepEqual(g.root.quick.picks, [ROSTER[0]]);
+  g.click(316, 284);
+  g.run(1);
+  g.press_space(); // the second press of a double one
+  assert.equal(g.screen(), 'court');
+  g.press_space();
+  assert.equal(g.screen(), 'versus');
 });
 
 test('a season stops the title music', () => {
@@ -800,7 +818,13 @@ test('every screen before and after a match has a way back', () => {
   g.click(31, 599);
   assert.equal(back(g, 603), 'title');
   g.enter(QUICK, CLAY);
-  assert.equal(back(g, 601), 'title');
+  assert.equal(back(g, 601), 'court');
+  g.run(10);
+  g.press(g.child(420).mcSpace, 60); // the same court again, with a click on the picture of Space
+  g.run(14);
+  assert.deepEqual([g.screen(), g.court], ['versus', COURTS.clay]);
+  g.leave();
+  g.run(1);
   g.click(31, QUICK);
   for (const pn of [4, 5]) g.click(316, 283 + pn);
   assert.equal(back(g, 420), 'tournament_init');
@@ -810,7 +834,7 @@ test('every screen before and after a match has a way back', () => {
   assert.equal(back(g, 316), 'title');
   g.enter(24, CLAY);
   assert.equal(back(g, 316), 'court');
-  g.click(420, GRASS);
+  g.play_on(GRASS);
   assert.equal(g.screen(), 'tournament_init');
   assert.equal(g.court, COURTS.grass);
   g.run(1);

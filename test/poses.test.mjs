@@ -90,6 +90,7 @@ test('a player in the middle of a hop comes down when the point is over', () => 
 test('a player at full stretch dives or slides to the ball, and is back on their feet at the end', () => {
   for (const save of ['slide', 'dive']) for (const [label, way] of [['fore', 1], ['fore_jump', 1], ['fore_wide', 1], ['back', -1], ['back2', -1]]) {
     const at = (frame, far = 98) => meet(pose_at(label, frame), label, frame, { x: way * far, h: 30, z: 15, save }), end = save === 'dive' ? 28 : 20;
+    if (save === 'dive') assert.ok((at(18).prone ?? 0) < 0.15, 'nobody stays on the ground');
     assert.deepEqual(at(3, 60), meet(pose_at(label, 3), label, 3, { x: way * 60, h: 30, z: 15 }));
     const [x, y] = strings(at(3));
     assert.ok(Math.hypot(x - way * 98, y - 30) < 8, `${save} ${label}: ${x} ${y}`);

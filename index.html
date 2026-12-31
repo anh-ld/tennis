@@ -40,8 +40,23 @@
   #mute[aria-pressed=true] .wave { display: none; }
   #mute:not([aria-pressed=true]) .slash { display: none; }
   #leave { right: 156px; }
+  #replay { right: 204px; }
   #skip { bottom: max(60px, calc(env(safe-area-inset-bottom) + 48px)); width: auto; padding: 0 14px; font: 15px f1, sans-serif; }
   button:hover { background: #ff0; }
+  #viewer-box {
+    position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); box-sizing: border-box; width: min(560px, 100% - 24px);
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 8px; padding: 14px 16px 16px; border: 3px solid #fff; border-radius: 14px;
+    background: radial-gradient(#2b3fa8, #121a55); box-shadow: 0 6px #0006; z-index: 4;
+  }
+  #viewer-box[hidden], #viewer-box:not([hidden]) ~ button:not(.cover) { display: none; }
+  #viewer-box button { position: static; flex: none; height: 40px; width: 44px; padding: 9px; font: 15px f1, sans-serif; }
+  #viewer-box #viewer-play { width: 64px; background: #ffd21f; box-shadow: 0 3px #b89b00; }
+  #viewer-box #viewer-speed { width: 62px; }
+  #viewer-box #viewer-angle { width: 146px; }
+  #viewer-box button:hover { background: #ff0; }
+  #viewer-box svg { display: block; height: 100%; margin: auto; }
+  #viewer-play[aria-label=Play] .pause, #viewer-play[aria-label=Pause] .play { display: none; }
+  #viewer-time { flex: 1 0 100%; height: 20px; margin: 0; accent-color: #ffd21f; cursor: pointer; touch-action: none; }
   #touch-controls {
     position: fixed; inset: auto 0 0 0; height: 172px; padding: 0 max(18px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
     display: flex; align-items: flex-end; justify-content: space-between; pointer-events: none; z-index: 3;
@@ -91,23 +106,36 @@
     #fullscreen { right: 64px; }
     #mute { right: 116px; }
     #leave { right: 168px; }
+    #replay { right: 220px; }
     #skip { bottom: max(184px, calc(env(safe-area-inset-bottom) + 174px)); }
   }
   @media (pointer: coarse) and (orientation: portrait) {
-    #info, #fullscreen, #mute, #leave { top: max(12px, env(safe-area-inset-top)); bottom: auto; }
+    #info, #fullscreen, #mute, #leave, #replay { top: max(12px, env(safe-area-inset-top)); bottom: auto; }
     #skip { top: max(64px, calc(env(safe-area-inset-top) + 52px)); bottom: auto; right: 12px; }
   }
 </style>
 </head>
 <body>
-<canvas aria-label="Tennis game. Arrow keys to move and aim, Space to serve and hit, M to mute."></canvas>
+<canvas aria-label="Tennis game. Arrow keys to move and aim, Space to serve and hit, R to watch the last point again, M to mute."></canvas>
 <p role="alert" hidden></p>
 <div id="touch-controls" hidden>
   <div id="touch-stick" role="application" aria-label="Move joystick"><div id="touch-knob"></div></div>
   <button type="button" id="touch-hit" aria-label="Serve or hit ball">HIT</button>
 </div>
+<div id="viewer-box" role="group" aria-label="Replay" hidden>
+  <input type="range" id="viewer-time" step="any" aria-label="Place in the replay">
+  <button type="button" id="viewer-back" aria-label="One step back" title="One step back (left arrow)"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M15 3v14L6 10zM3 3h2.6v14H3z"/></svg></button>
+  <button type="button" id="viewer-play" aria-label="Pause" title="Play or pause (Space)"><svg viewBox="0 0 20 20" fill="currentColor"><path class="play" d="M5 2.5v15L17 10z"/><path class="pause" d="M4 3h4.4v14H4zM11.6 3H16v14h-4.4z"/></svg></button>
+  <button type="button" id="viewer-on" aria-label="One step on" title="One step on (right arrow)"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M5 3v14l9-7zM14.4 3H17v14h-2.6z"/></svg></button>
+  <button type="button" id="viewer-speed" title="Speed (S)">0.5x</button>
+  <button type="button" id="viewer-angle" title="Next camera (C)">NET</button>
+  <button type="button" id="viewer-close" aria-label="Back to the match" title="Back to the match (R)"><svg viewBox="0 0 20 20" fill="currentColor" stroke="currentColor" stroke-width="3"><path d="M4 4l12 12M16 4L4 16"/></svg></button>
+</div>
 <button type="button" id="leave" aria-label="Leave the match" title="Leave the match" hidden>
   <svg viewBox="0 0 20 20" fill="currentColor"><path d="M15 3v14L3 10z"/></svg>
+</button>
+<button type="button" id="replay" aria-label="Replay the last point" title="Replay the last point (R)" hidden>
+  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v4.5h4.5M4.4 7.3A7 7 0 1 1 3 11"/><path d="M8.5 8v5.5L13 10.8z" fill="currentColor" stroke="none"/></svg>
 </button>
 <button type="button" id="skip" hidden>Skip tutorial</button>
 <button type="button" id="mute" aria-label="Mute sound" title="Mute sound (M)" aria-pressed="false">

@@ -8,7 +8,8 @@ export const TALL = (CLIP_TALL * SCALE) / 100; // and in court units
 export const FOOT = 9; // where a player's feet stand in their clip
 export const NET_Y = OY;
 export const PITCH = 0.42; // how far from above the court is seen
-const depth = (vy) => 1 + vy / COURT_H / 10;
+export const SCREEN = { x: OX, y: OY, far: COURT_H * 10 }; // the middle, and how far away everything would be a point
+const depth = (vy) => 1 + vy / SCREEN.far;
 
 export const on_screen = (vx, vy) => [OX + vx * depth(vy), OY + vy / 2];
 
