@@ -1,6 +1,6 @@
 # Tennis
 
-3D tennis in your browser. **[Play now](https://tennis-2.netlify.app/)**
+3D tennis in your browser — WebGL 2 shaders, up to 120 FPS, 0 deps. **[Play now](https://tennis-2.netlify.app/)**
 
 ![One rally across clay, hard, grass and night courts](imgs/hero.webp)
 
@@ -14,6 +14,6 @@
 
 ## Credits
 
-- Inspired by the tennis game by [gamedesign.jp](https://www.gamedesign.jp/)
-- Playing styles: [Match Charting Project](https://github.com/JeffSackmann/tennis_MatchChartingProject) by Jeff Sackmann and contributors (CC BY-NC-SA 4.0)
-- Sounds: [OpenGameArt](https://opengameart.org/), [Freesound](https://freesound.org/) and [BigSoundBank](https://bigsoundbank.com/) (CC0, CC BY)
+- Inspired by [gamedesign.jp](https://www.gamedesign.jp/)
+- Data: [Match Charting Project](https://github.com/JeffSackmann/tennis_MatchChartingProject) (Jeff Sackmann et al., CC BY-NC-SA 4.0)
+- Audio: [OpenGameArt](https://opengameart.org/), [Freesound](https://freesound.org/), [BigSoundBank](https://bigsoundbank.com/) (CC0, CC BY)
