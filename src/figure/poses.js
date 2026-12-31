@@ -129,11 +129,13 @@ STROKES.back2_jump = finish('back2',
   [6, { hip: [3, -56], chest: [4, -78, 5], fr: [6, -20, 11], fl: [-10, -30, -16], r: [13, -90, 27], l: [9, -92, 26], both: 1, turn: 0.1, tip: 0.2, twist: 0.6, stance: 0.75, dip: 0.22 }],
   [8, { hip: [3, -50], chest: [4, -73, 4], fr: [9, -14, 6], fl: [-9, -23, -10], r: [20, -90, 17], l: [16, -94, 15], both: 1, turn: 0.45, tip: -0.8, twist: 1.05, stance: 1.05, dip: 0.3 }],
   [10, { hip: [3, -36], chest: [5, -57, 5], fr: [12, -6.2, 2], fl: [-12, -9, 9], r: [23, -73, 13], l: [19, -77, 11], both: 1, turn: 0.65, tip: -1.1, twist: 1.1, stance: 1, dip: 0.2 }]);
-// A long arm that swings all the way round, far from the body.
-STROKES.fore_wide = finish('fore',
-  [4.5, { hip: [0, -43], chest: [1, -66, 5], fr: [13, -9, -9], fl: [-10, -7, 6], r: [21, -72, 24], l: [-25, -70, 6], turn: 0.9, tip: 0.6, twist: -0.3, stance: -0.65, dip: -0.05 }],
-  [7, { hip: [-1, -44], chest: [-3, -67, 4], fr: [11, -12, -13], fl: [-11, -8, 6], r: [-22, -72, 21], l: [-27, -74, -5], turn: -1.3, tip: 0.1, twist: -1.1, stance: -0.85, dip: -0.18 }],
-  [10, { hip: [-1, -39], chest: [-3, -61, 5], fr: [12, -7, 3], fl: [-14, -6.2, -3], r: [-30, -62, 4], l: [-25, -62, -4], turn: -1.7, tip: -0.7, twist: -1.3, stance: -0.75, dip: -0.12 }]);
+// A long arm goes far back, reaches out after the ball and wraps round the neck, as the legs drive up and the back one kicks out.
+STROKES.fore_wide = [
+  [1, { ...STROKES.fore[0][1], hip: [4, -34], chest: [6, -55, -2], r: [20, -58, -34], l: [8, -64, 22], twist: 1.55, stance: 0.65 }],
+  ...finish('fore',
+    [4.5, { hip: [-1, -50], chest: [-2, -72, 8], fr: [14, -18, -15], fl: [-10, -13, 6], r: [16, -80, 33], l: [-25, -70, -2], turn: 0.6, tip: 0.8, twist: -0.5, stance: -0.9, dip: -0.12 }],
+    [7, { hip: [-2, -51], chest: [-4, -74, 7], fr: [14, -27, -22], fl: [-11, -13, 8], r: [-17, -87, 17], l: [-25, -66, -2], turn: -0.95, tip: -0.6, twist: -1.3, stance: -1.15, dip: -0.3 }],
+    [10, { hip: [-3, -36], chest: [-5, -57, 7], fr: [11, -9, 11], fl: [-15, -6.2, -4], r: [-21, -71, 8], l: [-21, -52, 1], turn: -1.5, tip: -0.8, twist: -1.35, stance: -1, dip: -0.2 }]).slice(1)];
 // A slice or a drop shot comes down from above, unlike a drive: the racket waits high by the shoulder, goes under the ball with its
 // face open, and stops low in front, where the hand holds it. The knees stay bent all the way.
 STROKES.fore_cut = [

@@ -88,7 +88,7 @@ test('a player in the middle of a hop comes down when the point is over', () => 
 });
 
 test('a player at full stretch dives or slides to the ball, and is back on their feet at the end', () => {
-  for (const save of ['slide', 'dive']) for (const [label, way] of [['fore', 1], ['fore_jump', 1], ['back', -1], ['back2', -1]]) {
+  for (const save of ['slide', 'dive']) for (const [label, way] of [['fore', 1], ['fore_jump', 1], ['fore_wide', 1], ['back', -1], ['back2', -1]]) {
     const at = (frame, far = 98) => meet(pose_at(label, frame), label, frame, { x: way * far, h: 30, z: 15, save }), end = save === 'dive' ? 28 : 20;
     assert.deepEqual(at(3, 60), meet(pose_at(label, 3), label, 3, { x: way * 60, h: 30, z: 15 }));
     const [x, y] = strings(at(3));
@@ -137,7 +137,7 @@ test('in a stroke the hips turn before the shoulders', () => {
 });
 
 test('the hips, the chest and the arms finish towards where the ball went, and the hit stays where it was', () => {
-  for (const label of ['fore', 'fore_jump', 'back', 'back2', 'smash']) {
+  for (const label of ['fore', 'fore_jump', 'fore_wide', 'back', 'back2', 'smash']) {
     const at = (frame, aim) => follow(pose_at(label, frame), frame, aim);
     const [left, right] = [at(7, -0.6), at(7, 0.6)];
     assert.ok(right.twist - left.twist > 0.8 && stance_of(right) - stance_of(left) > 0.8 && right.chest[0] > left.chest[0], label);
@@ -301,7 +301,7 @@ test('a volley is a short punch, and a slice goes on low instead of round the bo
 });
 
 test('a drive down the line goes on after its ball, and one across the court round the body', () => {
-  for (const [label, way] of [['fore', 1], ['fore_jump', 1], ['back', -1], ['back2', -1]]) {
+  for (const [label, way] of [['fore', 1], ['fore_jump', 1], ['fore_wide', 1], ['back', -1], ['back2', -1]]) {
     const x = 50 * way, at = (frame, aim) => follow(meet(straight(pose_at(label, frame), label, frame, aim), label, frame, { x, h: 45, z: 12 }), frame, aim);
     const off = (aim) => (x - strings(at(7, aim))[0]) * way; // how far the racket has left the ball's line
     assert.ok(off(0) < off(-0.6 * way) - 30, `${label}: ${off(0)} and ${off(-0.6 * way)}`);
@@ -414,5 +414,16 @@ test('a runner carries the racket hand by the side, where the forearm can point 
     const out = [r[0] - chest[0] - 12 * Math.cos(twist), r[2] - chest[2] + 12 * Math.sin(twist)]; // from the shoulder
     assert.ok(out[0] * Math.sin(to) + out[1] * Math.abs(Math.cos(to)) > 6, `${to} ${frame}`);
     assert.deepEqual([grip, tuck], [1, 1]);
+  }
+});
+
+test('a forehand drive is hit with the legs, and moves smoothly', () => {
+  for (const label of ['fore', 'fore_lasso', 'fore_jump', 'fore_wide']) {
+    const at = (frame) => meet(pose_at(label, frame), label, frame, { x: 54, h: 50, z: 14 });
+    // The lasso gets its force from the arm, which whips over the head.
+    if (label !== 'fore_lasso') assert.ok(at(1).hip[1] - at(7).hip[1] > 10 && at(7).fr[1] < -12, `${label}: the legs drive up`);
+    for (let f = 1; f < 21; f += 0.1) for (const joint of ['hip', 'chest', 'r', 'l', 'fr', 'fl']) {
+      assert.ok(Math.hypot(...at(f)[joint].map((v, i) => v - at(f + 0.1)[joint][i])) < 5, `${label} ${joint} jumps at ${f}`);
+    }
   }
 });
