@@ -55,133 +55,50 @@ out vec4 frag_color;`
     : `varying vec4 world_gloss, normal_facing, own_strings, clip;
 varying vec3 decal_head, color, band, band_color;`
 }
-uniform vec4 ball[7]; uniform vec3 eye, ground, sun_light, sky_light, sun_dir, fill_light;
+uniform vec4 ball[7]; uniform vec3 eye, ground, sun_light, sky_light;
 uniform sampler2D face;
-vec3 to_linear(vec3 c) { return c * c; }
-vec3 to_srgb(vec3 c) { return sqrt(max(c, vec3(0.0))); }
-vec3 aces(vec3 c) {
-  vec3 x = max(c, vec3(0.0)) * 0.74;
-  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
-}
-float ggx_spec(float ndh, float vdh, float rough, float f0) {
-  float a = rough * rough;
-  float a2 = a * a;
-  float denom = ndh * ndh * (a2 - 1.0) + 1.0;
-  float D = a2 / max(3.14159265 * denom * denom, 1e-5);
-  float f1 = 1.0 - vdh;
-  float f2 = f1 * f1;
-  float fres = f0 + (1.0 - f0) * (f2 * f2 * f1);
-  return min(2.2, D * fres);
-}
+const vec3 SUN = vec3(-.52, .70, .49);
+vec3 linear(vec3 c) { return c * c; }
 void main() {
   vec3 world = world_gloss.xyz, normal = normal_facing.xyz, own = own_strings.xyz;
   vec2 decal = decal_head.xy;
   float gloss = world_gloss.w, facing = normal_facing.w, strings = own_strings.w, head = decal_head.z;
   if (dot(own, clip.xyz) > clip.w) discard;
-  float nlen = length(normal);
-  vec3 N = nlen > 1e-6 ? normal / nlen : vec3(0.0, 1.0, 0.0);
-  vec3 V = normalize(eye);
-  if (dot(N, V) < 0.) N = -N;
-  vec3 L = normalize(sun_dir);
-  vec3 H = normalize(L + V);
+  vec3 N = normalize(normal);
+  if (dot(N, eye) < 0.) N = -N;
   if (strings > 0.) {
     vec2 g = own.xy * strings, w = fwidth(g) + .13;
     vec2 near = abs(fract(g) - .5);
     float line = max(1. - smoothstep(0., 1., near.x / w.x), 1. - smoothstep(0., 1., near.y / w.y));
     float a = .16 + .75 * line;
-    float nh = abs(dot(N, H));
-    float h2 = nh * nh, h4 = h2 * h2, h8 = h4 * h4, h16 = h8 * h8;
-    float glint = 0.76 + 0.24 * abs(dot(N, L)) + 0.22 * (h16 * nh);
-    vec3 sc = clamp(color * glint, 0.0, 1.0);
-    ${gl2 ? 'frag_color' : 'gl_FragColor'} = vec4(sc * a, a);
+    ${gl2 ? 'frag_color' : 'gl_FragColor'} = vec4(color * a, a);
     return;
   }
   vec3 base = color;
-  if (band.z > 0.) {
-    float fw = max(fwidth(own.y) * 1.15, 0.006);
-    base = mix(base, band_color, 1. - smoothstep(max(0.0, band.z - fw), band.z + fw, abs(own.y - band.y)));
-  }
-  if (facing > 0. && nlen > 1e-6) {
+  if (band.z > 0.) base = mix(base, band_color, 1. - smoothstep(band.z - .02, band.z + .02, abs(own.y - band.y)));
+  if (facing > 0. && dot(N, N) > 0.) {
     vec4 ink = ${gl2 ? 'texture' : 'texture2D'}(face, decal * .5 + .5);
     if (abs(decal.x) < 1. && abs(decal.y) < 1.) base = mix(base, ink.rgb / max(ink.a, .001), ink.a * facing);
   }
-  base = to_linear(base);
+  base = linear(base);
   // Other parts of the body keep the sun and the sky off.
   float sun = 1., sky = 1.;
   for (int i = 0; i < 7; i++) {
-    float r = ball[i].w;
-    if (r <= 0.0) break;
     if (i == 0 && head > 0.) continue; // the head does not shade itself
     vec3 to = ball[i].xyz - world;
-    float d2 = max(dot(to, to), 1e-6);
-    float inv_far = inversesqrt(d2);
-    sky *= 1. - .82 * max(0., dot(N, to) * inv_far) * min(1., r * r / d2);
-    float ahead = dot(to, L);
-    if (ahead > r * .35) {
-      float perp2 = max(0., d2 - ahead * ahead);
-      float outer = r * 1.24;
-      if (perp2 < outer * outer) sun *= mix(.28, 1., smoothstep(r * .68, outer, sqrt(perp2)));
-    }
+    float r = ball[i].w, far = length(to), ahead = dot(to, SUN);
+    sky *= 1. - .85 * clamp(dot(N, to / far), 0., 1.) * min(1., r * r / (far * far));
+    if (ahead > r * .35) sun *= mix(.28, 1., smoothstep(r * .72, r * 1.18, sqrt(max(0., far * far - ahead * ahead))));
   }
-  float ndl = dot(N, L);
-  float ndv = max(0., dot(N, V));
-  float e1 = 1. - ndv, e2 = e1 * e1, e3 = e2 * e1, e4 = e2 * e2;
-  float sky_up = N.y * .5 + .5;
-  float sun_strength = min(1., sun_light.r);
-  vec3 hemi = mix(ground * .5 + .06, sky_light, sky_up) * sky;
-  vec3 fill_dir = normalize(vec3(-L.x, 0.35, -L.z * 0.6 + 0.2));
-  vec3 fill = fill_light * (smoothstep(-0.35, 1.0, dot(N, fill_dir)) * 0.7 + 0.3) * sky;
-  float mat = band.x;
-  vec3 direct, spec_col, sheen;
-  if (mat >= 2.5) {
-    // Glossy: racket frames and shoes
-    float lit = smoothstep(-.16, 1., ndl) * sun;
-    direct = sun_light * lit;
-    float g = clamp(gloss, 0.0, 1.0);
-    float rough = mix(0.52, 0.24, g);
-    float f0 = mix(0.04, 0.14, g);
-    spec_col = ndl > 0.0 ? vec3(1., .98, .93) * ggx_spec(max(dot(N, H), 0.0), max(dot(V, H), 0.0), rough, f0) * 0.12 * sun * sun_strength : vec3(0.0);
-    vec3 R = reflect(-V, N);
-    vec3 env = mix(ground * 0.5 + 0.05, sky_light * 1.15 + 0.08, clamp(R.y * 0.5 + 0.5, 0.0, 1.0));
-    float f_edge = f0 + (1.0 - f0) * e4;
-    sheen = env * f_edge * g * 0.36 * sky;
-  } else if (mat >= 1.5) {
-    // Hair: Kajiya-Kay dual-lobe anisotropic sheen along vertical strand tangent (fast squaring, darkened on dark hair)
-    float lit = smoothstep(-.22, 1., ndl) * sun;
-    if (head > 0.) lit = mix(lit, smoothstep(-0.9, .85, ndl), .35);
-    direct = sun_light * lit;
-    vec3 up_ref = abs(N.y) < 0.98 ? vec3(0., 1., 0.) : vec3(1., 0., 0.);
-    vec3 B = normalize(cross(N, up_ref));
-    vec3 T = normalize(cross(B, N));
-    vec3 T1 = normalize(T + N * 0.18);
-    vec3 T2 = normalize(T - N * 0.22);
-    float th1 = dot(T1, H), th2 = dot(T2, H);
-    float s1_2 = max(0.0, 1.0 - th1 * th1), s1_4 = s1_2 * s1_2, s1_8 = s1_4 * s1_4, s1_16 = s1_8 * s1_8;
-    float s2_2 = max(0.0, 1.0 - th2 * th2), s2_4 = s2_2 * s2_2, s2_8 = s2_4 * s2_4;
-    float hair_lum = max(base.r, max(base.g, base.b));
-    float k1 = (s1_16 * s1_4 * s1_2) * 0.16 * (0.45 + 0.55 * hair_lum);
-    float k2 = s2_8 * 0.14;
-    spec_col = (vec3(1., .97, .92) * k1 + mix(base, vec3(1., .95, .85), 0.5) * k2) * (0.25 + 0.75 * sun) * sun_strength;
-    sheen = vec3(.55, .7, 1.) * e3 * .11 * sky * (.3 + .7 * max(0., N.y + .3));
-  } else if (mat >= 0.5) {
-    // Skin: wrapped diffuse, polynomial warm subsurface scatter glow, soft athletic sheen
-    float lit = smoothstep(-.28, 1., ndl) * sun;
-    if (head > 0.) lit = mix(lit, smoothstep(-1.1, .85, ndl), .75); // faces are lit softly, so that they stay clean
-    direct = sun_light * lit;
-    float st = clamp(1.0 - abs(ndl - 0.04) * 1.85, 0.0, 1.0);
-    float sss = st * st * (3.0 - 2.0 * st) * (0.16 + 0.14 * sun) * (1.0 - 0.45 * head);
-    sheen = vec3(0.95, 0.34, 0.18) * sss * base * sun_light;
-    spec_col = ndl > 0.0 ? vec3(1., .96, .92) * ggx_spec(max(dot(N, H), 0.0), max(dot(V, H), 0.0), 0.62, 0.035) * 0.24 * sun * sun_strength : vec3(0.0);
-  } else {
-    // Cloth: soft Lambert-wrap diffuse + subtle velvet grazing sheen
-    float lit = smoothstep(-.2, 1., ndl) * sun;
-    direct = sun_light * lit;
-    float rough = clamp(0.84 - gloss * 0.8, 0.45, 0.85);
-    spec_col = ndl > 0.0 ? vec3(1., .97, .92) * ggx_spec(max(dot(N, H), 0.0), max(dot(V, H), 0.0), rough, 0.03) * 0.14 * sun * sun_strength : vec3(0.0);
-    sheen = mix(base, vec3(1.0), 0.35) * e4 * 0.10 * sky * sky_up;
-  }
-  vec3 c = base * (direct + hemi + fill) + spec_col + sheen;
-  ${gl2 ? 'frag_color' : 'gl_FragColor'} = vec4(to_srgb(aces(c)), 1.);
+  float lit = smoothstep(-.18, 1., dot(N, SUN)) * sun;
+  if (head > 0.) lit = mix(lit, smoothstep(-1.1, .8, dot(N, SUN)), .75); // faces are lit softly, so that they stay clean
+  vec3 light = sun_light * lit + mix(ground * .5 + .06, sky_light, N.y * .5 + .5) * sky;
+  float edge = pow(1. - max(0., dot(N, eye)), 3.);
+  vec3 half_way = normalize(SUN + eye);
+  float shine = pow(max(0., dot(N, half_way)), 8. + 60. * gloss) * gloss * sun * min(1., sun_light.r);
+  vec3 c = base * light + vec3(1., .97, .9) * shine * .55 + vec3(.55, .7, 1.) * edge * .16 * sky * (.3 + .7 * max(0., N.y + .3));
+  c = c / (1. + max(vec3(0.), c - .82) * .7);
+  ${gl2 ? 'frag_color' : 'gl_FragColor'} = vec4(sqrt(c), 1.);
 }`;
 
 // Three directions square to each other: y along one, and z as near as it can be to front.
@@ -250,8 +167,8 @@ export function own_mesh(name, make) {
   if (!own_shapes.has(name)) own_shapes.set(name, make);
   return name;
 }
-const UNIFORMS = ['view', 'turn', 'shift', 'dx', 'dy', 'dat', 'ball', 'eye', 'ground', 'sun_light', 'sky_light', 'sun_dir', 'fill_light', 'face'];
-const DAYLIGHT = { sun: [1.42, 1.3, 1.1], sky: [0.52, 0.58, 0.74], dir: [-0.5198, 0.6998, 0.4898], fill: [0, 0, 0] };
+const UNIFORMS = ['view', 'turn', 'shift', 'dx', 'dy', 'dat', 'ball', 'eye', 'ground', 'sun_light', 'sky_light', 'face'];
+const DAYLIGHT = { sun: [1.42, 1.3, 1.1], sky: [0.52, 0.58, 0.74] };
 // What each point of a mesh has, and what each shape has. All shapes of one mesh are drawn in one call, as a call costs more than the drawing.
 const POINT = [['p', 3], ['n', 3], ['t', 1]];
 const SHAPE = [['ax', 3], ['ay', 3], ['az', 3], ['at', 3], ['size', 3], ['paint', 3], ['stripe', 3], ['stripe_paint', 3], ['cut', 4], ['kind', 4]];
@@ -390,7 +307,7 @@ function draw_all(buckets, meshes) {
     if (data.length < need) data = new Float32Array(Math.max(need, data.length * 2));
     let at = 0;
     for (let i = 0; i < count; i++) {
-      const { at: place, axes, size = DEF_SIZE, color, mat = 0, gloss = 0.12, stripe = NO_STRIPE, stripe_color = '#ffffff', clip = NO_CLIP, facing = 0, strings = 0, head = 0 } = group[i];
+      const { at: place, axes, size = DEF_SIZE, color, gloss = 0.12, stripe = NO_STRIPE, stripe_color = '#ffffff', clip = NO_CLIP, facing = 0, strings = 0, head = 0 } = group[i];
       for (let a = 0; a < 3; a++) {
         const ax = axes[a];
         data[at++] = ax[0]; data[at++] = ax[1]; data[at++] = ax[2];
@@ -399,7 +316,7 @@ function draw_all(buckets, meshes) {
       data[at++] = size[0]; data[at++] = size[1]; data[at++] = size[2];
       const pc = channels(color);
       data[at++] = pc[0]; data[at++] = pc[1]; data[at++] = pc[2];
-      data[at++] = mat; data[at++] = stripe[1]; data[at++] = stripe[2];
+      data[at++] = stripe[0]; data[at++] = stripe[1]; data[at++] = stripe[2];
       const sc = channels(stripe_color);
       data[at++] = sc[0]; data[at++] = sc[1]; data[at++] = sc[2];
       data[at++] = clip[0]; data[at++] = clip[1]; data[at++] = clip[2]; data[at++] = clip[3];
@@ -470,13 +387,10 @@ export function render(figures) {
   }
   if (!w || !h) return { canvas, y: canvas.height, w: 0, h: 0 };
   fit(canvas, w, h);
-  gl.enable(gl.SCISSOR_TEST);
-  gl.scissor(0, 0, w, h);
-  gl.viewport(0, 0, w, h);
+  // All of the canvas, as what an earlier picture left beside a figure would show at its edge.
   gl.clearColor(0, 0, 0, 0);
   gl.disable(gl.BLEND);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  gl.disable(gl.SCISSOR_TEST);
   let x = 0;
   for (const figure of figures) {
     figure.x = x;
@@ -492,8 +406,6 @@ export function render(figures) {
 function draw_figure({ shapes, w, h, foot_x, foot_y, scale, stretch, yaw, pitch, balls, face, dat, dx, dy, ground, light = DAYLIGHT }) {
   const c = Math.cos(yaw), s = Math.sin(yaw);
   const sin_p = Math.sin(pitch), cos_p = Math.cos(pitch);
-  const sun_dir = light.dir ?? DAYLIGHT.dir;
-  const fill = light.fill ?? DAYLIGHT.fill;
   gl.uniform2f(u.turn, c, s);
   gl.uniform4f(u.view, (2 * scale * stretch) / w, (2 * scale) / h, sin_p, cos_p);
   gl.uniform2f(u.shift, (2 * foot_x) / w - 1, 1 - (2 * foot_y) / h);
@@ -505,20 +417,12 @@ function draw_figure({ shapes, w, h, foot_x, foot_y, scale, stretch, yaw, pitch,
   gl.uniform3fv(u.ground, ground_buf);
   gl.uniform3f(u.sun_light, light.sun[0], light.sun[1], light.sun[2]);
   gl.uniform3f(u.sky_light, light.sky[0], light.sky[1], light.sky[2]);
-  gl.uniform3f(u.sun_dir, sun_dir[0], sun_dir[1], sun_dir[2]);
-  gl.uniform3f(u.fill_light, fill[0], fill[1], fill[2]);
-  const ball_count = scale <= 1.4 ? 4 : 7;
   for (let i = 0; i < 7; i++) {
-    const b = i < ball_count ? balls[i] : null, off = i * 4;
-    if (b) {
-      const bp = b[0];
-      ball_buf[off] = bp[0] * c + bp[2] * s;
-      ball_buf[off + 1] = bp[1];
-      ball_buf[off + 2] = bp[2] * c - bp[0] * s;
-      ball_buf[off + 3] = b[1];
-    } else {
-      ball_buf[off] = ball_buf[off + 1] = ball_buf[off + 2] = ball_buf[off + 3] = 0;
-    }
+    const [[x, y, z], r] = balls[i], off = i * 4;
+    ball_buf[off] = x * c + z * s;
+    ball_buf[off + 1] = y;
+    ball_buf[off + 2] = z * c - x * s;
+    ball_buf[off + 3] = r;
   }
   gl.uniform4fv(u.ball, ball_buf);
   gl.uniform3fv(u.dat, dat);

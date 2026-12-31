@@ -7,8 +7,6 @@ import { clamp, recent } from '../util.js';
 import { add, between, dot, length, unit, cross, times } from '../vectors.js';
 
 const SKIN = '#f0b088', BLINK = 118, SHUT = 4; // steps from one blink to the next, and how long the eyes stay shut
-const MAT_CLOTH = 0, MAT_SKIN = 1, MAT_HAIR = 2, MAT_GLOSS = 3;
-const SKIN_MAT = { mat: MAT_SKIN }, GLOSS_SHOE = { gloss: 0.3, mat: MAT_GLOSS };
 const THIGH = 18.8, SHIN = 18.8, UPPER_ARM = 14.4, FOREARM = 13.6;
 // The room a figure needs around its feet.
 export const ROOM = { side: 152, above: 206, below: 36 };
@@ -254,9 +252,9 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, meta
     knee[1] = Math.max(knee[1], 3.2); // a knee slides on the ground, not in it
     const mid = between(top, knee, 0.5);
     limb(top, mid, 5.6, 4.8, shorts ?? skirt, { gloss: 0.04 });
-    limb(mid, knee, 4.6, 3.1, skin, SKIN_MAT);
-    limb(knee, between(knee, ankle, 0.33), 3.1, 3.6, skin, SKIN_MAT);
-    limb(between(knee, ankle, 0.33), ankle, 3.6, 2, skin, SKIN_MAT);
+    limb(mid, knee, 4.6, 3.1, skin);
+    limb(knee, between(knee, ankle, 0.33), 3.1, 3.6, skin);
+    limb(between(knee, ankle, 0.33), ankle, 3.6, 2, skin);
     limb(between(knee, ankle, 0.7), ankle, 2.7, 2.4, '#fafafc', { gloss: 0.02, stripe: [1, 1.2, 0.8], stripe_color: accent });
     // A lifted foot points down.
     const raised = Math.max(0, ankle[1] - 6.2), dip = Math.min(1.1, raised * 0.075);
@@ -265,8 +263,8 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, meta
     const under = add(ankle, sole.y, -3.4), at = (f, h, s = 0) => add(add(add(under, sole.z, f), sole.y, h), sole.x, s);
     oval(at(2, -1.5), [3.4, 1.4, 7.1], '#ffffff', { gloss: 0.1 }, sole);
     oval(at(2, -2.3), [3.2, 0.9, 6.8], dim(accent, 0.75), {}, sole);
-    oval(at(-0.2, 0.4), [2.9, 3.1, 4.3], '#f6f8ff', GLOSS_SHOE, sole);
-    oval(at(4.2, -0.5), [3.1, 2.1, 4.6], '#ffffff', { ...GLOSS_SHOE, stripe: [1, 0.2, 0.35], stripe_color: accent }, sole);
+    oval(at(-0.2, 0.4), [2.9, 3.1, 4.3], '#f6f8ff', { gloss: 0.3 }, sole);
+    oval(at(4.2, -0.5), [3.1, 2.1, 4.6], '#ffffff', { gloss: 0.3, stripe: [1, 0.2, 0.35], stripe_color: accent }, sole);
     if (!woman) {
       const hem = add(between(top, knee, look.long ? 1.04 : 0.72), pointing, 0.3);
       tube('sleeve', hem, add(top, UP, 3), look.long ? 5.6 : 6.4, look.long ? 5.6 : 6.3, shorts, { gloss: 0.04, stripe: [1, 0.05, 0.06], stripe_color: accent }, pointing);
@@ -282,7 +280,7 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, meta
   const hem = add(waist, body.y, woman ? 0 : -5.5);
   put(woman ? 'bodice' : 'shirt', hem, sloped(slope * 0.4), [woman ? 9.7 : top === 'tank' ? 12.2 : 13, length(add(neck, hem, -1)), woman ? 7 : 8.7], outfit, { gloss: 0.07, stripe: woman && print === 'chest' ? [1, 0.05, 0.05] : stripe, stripe_color: accent });
   const skull = add(add(chest, body.y, 20.2 - nod * 5), front, 0.8 + nod * 4);
-  limb(add(chest, body.y, 1), between(chest, skull, 0.6), woman ? 3.5 : 4.9, woman ? 2.9 : 4.3, skin, SKIN_MAT);
+  limb(add(chest, body.y, 1), between(chest, skull, 0.6), woman ? 3.5 : 4.9, woman ? 2.9 : 4.3, skin);
   if (!woman && top !== 'polo') put('band', add(neck, front, 0.3), { x: body.x, y: body.z, z: body.y }, [5.4, 4.9, 6], top === 'tank' ? outfit : accent === '#ffffff' ? dim(outfit, 0.8) : accent, { gloss: 0.06 });
   if (!woman && top === 'polo') {
     put('band', add(neck, front, 0.6), { x: body.x, y: body.z, z: body.y }, [5.7, 5.3, 9], accent === '#ffffff' ? dim(outfit, 0.85) : outfit, { gloss: 0.06 });
@@ -326,10 +324,10 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, meta
     const held = hold[key] = arm(side, key, goal), { shoulder, elbow, hand } = held;
     if (key === 'r') shaft = pose.memory ? steady(pose.memory, lies(held), time) : lies(held);
     const upper = between(shoulder, elbow, 0.5);
-    limb(shoulder, upper, woman ? 3.2 : 4.2, woman ? 2.9 : 3.8, skin, SKIN_MAT);
-    limb(upper, elbow, woman ? 2.9 : 3.8, woman ? 2.2 : 2.7, skin, SKIN_MAT);
-    limb(elbow, between(elbow, hand, 0.35), woman ? 2.2 : 2.7, woman ? 2.6 : 3.1, skin, SKIN_MAT);
-    limb(between(elbow, hand, 0.35), hand, woman ? 2.6 : 3.1, woman ? 1.6 : 1.9, skin, SKIN_MAT);
+    limb(shoulder, upper, woman ? 3.2 : 4.2, woman ? 2.9 : 3.8, skin);
+    limb(upper, elbow, woman ? 2.9 : 3.8, woman ? 2.2 : 2.7, skin);
+    limb(elbow, between(elbow, hand, 0.35), woman ? 2.2 : 2.7, woman ? 2.6 : 3.1, skin);
+    limb(between(elbow, hand, 0.35), hand, woman ? 2.6 : 3.1, woman ? 1.6 : 1.9, skin);
     tube('tube', between(elbow, hand, 0.6), between(elbow, hand, 0.82), 2.7, 2.7, woman ? '#ffffff' : accent, { gloss: 0.02 });
     // Short sleeves, or straps that leave the shoulders free.
     if (woman ? sleeves : top !== 'tank') {
@@ -341,9 +339,9 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, meta
   for (const [key, { hand, along, side }] of Object.entries(hold)) {
     if (key === 'r' && racket) continue;
     const palm = frame(along, front), middle = add(hand, along, 1.6);
-    bead(middle, [2.1, 2.8, 1.5], skin, SKIN_MAT, palm);
-    for (const k of [-1.7, -0.55, 0.6, 1.7]) twig(add(add(middle, palm.x, k), along, 2), add(add(add(middle, palm.x, k), along, pose.happy || both > 0.5 ? 2.2 : 4.2), palm.z, pose.happy || both > 0.5 ? 2.6 : 1), 0.85, 0.75, skin, SKIN_MAT);
-    twig(add(middle, palm.x, -side * 1.8), add(add(middle, palm.x, -side * 3), along, 2.4), 0.95, 0.8, skin, SKIN_MAT);
+    bead(middle, [2.1, 2.8, 1.5], skin, {}, palm);
+    for (const k of [-1.7, -0.55, 0.6, 1.7]) twig(add(add(middle, palm.x, k), along, 2), add(add(add(middle, palm.x, k), along, pose.happy || both > 0.5 ? 2.2 : 4.2), palm.z, pose.happy || both > 0.5 ? 2.6 : 1), 0.85, 0.75, skin);
+    twig(add(middle, palm.x, -side * 1.8), add(add(middle, palm.x, -side * 3), along, 2.4), 0.95, 0.8, skin);
   }
   const strung = add(times([hand_side * 0.3, pose.open, 1], 1 - grip), [-0.3 * clamp(shaft[0] * 3, -1, 1), -shaft[2], shaft[1]], grip);
   if (racket) {
@@ -352,7 +350,7 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, meta
     const flat = frame(shaft, unit(strung));
     const at = (up, over = 0) => add(add(hand, shaft, up), flat.x, over);
     const near = (up, over) => at(HEAD_AT - (HEAD_AT - up) * 0.84, over * 0.84); // of the head, which is a little smaller than it was drawn
-    const shiny = { gloss: 0.75, mat: MAT_GLOSS };
+    const shiny = { gloss: 0.75 };
     twig(at(-4.4), at(14), 1.4, 1.2, '#23273c', { gloss: 0.1 });
     bead(at(-5), [1.7, 1.1, 1.7], '#f4f6ff', {}, flat);
     for (const side of [-1, 1]) {
@@ -362,9 +360,9 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, meta
     twig(near(23.8, -7.4), near(22.2, 0), 0.9, 0.9, racket, shiny);
     twig(near(22.2, 0), near(23.8, 7.4), 0.9, 0.9, racket, shiny);
     put('hoop', at(HEAD_AT), { x: flat.x, y: flat.y, z: flat.z }, [11.9, 15.3, 9.4], racket, shiny);
-    bead(at(0.3), [2.7, 3.1, 2.6], skin, SKIN_MAT, flat);
-    for (const k of [-1.9, -0.6, 0.7, 2]) twig(add(at(k, -1.9), flat.z, 1.3), add(at(k + 0.2, 1.7), flat.z, 1.7), 0.92, 0.85, skin, SKIN_MAT);
-    twig(add(at(1.6, 2), flat.z, 0.6), add(at(3.6, 0.2), flat.z, 2), 0.95, 0.8, skin, SKIN_MAT);
+    bead(at(0.3), [2.7, 3.1, 2.6], skin, {}, flat);
+    for (const k of [-1.9, -0.6, 0.7, 2]) twig(add(at(k, -1.9), flat.z, 1.3), add(at(k + 0.2, 1.7), flat.z, 1.7), 0.92, 0.85, skin);
+    twig(add(at(1.6, 2), flat.z, 0.6), add(at(3.6, 0.2), flat.z, 2), 0.95, 0.8, skin);
     shapes.push({ mesh: 'disc', at: at(HEAD_AT), axes: [flat.x, flat.y, flat.z].map((axis, i) => times(axis, [11.6, 15, 1][i])), color: '#ffffff', strings: 6.4 });
   }
 
@@ -376,13 +374,13 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, meta
   const head = { x: right, y: crown, z: looking };
   const on = (x, y, z) => add(add(add(skull, right, x), crown, y), looking, z);
   const shell = (grow, color, plane, more) => oval(skull, HEAD.map((r) => r * grow), color, { clip: plane, ...more }, head);
-  put(meta.head_mesh, skull, head, [1, 1, 1], skin, { facing: 1, gloss: 0.12, mat: MAT_SKIN });
+  put(meta.head_mesh, skull, head, [1, 1, 1], skin, { facing: 1, gloss: 0.08 });
   for (const side of [-1, 1]) {
-    bead(on(side * 12.3, -1.2, -0.4), [1.7, 3.2, 2.5], skin, SKIN_MAT, head);
-    bead(on(side * 13.2, -1.1, 0.4), [1, 1.9, 1.4], dim(skin, 0.78), SKIN_MAT, head);
+    bead(on(side * 12.3, -1.2, -0.4), [1.7, 3.2, 2.5], skin, {}, head);
+    bead(on(side * 13.2, -1.1, 0.4), [1, 1.9, 1.4], dim(skin, 0.78), {}, head);
   }
   // Under a cap, or above a visor, hair lies flat.
-  const silk = { gloss: 0.22, mat: MAT_HAIR };
+  const silk = { gloss: 0.22 };
   put(meta.hair_mesh, skull, head, [1, 1, 1], hair, silk);
   const line = (slant, from) => [0, -Math.cos(slant), Math.sin(slant), -from];
   const worn = { gloss: 0.08 };

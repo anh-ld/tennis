@@ -178,3 +178,24 @@ test('the picture of a player has room for all of them, racket and hair too', op
   assert.deepEqual(seen.cut, []);
   assert.ok(seen.widest < 320, `${seen.widest} pixels, as each one costs time`);
 });
+
+test('nothing of an earlier picture stays beside the players', options, async () => {
+  const seen = await visit(`<!DOCTYPE html>${WATCH}<script type="module">
+    try {
+      const [{ render_sheet }, { ROSTER }] = await Promise.all(['figure/hero', 'players'].map((name) => import('/src/' + name + '.js')));
+      const draw = (size, count) => render_sheet(ROSTER.slice(0, count).map((player) => ({ m: { a: 1, d: 1, e: 0, f: 0 }, how: [0, 0, size, player] })));
+      draw(200, 3);
+      const { canvas, w } = draw(160, 1);
+      const ctx = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height }).getContext('2d');
+      ctx.drawImage(canvas, 0, 0);
+      const inked = (x, wide) => ctx.getImageData(x, 0, wide, canvas.height).data.filter((v, i) => i % 4 === 3 && v).length;
+      report({ player: inked(0, w), beside: inked(w, canvas.width - w) });
+    } catch (error) {
+      errors.push(error.stack);
+      report();
+    }
+  </script>`);
+  assert.deepEqual(seen.errors, []);
+  assert.ok(seen.player > 1000, `${seen.player}`);
+  assert.equal(seen.beside, 0);
+});

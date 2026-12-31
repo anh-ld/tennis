@@ -2,7 +2,6 @@ import { load_career, save_career } from './career.js';
 import { create_adaptive_watch, create_clock, create_thinner } from './clock.js';
 import { create_bus, Events } from './events.js';
 import { draw_faster } from './figure/shapes3d.js';
-import { replay_faster } from './match/camera_gl.js';
 import { create_game } from './game.js';
 import { DOWN, LEFT, RIGHT, SPACE, UP } from './keys.js';
 import { load_picks, save_picks } from './picks.js';
@@ -295,7 +294,7 @@ console.info(`   .-""-.
 game.step(); // the original's first frame is empty
 const clock = create_clock(), wanted = create_thinner();
 let capped = false, last_frame = 0; // capped: a fast screen gets 60 pictures a second, as the device cannot do more
-const watch = create_adaptive_watch({ on_antialias_off: () => { draw_faster(); replay_faster(); }, on_cap_60: () => { capped = true; } });
+const watch = create_adaptive_watch({ on_antialias_off: draw_faster, on_cap_60: () => { capped = true; } });
 const pace = () => game.tips()?.pace() ?? 1;
 let stale = true; // a step has not been drawn yet
 function sync_overlays() {

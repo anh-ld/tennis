@@ -9,7 +9,6 @@ import { COURT_H, COURT_W, NET_H, SERVE_H } from './physics.js';
 import { TALL } from './stage.js';
 import { pick, seeded } from '../util.js';
 import { sub, dot, unit, cross } from '../vectors.js';
-import { build_replay_scene, draw_replay_backdrop, release_replay } from './camera_gl.js';
 
 const MOST = 300; // the most pixels a figure is painted tall. A closer one is enlarged, as the light on it costs time for every pixel
 const NEAR = 12; // nothing closer than this is drawn
@@ -25,7 +24,7 @@ function lens({ from, to, zoom }, width, height) {
   const seen = (p) => { const d = sub(p, from); return [dot(d, right), dot(d, up), dot(d, ahead)]; };
   const flat = ([x, y, z]) => [width / 2 + (x * f) / z, height / 2 - (y * f) / z];
   return {
-    from, right, up, ahead,
+    from, right, ahead,
     // Where a place is in the picture, and how many pixels a unit is there, or null behind the camera.
     at(p) {
       const v = seen(p);
@@ -59,7 +58,7 @@ function lens({ from, to, zoom }, width, height) {
   };
 }
 
-export function create_camera({ court, signs, climate = {}, light: scene_light, fans, fan_sheet }) {
+export function create_camera({ court, signs, climate = {}, fans, fan_sheet }) {
   const random = seeded(31);
   const [light, dark] = court.walls, [inside, outside] = turf_of(court);
   // The fans on a sheet of their own: small, so that they are out of focus, and paler than the players.
@@ -82,10 +81,13 @@ export function create_camera({ court, signs, climate = {}, light: scene_light, 
     for (let row = 0; row < ROWS; row++) for (let a = -stand.long - row * STEP; a < stand.long + row * STEP; a += SEAT) {
       if (random() > 0.07) seats.push({ p: stand.place(a + random() * 5, 10 + row * STEP, WALL + 4 + row * RISE), look: place_of.get(large.place_of(pick(fans, random))), beat: random() * 6.3 });
     }
-    return { ...stand, seats };
+    // The corners of the room it takes, fans and all.
+    const half = stand.long + ROWS * STEP;
+    const corners = [-half, half].flatMap((a) => [0, ROWS * STEP].flatMap((out) => [0, WALL + ROWS * RISE + 40].map((h) => stand.place(a, out, h))));
+    return { ...stand, seats, corners };
   });
 
-  function paint_signs(ctx, view, { long, place }, fill_style = '#ffffffd8') {
+  function paint_signs(ctx, view, { long, place }) {
     const wide = 200, count = Math.floor((2 * long) / wide);
     for (let i = 0; i < count; i++) {
       const middle = (i - (count - 1) / 2) * wide;
@@ -93,7 +95,7 @@ export function create_camera({ court, signs, climate = {}, light: scene_light, 
       if (!a || !b || !c || a[2] > ctx.canvas.height / 90) continue; // one right beside the camera is only a blur
       ctx.save();
       ctx.setTransform((b[0] - a[0]) / 10, (b[1] - a[1]) / 10, (a[0] - c[0]) / 10, (a[1] - c[1]) / 10, a[0], a[1]);
-      Object.assign(ctx, { font: `24px ${LABEL}`, textAlign: 'center', fillStyle: fill_style });
+      Object.assign(ctx, { font: `24px ${LABEL}`, textAlign: 'center', fillStyle: '#ffffffd8' });
       ctx.fillText(signs[i % signs.length], 0, 0, 150);
       ctx.restore();
     }
@@ -125,7 +127,7 @@ export function create_camera({ court, signs, climate = {}, light: scene_light, 
 
   // Scuffs on the ground: { x, y, long, wide, color }.
   const patches = Array.from({ length: 150 }, (_, i) => ({
-    x: (random() - 0.5) * 2 * SIDE, y: (random() - 0.5) * 2 * END, long: 1.5 + random() * 6, wide: 1 + random() * 2.5, light: i % 2 === 0,
+    x: (random() - 0.5) * 2 * SIDE, y: (random() - 0.5) * 2 * END, long: 1.5 + random() * 6, wide: 1 + random() * 2.5, light: i % 2 === 1,
   }));
   const oval = (x, y, rx, ry, corners = 9) => Array.from({ length: corners }, (_, i) => [x + rx * Math.cos((i / corners) * 6.283), 0, y + ry * Math.sin((i / corners) * 6.283)]);
   const flat = (x1, y1, x2, y2) => [[x1, 0, y1], [x2, 0, y1], [x2, 0, y2], [x1, 0, y2]];
@@ -207,7 +209,6 @@ export function create_camera({ court, signs, climate = {}, light: scene_light, 
   // Where a point of a pose is on the court. near is the player at the bottom.
   const on_court = ({ x, y, hand, near }, [a, b, c = 0]) => [x + (a * hand * (near ? 1 : -1) * TALL) / 100, (-b * TALL) / 100, y + (c * (near ? -1 : 1) * TALL) / 100];
 
-  const NIGHT_LIGHT = { sun: [1.32, 1.32, 1.38], sky: [0.34, 0.40, 0.64], dir: [-0.365, 0.861, 0.385], fill: [0.30, 0.36, 0.58] };
   function paint_player(ctx, view, player, sheet, fig, spot, grown) {
     const { swoosh } = player;
     if (swoosh) {
@@ -224,41 +225,25 @@ export function create_camera({ court, signs, climate = {}, light: scene_light, 
     ctx.drawImage(sheet.canvas, fig.x, sheet.y, fig.w, fig.h, spot[0] - fig.foot_x * grown, spot[1] - fig.foot_y * grown, fig.w * grown, fig.h * grown);
   }
 
-  const gl_scene = build_replay_scene({
-    court, climate, stands, patches, sheet, inside, outside, light, dark, dim,
-    CELL_W, CELL_H, ROWS, STEP, RISE, WALL, SIDE, END, COURT_W, COURT_H, SERVE_H, LINE,
-  });
-  const sign_fill = climate.grade ? `${climate.grade}d8` : '#ffffffd8';
-
-  const stand_visible = (bounds, { from, ahead }) => bounds.some((p) => dot(sub(p, from), ahead) >= NEAR);
-  const stand_order = [0, 1, 2, 3];
+  const stand_visible = ({ corners }, { from, ahead }) => corners.some((p) => dot(sub(p, from), ahead) >= NEAR);
 
   // now: { ball: { x, y, h, seen, trail }, players, mark, cheer, time }. mark is where a ball came down: { x, y }
-  const paint = (ctx, where, { ball, players, mark, cheer = 0, time }) => {
+  return (ctx, where, { ball, players, mark, cheer = 0, time }) => {
     const { width, height } = ctx.canvas;
     const view = lens(where, width, height);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
-    const bg = draw_replay_backdrop(gl_scene, view, width, height, where.zoom, cheer, time);
-    if (bg) {
-      ctx.drawImage(bg, 0, 0);
-      for (const stand of stands) paint_signs(ctx, view, stand, sign_fill);
-    } else {
-      const sky = ctx.createLinearGradient(0, 0, 0, height * 0.6);
-      for (const [i, color] of (court.night ? ['#070b2a', '#27307a'] : climate.sky ?? ['#3d9df2', '#d4efff']).entries()) sky.addColorStop(i, color);
-      ctx.fillStyle = sky;
+    const sky = ctx.createLinearGradient(0, 0, 0, height * 0.6);
+    for (const [i, color] of (court.night ? ['#070b2a', '#27307a'] : climate.sky ?? ['#3d9df2', '#d4efff']).entries()) sky.addColorStop(i, color);
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, width, height);
+    const depth = ([x, , y]) => Math.hypot(x - where.from[0], y - where.from[2]);
+    for (const stand of stands.toSorted((a, b) => depth(b.place(0, 0, 0)) - depth(a.place(0, 0, 0)))) if (stand_visible(stand, view)) paint_stand(ctx, view, stand, cheer, time);
+    paint_ground(ctx, view);
+    if (climate.grade) {
+      Object.assign(ctx, { globalCompositeOperation: 'multiply', fillStyle: climate.grade });
       ctx.fillRect(0, 0, width, height);
-      const depth = ([x, , y]) => Math.hypot(x - where.from[0], y - where.from[2]);
-      stand_order.sort((a, b) => depth(stands[b].place(0, 0, 0)) - depth(stands[a].place(0, 0, 0)));
-      for (const idx of stand_order) {
-        if (stand_visible(gl_scene.stands[idx].bounds, view)) paint_stand(ctx, view, stands[idx], cheer, time);
-      }
-      paint_ground(ctx, view);
-      if (climate.grade) {
-        Object.assign(ctx, { globalCompositeOperation: 'multiply', fillStyle: climate.grade });
-        ctx.fillRect(0, 0, width, height);
-        ctx.globalCompositeOperation = 'source-over';
-      }
+      ctx.globalCompositeOperation = 'source-over';
     }
     for (const { x, y } of players) shade(ctx, view, x, y, 17, 0.34);
     if (mark) {
@@ -266,7 +251,6 @@ export function create_camera({ court, signs, climate = {}, light: scene_light, 
       view.shape(ctx, oval(mark.x, mark.y, MARK, MARK, 24));
     }
     if (ball.seen) shade(ctx, view, ball.x, ball.y, 5, 0.4);
-    const now_light = typeof scene_light === 'function' ? scene_light() : scene_light ?? (court.night ? NIGHT_LIGHT : climate.light);
     const batch = [], staged = [];
     for (const player of players) {
       const { x, y, near, kit, pose } = player;
@@ -277,7 +261,7 @@ export function create_camera({ court, signs, climate = {}, light: scene_light, 
       const yaw = Math.atan2((facing * -dx) / far, (facing * dy) / far);
       const size = Math.min(MOST, TALL * spot[2]), grown = (TALL * spot[2]) / size;
       staged.push({ player, spot, grown, idx: batch.length });
-      batch.push({ m: { a: 1, d: 1, e: 0, f: 0 }, how: [0, 0, size, kit, { time, pose, yaw, pitch: Math.atan2(view.from[1] - TALL / 2, far), ground: inside, light: now_light }] });
+      batch.push({ m: { a: 1, d: 1, e: 0, f: 0 }, how: [0, 0, size, kit, { time, pose, yaw, pitch: Math.atan2(view.from[1] - TALL / 2, far), ground: inside, light: climate.light }] });
     }
     const sheet = batch.length ? render_sheet(batch) : null;
     const things = [{ y: 0, paint: () => paint_net(ctx, view) }, ...staged.map(({ player, spot, grown, idx }) => ({ y: player.y, paint: () => paint_player(ctx, view, player, sheet, sheet.figures[idx], spot, grown) }))];
@@ -295,6 +279,4 @@ export function create_camera({ court, signs, climate = {}, light: scene_light, 
     } });
     for (const { paint } of things.toSorted((a, b) => Math.abs(b.y - where.from[2]) - Math.abs(a.y - where.from[2]))) paint();
   };
-  paint.release = release_replay;
-  return paint;
 }

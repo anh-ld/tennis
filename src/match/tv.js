@@ -117,7 +117,6 @@ export function create_tv(t, who, figures, make_camera) {
 
   function show_charts() {
     state = 'charts';
-    camera?.release?.();
     hide(false);
     players.forEach((mc, i) => mc.gotoAndStop(i === t.game_winner ? 'win' : 'lose'));
     mcBall._visible = mcBallShadow._visible = false;
@@ -143,7 +142,6 @@ export function create_tv(t, who, figures, make_camera) {
 
   function end_review() {
     state = 'live';
-    camera?.release?.();
     hide(false);
     after_review();
   }
@@ -196,12 +194,7 @@ export function create_tv(t, who, figures, make_camera) {
       return true;
     },
     point() { won_by(t.play_winner); },
-    left() {
-      camera?.release?.();
-      camera = null;
-    },
     new_point() {
-      camera?.release?.();
       film = [];
       landed = null;
       call = undefined;

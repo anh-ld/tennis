@@ -164,11 +164,10 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
       const held = pose(live(way), now), { spin = 0 } = held;
       held.memory = memory;
       held.gaze = label === 'win' || label === 'lose' ? 0 : watch(held, a < 0, back ? Math.PI : 0, now);
-      const now_light = typeof light === 'function' ? light() : light;
       // A clip that is mirrored shows a left-hander, seen from the front or from behind.
       return {
         m: { a: Math.abs(a / d), d: 1, e: x, f: y + FOOT * d },
-        how: [0, 0, size * 100, { ...kit, left: a < 0 }, { time: now / STEP, pose: held, back, yaw: spin, pitch: PITCH, ground, light: now_light }],
+        how: [0, 0, size * 100, { ...kit, left: a < 0 }, { time: now / STEP, pose: held, back, yaw: spin, pitch: PITCH, ground, light }],
       };
     },
     placed(at) { spot = at; },
