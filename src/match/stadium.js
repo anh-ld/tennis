@@ -18,6 +18,7 @@ const CHEER_STEP = 3; // steps between two pictures of a cheering crowd
 const WAVE = 90; // steps a wave takes around the stadium
 const MAKER = 'ANH-LD', FLAG_RED = '#da251d', FLAG_YELLOW = '#ffff00'; // hidden in the stadium: a sign that looks like a sponsor's, a star on a ball kid's cap, and a fan with the star of Vietnam on the shirt, and its flag in the wave
 const ROOM = 70; // the side of a picture of one of the crew
+const gloom_grads = new WeakMap();
 
 // The foot of the stand on one side (-1 left, 1 right) at height y. It leans like the court's own lines.
 const edge = (side, y) => 300 + side * (308 + y * 0.075);
@@ -217,10 +218,19 @@ export function create_stadium({ t, court, kits, signs, effects, city = {}, sun 
   function paint_stands(ctx, world) {
     const { width, height } = ctx.canvas;
     const soft = Math.min(1, SHARP / world[0]);
+    const tw = Math.ceil(width * soft), th = Math.ceil(height * soft);
     stands ??= document.createElement('canvas');
-    stands.width = Math.ceil(width * soft); // also wipes it
-    stands.height = Math.ceil(height * soft);
-    draw_stands(stands.getContext('2d'), world.map((v) => v * soft));
+    const own = stands.getContext('2d');
+    if (stands.width !== tw || stands.height !== th) {
+      stands.width = tw;
+      stands.height = th;
+    } else {
+      own.setTransform(1, 0, 0, 1, 0, 0);
+      own.globalCompositeOperation = 'source-over';
+      own.globalAlpha = 1;
+      own.clearRect(0, 0, tw, th);
+    }
+    draw_stands(own, world.map((v) => v * soft));
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(stands, 0, 0, stands.width / soft, stands.height / soft);
   }
@@ -445,9 +455,13 @@ export function create_stadium({ t, court, kits, signs, effects, city = {}, sun 
     gloom = clamp(gloom + (effects && on_match_point(t) ? 0.05 : -0.08), 0, 1);
     if (!gloom) return;
     ctx.setTransform(...world);
-    const paint = ctx.createRadialGradient(300, 300, 250, 300, 300, 620);
-    paint.addColorStop(0, '#00000000');
-    paint.addColorStop(1, '#000000cc');
+    let paint = gloom_grads.get(ctx);
+    if (!paint) {
+      paint = ctx.createRadialGradient(300, 300, 250, 300, 300, 620);
+      paint.addColorStop(0, '#00000000');
+      paint.addColorStop(1, '#000000cc');
+      gloom_grads.set(ctx, paint);
+    }
     ctx.globalAlpha = gloom;
     ctx.fillStyle = paint;
     ctx.fillRect(-1000, -700, 2600, 2000);
@@ -459,6 +473,7 @@ export function create_stadium({ t, court, kits, signs, effects, city = {}, sun 
       disc(ctx, '#dff0ff48', x, y, 6);
       disc(ctx, '#ffffff', x, y, 1.6);
     }
+    ctx.globalAlpha = 1;
   }
 
   return { fan_sheet, left, all_for_vietnam, result, game, step, paint, paint_over, rise, fans };

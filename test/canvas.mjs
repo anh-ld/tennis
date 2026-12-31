@@ -14,19 +14,22 @@ export function fake_canvas() {
     const odd = args.flat().some((v) => (v === undefined && !name.endsWith('Text')) || Number.isNaN(v) || Math.abs(v) === Infinity);
     if (odd) assert.fail(`${name}(${args})`); // written only when needed, as a shape has thousands of numbers
   };
-  const gl = new Proxy({ canvas: null }, {
-    get: (own, name) => (name === 'canvas' ? own.canvas : /^[A-Z_\d]+$/.test(name) ? name : (...args) => {
-      if (name.startsWith('uniform') || name === 'bufferData') finite(name, args.map((it) => (ArrayBuffer.isView(it) ? [...it] : it)));
-      if (name === 'getExtension') return gl;
-      if (name === 'createTexture') count.faces++;
-      if (name === 'deleteTexture') count.faces--;
-      if (args[0] === 'view') { count.figures++; assert.ok(args[1] > 0 && args[2] > 0, `a figure of size ${args}`); }
-      return name === 'getUniformLocation' ? args[1] : name === 'getShaderParameter' ? true : name === 'isContextLost' ? false : {};
-    }),
-  });
+  const make_gl = (it) => {
+    const gl = new Proxy({ canvas: it }, {
+      get: (own, name) => (name === 'canvas' ? own.canvas : /^[A-Z_\d]+$/.test(name) ? name : (...args) => {
+        if (name.startsWith('uniform') || name === 'bufferData' || name === 'bufferSubData') finite(name, args.map((v) => (ArrayBuffer.isView(v) ? [...v] : v)));
+        if (name === 'getExtension') return gl;
+        if (name === 'createTexture') count.faces++;
+        if (name === 'deleteTexture') count.faces--;
+        if (args[0] === 'view') { count.figures++; assert.ok(args[1] > 0 && args[2] > 0, `a figure of size ${args}`); }
+        return name === 'getUniformLocation' ? args[1] : name === 'getShaderParameter' || name === 'getProgramParameter' ? true : name === 'isContextLost' ? false : {};
+      }),
+    });
+    return gl;
+  };
   function canvas(width = 300, height = 150) {
     const it = { width, height, addEventListener() {} };
-    let m = [1, 0, 0, 1, 0, 0];
+    let m = [1, 0, 0, 1, 0, 0], gl = null;
     const special = {
       canvas: it, fillText: (text) => { texts.push(text); }, measureText: (text) => ({ width: 8 * String(text).length }),
       getTransform: () => ({ a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5], m }),
@@ -49,7 +52,7 @@ export function fake_canvas() {
       }),
       set: (_, name, value) => { finite(name, [value]); set[name] = value; return true; },
     });
-    it.getContext = (kind) => { if (kind !== 'webgl') return ctx; gl.canvas = it; return gl; };
+    it.getContext = (kind) => (kind === 'webgl2' || kind === 'webgl' ? (gl ??= make_gl(it)) : ctx);
     return it;
   }
   const page_parts = { document: { createElement: () => { made.push(canvas()); return made.at(-1); } }, Path2D: class { addPath() {} }, DOMMatrix: class { inverse() { return this; } multiply() { return this; } } };

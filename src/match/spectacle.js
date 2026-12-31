@@ -27,6 +27,7 @@ export const SPECTACLE = Object.freeze({
 });
 
 const EVERYWHERE = [-1000, -700, 2600, 2000]; // past the edges of any window
+const vig_grads = new WeakMap();
 
 const PALETTE = Object.freeze({
   GOLD: '#ffd23c',
@@ -342,11 +343,17 @@ export function create_spectacle(t, app) {
       // Subtle pulsing gold vignette while serving/returning on match point.
       if (on_match_point(t) && !t.play_result) {
         const beat = 0.5 + 0.5 * Math.sin((clock + part) * 0.28);
-        const vig = ctx.createRadialGradient(300, 300, 175, 300, 300, 420);
-        vig.addColorStop(0, 'rgba(255, 210, 60, 0)');
-        vig.addColorStop(1, `rgba(255, 190, 30, ${(0.08 + 0.14 * beat).toFixed(3)})`);
+        let vig = vig_grads.get(ctx);
+        if (!vig) {
+          vig = ctx.createRadialGradient(300, 300, 175, 300, 300, 420);
+          vig.addColorStop(0, 'rgba(255, 210, 60, 0)');
+          vig.addColorStop(1, 'rgba(255, 190, 30, 1)');
+          vig_grads.set(ctx, vig);
+        }
+        ctx.globalAlpha = 0.08 + 0.14 * beat;
         ctx.fillStyle = vig;
         ctx.fillRect(...EVERYWHERE);
+        ctx.globalAlpha = 1;
       }
 
       // Opening entrance flash.

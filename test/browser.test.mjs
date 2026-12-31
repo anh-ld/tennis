@@ -17,7 +17,7 @@ const WATCH = `<script>
   const get = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
     const ctx = get.call(this, kind, ...rest);
-    if (kind === 'webgl' && ctx && !cards.includes(ctx)) cards.push(ctx);
+    if ((kind === 'webgl2' || kind === 'webgl') && ctx && !cards.includes(ctx)) cards.push(ctx);
     return ctx;
   };
   const check_cards = () => { for (const gl of cards) if (!gl.isContextLost()) { const code = gl.getError(); if (code) errors.push('WebGL error ' + code); } };
@@ -27,7 +27,8 @@ const WATCH = `<script>
     small.drawImage(canvas, 0, 0, 60, 40);
     return new Set(new Uint32Array(small.getImageData(0, 0, 60, 40).data.buffer)).size;
   };
-  const report = (found) => fetch('/report', { method: 'POST', body: JSON.stringify({ errors, cards: cards.length, ...found }) });
+  const gl2 = () => cards.some((c) => typeof WebGL2RenderingContext !== 'undefined' && c instanceof WebGL2RenderingContext);
+  const report = (found) => fetch('/report', { method: 'POST', body: JSON.stringify({ errors, cards: cards.length, gl2: gl2(), ...found }) });
 </script>`;
 
 // Opens a page made from html in Chrome, and gives what it reports.
@@ -81,6 +82,7 @@ async function title_draws(root) {
   assert.deepEqual(seen.errors, []);
   assert.equal(seen.problem, '');
   assert.ok(seen.cards > 0, 'the players are drawn in 3D');
+  assert.ok(seen.gl2, 'uses WebGL 2');
   assert.ok(seen.colors > 100, `${seen.colors} colors`);
 }
 

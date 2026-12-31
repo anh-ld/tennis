@@ -2,6 +2,7 @@ import { load_career, save_career } from './career.js';
 import { create_adaptive_watch, create_clock, create_thinner } from './clock.js';
 import { create_bus, Events } from './events.js';
 import { draw_faster } from './figure/shapes3d.js';
+import { replay_faster } from './match/camera_gl.js';
 import { create_game } from './game.js';
 import { DOWN, LEFT, RIGHT, SPACE, UP } from './keys.js';
 import { load_picks, save_picks } from './picks.js';
@@ -20,6 +21,7 @@ const KEYS = { ArrowLeft: LEFT, ArrowUp: UP, ArrowRight: RIGHT, ArrowDown: DOWN,
 const FN_ARROWS = { Home: LEFT, PageUp: UP, End: RIGHT, PageDown: DOWN };
 const MUTE_KEY = 'tennis-muted';
 const TOUCH_TRAY_CSS_PX = 176;
+const MAX_DPR = 2;
 const WAIT_SCREENS = new Set(['versus', 'news', 'ending', 'tournament']);
 
 const canvas = document.querySelector('canvas');
@@ -119,11 +121,12 @@ const touch = create_touch_controls({
 });
 
 function resize() {
-  canvas.width = Math.round(innerWidth * devicePixelRatio);
-  canvas.height = Math.round(innerHeight * devicePixelRatio);
+  const dpr = Math.min(MAX_DPR, devicePixelRatio || 1);
+  canvas.width = Math.round(innerWidth * dpr);
+  canvas.height = Math.round(innerHeight * dpr);
   const portraitTouch = touch.active() && game.in_match() && innerHeight > innerWidth * 1.15;
   lastTouchPortrait = portraitTouch;
-  const tray = portraitTouch ? Math.min(canvas.height * 0.34, Math.round(TOUCH_TRAY_CSS_PX * devicePixelRatio)) : 0;
+  const tray = portraitTouch ? Math.min(canvas.height * 0.34, Math.round(TOUCH_TRAY_CSS_PX * dpr)) : 0;
   const availH = Math.max(120, canvas.height - tray);
   const size = Math.min(canvas.width, availH);
   stage.scale = size / STAGE;
@@ -292,7 +295,7 @@ console.info(`   .-""-.
 game.step(); // the original's first frame is empty
 const clock = create_clock(), wanted = create_thinner();
 let capped = false, last_frame = 0; // capped: a fast screen gets 60 pictures a second, as the device cannot do more
-const watch = create_adaptive_watch({ on_antialias_off: draw_faster, on_cap_60: () => { capped = true; } });
+const watch = create_adaptive_watch({ on_antialias_off: () => { draw_faster(); replay_faster(); }, on_cap_60: () => { capped = true; } });
 const pace = () => game.tips()?.pace() ?? 1;
 let stale = true; // a step has not been drawn yet
 function sync_overlays() {

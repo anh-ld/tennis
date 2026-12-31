@@ -1,6 +1,6 @@
 // Puts the drawn players (src/figure/hero.js) in the place of the match's two player clips, and lays their shadows on the court.
 // Drawing only: the clips go on through their frames as in the original, and a figure only reads them.
-import { clear, paint_sheet } from '../figure/hero.js';
+import { clear, render_sheet } from '../figure/hero.js';
 import { STEP } from '../clock.js';
 import { blend, CHEERS, follow, gaze_at, how_far, is_overhead, meet, overhead, pose_at, prepare, straight, strings } from '../figure/poses.js';
 import { gliding, multiply } from '../movie.js';
@@ -164,58 +164,63 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
       const held = pose(live(way), now), { spin = 0 } = held;
       held.memory = memory;
       held.gaze = label === 'win' || label === 'lose' ? 0 : watch(held, a < 0, back ? Math.PI : 0, now);
+      const now_light = typeof light === 'function' ? light() : light;
       // A clip that is mirrored shows a left-hander, seen from the front or from behind.
       return {
         m: { a: Math.abs(a / d), d: 1, e: x, f: y + FOOT * d },
-        how: [0, 0, size * 100, { ...kit, left: a < 0 }, { time: now / STEP, pose: held, back, yaw: spin, pitch: PITCH, ground, light }],
+        how: [0, 0, size * 100, { ...kit, left: a < 0 }, { time: now / STEP, pose: held, back, yaw: spin, pitch: PITCH, ground, light: now_light }],
       };
     },
     placed(at) { spot = at; },
-    paint(ctx, world, sheet) {
-      if (!spot) return;
+    paint(ctx, world, surface) {
+      if (!spot || !surface) return;
       const [a, , , d, x, y] = world, { x: at, w, h, from_x, from_y } = spot;
       if (swoosh) draw_swoosh(ctx, x, y + FOOT * d, Math.abs(a) * CLIP_TALL / 100, (Math.abs(d) * CLIP_TALL) / 100, Math.sign(a) * (back ? 1 : -1));
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1;
-      ctx.drawImage(sheet, at, 0, w, h, from_x, from_y, w, h);
+      ctx.drawImage(surface.canvas, at, surface.y, w, h, from_x, from_y, w, h);
     },
     // The figure laid on the ground, from a sheet in one color. ground has its origin at the feet.
-    shadow(ctx, ground, sheet, alpha = 1) {
-      if (!spot) return;
+    shadow(ctx, ground, surface, alpha = 1) {
+      if (!spot || !surface) return;
       const { x: at, w, h, foot_x, foot_y } = spot, [a] = ground;
       ctx.setTransform(...ground);
       ctx.globalAlpha = alpha;
-      ctx.drawImage(sheet, at, 0, w, h, -foot_x / a, -foot_y / a, w / a, h / a);
+      ctx.drawImage(surface.canvas, at, surface.y, w, h, -foot_x / a, -foot_y / a, w / a, h / a);
+      ctx.globalAlpha = 1;
     },
   };
 }
 
 // The two players of a match, drawn together before anything that shows them.
 export function create_cast(clips, figures) {
-  let sheet = null, dark = null, dark_is = null;
-  clips.forEach((mc, i) => { mc.instead = (ctx, world) => figures[i].paint(ctx, world, sheet); });
+  let frame = null, dark = null, dark_is = null;
+  clips.forEach((mc, i) => { mc.instead = (ctx, world) => figures[i].paint(ctx, world, frame); });
   return {
     draw(world, part) {
       const seen = clips.flatMap((mc, i) => (mc._visible ? [i] : []));
-      if (!seen.length) return;
-      sheet ??= document.createElement('canvas');
+      if (!seen.length) {
+        frame = null;
+        return;
+      }
       dark_is = null;
-      const spots = paint_sheet(sheet, seen.map((i) => figures[i].plan(multiply(world, gliding(clips[i], part)), part)));
-      seen.forEach((i, k) => figures[i].placed(spots[k]));
+      frame = render_sheet(seen.map((i) => figures[i].plan(multiply(world, gliding(clips[i], part)), part)));
+      seen.forEach((i, k) => figures[i].placed(frame.figures[k]));
     },
     // In a wet court.
-    mirror(i, ctx, ground) { if (sheet) figures[i].shadow(ctx, ground, sheet, 0.26); },
+    mirror(i, ctx, ground) { if (frame) figures[i].shadow(ctx, ground, frame, 0.26); },
     shadow(i, ctx, ground, color) {
-      if (!sheet) return;
+      if (!frame || !frame.w || !frame.h) return;
       if (dark_is !== color) {
         dark ??= document.createElement('canvas');
-        const { width: w, height: h } = sheet, own = clear(dark, w, h);
-        own.drawImage(sheet, 0, 0);
+        const { w, h, y, canvas } = frame, own = clear(dark, w, h);
+        own.drawImage(canvas, 0, y, w, h, 0, 0, w, h);
         own.globalCompositeOperation = 'source-in';
         own.fillStyle = dark_is = color;
         own.fillRect(0, 0, w, h);
+        own.globalCompositeOperation = 'source-over';
       }
-      figures[i].shadow(ctx, ground, dark);
+      figures[i].shadow(ctx, ground, { canvas: dark, y: 0 });
     },
   };
 }

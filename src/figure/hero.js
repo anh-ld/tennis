@@ -7,6 +7,8 @@ import { clamp, recent } from '../util.js';
 import { add, between, dot, length, unit, cross, times } from '../vectors.js';
 
 const SKIN = '#f0b088', BLINK = 118, SHUT = 4; // steps from one blink to the next, and how long the eyes stay shut
+const MAT_CLOTH = 0, MAT_SKIN = 1, MAT_HAIR = 2, MAT_GLOSS = 3;
+const SKIN_MAT = { mat: MAT_SKIN }, GLOSS_SHOE = { gloss: 0.3, mat: MAT_GLOSS };
 const THIGH = 18.8, SHIN = 18.8, UPPER_ARM = 14.4, FOREARM = 13.6;
 // The room a figure needs around its feet.
 export const ROOM = { side: 152, above: 206, below: 36 };
@@ -36,9 +38,30 @@ function bend(a, b, one, two, pole) {
 }
 
 const face_like = (look, woman) => ({ ...(woman ? WOMAN : MAN), ...look.face });
+const EMPTY_LOOK = {};
+const look_meta = new WeakMap();
+function get_look_meta(look, woman) {
+  const key = look ?? EMPTY_LOOK;
+  let pair = look_meta.get(key);
+  if (!pair) look_meta.set(key, (pair = [null, null]));
+  const slot = woman ? 1 : 0;
+  if (pair[slot]) return pair[slot];
+  const { band, cap, visor, cut, hair = '#5a3a1c', eyes = '#5a3a1c', beard, skin: tan = 1 } = key;
+  const face = face_like(key, woman);
+  const shaped = JSON.stringify(face);
+  const how = { ...cut, ...((band || visor) && !(cut?.side > 3) && { front: 5.8, recede: 0 }), ...(cap && { top: 0.7, lift: 0, capped: true }) };
+  const skin = tanned(SKIN, tan);
+  return (pair[slot] = {
+    face,
+    skin,
+    head_mesh: own_mesh(`head ${shaped}`, head_shape(face)),
+    hair_mesh: own_mesh(`hair ${JSON.stringify(how)} ${shaped}`, hair_shape(face, how)),
+    face_prefix: [hair, eyes, beard, woman, skin, JSON.stringify(key.face)].join(),
+  });
+}
 
 const faces = new Map();
-const face_of = (look, mood, shut, side) => recent(faces, [look.hair, look.eyes, look.beard, look.woman, look.skin, JSON.stringify(look.face), mood, shut, side].join(), FACES, () => paint_face(look, mood, shut, side));
+const face_of = (meta, look, mood, shut, side) => recent(faces, `${meta.face_prefix},${mood},${shut},${side}`, FACES, () => paint_face(look, mood, shut, side));
 
 // Eyes, brows, mouth and beard, painted on the front of the head.
 function paint_face({ hair, eyes, beard = 0, woman, skin, face }, mood, shut, side) {
@@ -185,10 +208,10 @@ function steady(memory, to, time) {
 }
 
 // The shapes of a figure in a pose. look is as in src/players.js, and a figure without a racket is one of the crew.
-function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, pose, time, pitch) {
-  const { hair = '#5a3a1c', band, cap, visor, tail, skin: tan = 1, cut, braid, frizz, ends = hair, top = 'polo', print = 'chest', sleeves } = look;
+function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, meta, pose, time, pitch, scale = 2) {
+  const { hair = '#5a3a1c', band, cap, visor, tail, cut, braid, frizz, ends = hair, top = 'polo', print = 'chest', sleeves } = look;
   const woman = !shorts, accent = racket ?? '#ffffff';
-  const skin = tanned(SKIN, tan), face = face_like(look, woman);
+  const { skin, face } = meta;
   // Where the second color of a shirt is, from the hem at 0 to the neck at 1.
   const stripe = { chest: [1, 0.62, 0.045], yoke: [1, 0.97, 0.21], block: [1, 0.12, 0.3], double: [1, 0.5, 0.11], plain: [1, 0.01, 0.02] }[print];
   const shapes = [];
@@ -197,6 +220,11 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, pose
   const limb = (a, b, ra, rb, color, more) => {
     const { x, y, z } = frame(add(b, a, -1));
     shapes.push({ mesh: 'ball', at: a, axes: [x, y, z], size: [ra, rb, length(add(b, a, -1))], color, ...more });
+  };
+  const bead = (at, sizes, color, more, axes = { x: [1, 0, 0], y: UP, z: [0, 0, 1] }) => put('bead', at, axes, sizes, color, more);
+  const twig = (a, b, ra, rb, color, more) => {
+    const { x, y, z } = frame(add(b, a, -1));
+    shapes.push({ mesh: 'bead', at: a, axes: [x, y, z], size: [ra, rb, length(add(b, a, -1))], color, ...more });
   };
   const tube = (mesh, a, b, wide, deep, color, more, front) => {
     const way = add(b, a, -1);
@@ -226,9 +254,9 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, pose
     knee[1] = Math.max(knee[1], 3.2); // a knee slides on the ground, not in it
     const mid = between(top, knee, 0.5);
     limb(top, mid, 5.6, 4.8, shorts ?? skirt, { gloss: 0.04 });
-    limb(mid, knee, 4.6, 3.1, skin);
-    limb(knee, between(knee, ankle, 0.33), 3.1, 3.6, skin);
-    limb(between(knee, ankle, 0.33), ankle, 3.6, 2, skin);
+    limb(mid, knee, 4.6, 3.1, skin, SKIN_MAT);
+    limb(knee, between(knee, ankle, 0.33), 3.1, 3.6, skin, SKIN_MAT);
+    limb(between(knee, ankle, 0.33), ankle, 3.6, 2, skin, SKIN_MAT);
     limb(between(knee, ankle, 0.7), ankle, 2.7, 2.4, '#fafafc', { gloss: 0.02, stripe: [1, 1.2, 0.8], stripe_color: accent });
     // A lifted foot points down.
     const raised = Math.max(0, ankle[1] - 6.2), dip = Math.min(1.1, raised * 0.075);
@@ -237,8 +265,8 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, pose
     const under = add(ankle, sole.y, -3.4), at = (f, h, s = 0) => add(add(add(under, sole.z, f), sole.y, h), sole.x, s);
     oval(at(2, -1.5), [3.4, 1.4, 7.1], '#ffffff', { gloss: 0.1 }, sole);
     oval(at(2, -2.3), [3.2, 0.9, 6.8], dim(accent, 0.75), {}, sole);
-    oval(at(-0.2, 0.4), [2.9, 3.1, 4.3], '#f6f8ff', { gloss: 0.3 }, sole);
-    oval(at(4.2, -0.5), [3.1, 2.1, 4.6], '#ffffff', { gloss: 0.3, stripe: [1, 0.2, 0.35], stripe_color: accent }, sole);
+    oval(at(-0.2, 0.4), [2.9, 3.1, 4.3], '#f6f8ff', GLOSS_SHOE, sole);
+    oval(at(4.2, -0.5), [3.1, 2.1, 4.6], '#ffffff', { ...GLOSS_SHOE, stripe: [1, 0.2, 0.35], stripe_color: accent }, sole);
     if (!woman) {
       const hem = add(between(top, knee, look.long ? 1.04 : 0.72), pointing, 0.3);
       tube('sleeve', hem, add(top, UP, 3), look.long ? 5.6 : 6.4, look.long ? 5.6 : 6.3, shorts, { gloss: 0.04, stripe: [1, 0.05, 0.06], stripe_color: accent }, pointing);
@@ -254,11 +282,11 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, pose
   const hem = add(waist, body.y, woman ? 0 : -5.5);
   put(woman ? 'bodice' : 'shirt', hem, sloped(slope * 0.4), [woman ? 9.7 : top === 'tank' ? 12.2 : 13, length(add(neck, hem, -1)), woman ? 7 : 8.7], outfit, { gloss: 0.07, stripe: woman && print === 'chest' ? [1, 0.05, 0.05] : stripe, stripe_color: accent });
   const skull = add(add(chest, body.y, 20.2 - nod * 5), front, 0.8 + nod * 4);
-  limb(add(chest, body.y, 1), between(chest, skull, 0.6), woman ? 3.5 : 4.9, woman ? 2.9 : 4.3, skin);
+  limb(add(chest, body.y, 1), between(chest, skull, 0.6), woman ? 3.5 : 4.9, woman ? 2.9 : 4.3, skin, SKIN_MAT);
   if (!woman && top !== 'polo') put('band', add(neck, front, 0.3), { x: body.x, y: body.z, z: body.y }, [5.4, 4.9, 6], top === 'tank' ? outfit : accent === '#ffffff' ? dim(outfit, 0.8) : accent, { gloss: 0.06 });
   if (!woman && top === 'polo') {
     put('band', add(neck, front, 0.6), { x: body.x, y: body.z, z: body.y }, [5.7, 5.3, 9], accent === '#ffffff' ? dim(outfit, 0.85) : outfit, { gloss: 0.06 });
-    for (const side of [-1, 1]) limb(add(add(neck, front, 3.4), across(body, side), 5), add(add(add(neck, front, 7), across(body, side), 1.7), UP, -2.6), 1.5, 0.9, '#ffffff', { gloss: 0.05 });
+    for (const side of [-1, 1]) twig(add(add(neck, front, 3.4), across(body, side), 5), add(add(add(neck, front, 7), across(body, side), 1.7), UP, -2.6), 1.5, 0.9, '#ffffff', { gloss: 0.05 });
   }
 
   const { grip = 0 } = pose, aimed = unit([Math.sin(pose.turn) * hand_side, Math.cos(pose.turn), pose.tip]);
@@ -298,10 +326,10 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, pose
     const held = hold[key] = arm(side, key, goal), { shoulder, elbow, hand } = held;
     if (key === 'r') shaft = pose.memory ? steady(pose.memory, lies(held), time) : lies(held);
     const upper = between(shoulder, elbow, 0.5);
-    limb(shoulder, upper, woman ? 3.2 : 4.2, woman ? 2.9 : 3.8, skin);
-    limb(upper, elbow, woman ? 2.9 : 3.8, woman ? 2.2 : 2.7, skin);
-    limb(elbow, between(elbow, hand, 0.35), woman ? 2.2 : 2.7, woman ? 2.6 : 3.1, skin);
-    limb(between(elbow, hand, 0.35), hand, woman ? 2.6 : 3.1, woman ? 1.6 : 1.9, skin);
+    limb(shoulder, upper, woman ? 3.2 : 4.2, woman ? 2.9 : 3.8, skin, SKIN_MAT);
+    limb(upper, elbow, woman ? 2.9 : 3.8, woman ? 2.2 : 2.7, skin, SKIN_MAT);
+    limb(elbow, between(elbow, hand, 0.35), woman ? 2.2 : 2.7, woman ? 2.6 : 3.1, skin, SKIN_MAT);
+    limb(between(elbow, hand, 0.35), hand, woman ? 2.6 : 3.1, woman ? 1.6 : 1.9, skin, SKIN_MAT);
     tube('tube', between(elbow, hand, 0.6), between(elbow, hand, 0.82), 2.7, 2.7, woman ? '#ffffff' : accent, { gloss: 0.02 });
     // Short sleeves, or straps that leave the shoulders free.
     if (woman ? sleeves : top !== 'tank') {
@@ -313,9 +341,9 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, pose
   for (const [key, { hand, along, side }] of Object.entries(hold)) {
     if (key === 'r' && racket) continue;
     const palm = frame(along, front), middle = add(hand, along, 1.6);
-    oval(middle, [2.1, 2.8, 1.5], skin, {}, palm);
-    for (const k of [-1.7, -0.55, 0.6, 1.7]) limb(add(add(middle, palm.x, k), along, 2), add(add(add(middle, palm.x, k), along, pose.happy || both > 0.5 ? 2.2 : 4.2), palm.z, pose.happy || both > 0.5 ? 2.6 : 1), 0.85, 0.75, skin);
-    limb(add(middle, palm.x, -side * 1.8), add(add(middle, palm.x, -side * 3), along, 2.4), 0.95, 0.8, skin);
+    bead(middle, [2.1, 2.8, 1.5], skin, SKIN_MAT, palm);
+    for (const k of [-1.7, -0.55, 0.6, 1.7]) twig(add(add(middle, palm.x, k), along, 2), add(add(add(middle, palm.x, k), along, pose.happy || both > 0.5 ? 2.2 : 4.2), palm.z, pose.happy || both > 0.5 ? 2.6 : 1), 0.85, 0.75, skin, SKIN_MAT);
+    twig(add(middle, palm.x, -side * 1.8), add(add(middle, palm.x, -side * 3), along, 2.4), 0.95, 0.8, skin, SKIN_MAT);
   }
   const strung = add(times([hand_side * 0.3, pose.open, 1], 1 - grip), [-0.3 * clamp(shaft[0] * 3, -1, 1), -shaft[2], shaft[1]], grip);
   if (racket) {
@@ -324,19 +352,19 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, pose
     const flat = frame(shaft, unit(strung));
     const at = (up, over = 0) => add(add(hand, shaft, up), flat.x, over);
     const near = (up, over) => at(HEAD_AT - (HEAD_AT - up) * 0.84, over * 0.84); // of the head, which is a little smaller than it was drawn
-    const shiny = { gloss: 0.75 };
-    limb(at(-4.4), at(14), 1.4, 1.2, '#23273c', { gloss: 0.1 });
-    oval(at(-5), [1.7, 1.1, 1.7], '#f4f6ff', {}, flat);
+    const shiny = { gloss: 0.75, mat: MAT_GLOSS };
+    twig(at(-4.4), at(14), 1.4, 1.2, '#23273c', { gloss: 0.1 });
+    bead(at(-5), [1.7, 1.1, 1.7], '#f4f6ff', {}, flat);
     for (const side of [-1, 1]) {
-      limb(at(13.4, side * 0.6), near(18, side * 3.2), 1.1, 0.95, racket, shiny);
-      limb(near(18, side * 3.2), near(26.2, side * 9.6), 0.95, 0.95, racket, shiny);
+      twig(at(13.4, side * 0.6), near(18, side * 3.2), 1.1, 0.95, racket, shiny);
+      twig(near(18, side * 3.2), near(26.2, side * 9.6), 0.95, 0.95, racket, shiny);
     }
-    limb(near(23.8, -7.4), near(22.2, 0), 0.9, 0.9, racket, shiny);
-    limb(near(22.2, 0), near(23.8, 7.4), 0.9, 0.9, racket, shiny);
+    twig(near(23.8, -7.4), near(22.2, 0), 0.9, 0.9, racket, shiny);
+    twig(near(22.2, 0), near(23.8, 7.4), 0.9, 0.9, racket, shiny);
     put('hoop', at(HEAD_AT), { x: flat.x, y: flat.y, z: flat.z }, [11.9, 15.3, 9.4], racket, shiny);
-    oval(at(0.3), [2.7, 3.1, 2.6], skin, {}, flat);
-    for (const k of [-1.9, -0.6, 0.7, 2]) limb(add(at(k, -1.9), flat.z, 1.3), add(at(k + 0.2, 1.7), flat.z, 1.7), 0.92, 0.85, skin);
-    limb(add(at(1.6, 2), flat.z, 0.6), add(at(3.6, 0.2), flat.z, 2), 0.95, 0.8, skin);
+    bead(at(0.3), [2.7, 3.1, 2.6], skin, SKIN_MAT, flat);
+    for (const k of [-1.9, -0.6, 0.7, 2]) twig(add(at(k, -1.9), flat.z, 1.3), add(at(k + 0.2, 1.7), flat.z, 1.7), 0.92, 0.85, skin, SKIN_MAT);
+    twig(add(at(1.6, 2), flat.z, 0.6), add(at(3.6, 0.2), flat.z, 2), 0.95, 0.8, skin, SKIN_MAT);
     shapes.push({ mesh: 'disc', at: at(HEAD_AT), axes: [flat.x, flat.y, flat.z].map((axis, i) => times(axis, [11.6, 15, 1][i])), color: '#ffffff', strings: 6.4 });
   }
 
@@ -348,15 +376,14 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, pose
   const head = { x: right, y: crown, z: looking };
   const on = (x, y, z) => add(add(add(skull, right, x), crown, y), looking, z);
   const shell = (grow, color, plane, more) => oval(skull, HEAD.map((r) => r * grow), color, { clip: plane, ...more }, head);
-  const shaped = JSON.stringify(face);
-  put(own_mesh(`head ${shaped}`, head_shape(face)), skull, head, [1, 1, 1], skin, { facing: 1, gloss: 0.08 });
+  put(meta.head_mesh, skull, head, [1, 1, 1], skin, { facing: 1, gloss: 0.12, mat: MAT_SKIN });
   for (const side of [-1, 1]) {
-    oval(on(side * 12.3, -1.2, -0.4), [1.7, 3.2, 2.5], skin, {}, head);
-    oval(on(side * 13.2, -1.1, 0.4), [1, 1.9, 1.4], dim(skin, 0.78), {}, head);
+    bead(on(side * 12.3, -1.2, -0.4), [1.7, 3.2, 2.5], skin, SKIN_MAT, head);
+    bead(on(side * 13.2, -1.1, 0.4), [1, 1.9, 1.4], dim(skin, 0.78), SKIN_MAT, head);
   }
   // Under a cap, or above a visor, hair lies flat.
-  const silk = { gloss: 0.22 }, how = { ...cut, ...((band || visor) && !(cut?.side > 3) && { front: 5.8, recede: 0 }), ...(cap && { top: 0.7, lift: 0, capped: true }) };
-  put(own_mesh(`hair ${JSON.stringify(how)} ${shaped}`, hair_shape(face, how)), skull, head, [1, 1, 1], hair, silk);
+  const silk = { gloss: 0.22, mat: MAT_HAIR };
+  put(meta.hair_mesh, skull, head, [1, 1, 1], hair, silk);
   const line = (slant, from) => [0, -Math.cos(slant), Math.sin(slant), -from];
   const worn = { gloss: 0.08 };
   const strap = band ?? visor, thick = woman ? 0 : Math.max(0, (cut?.side ?? 1) - 1) * 0.7; // over the hair
@@ -366,20 +393,20 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, pose
     put('band', on(0, 5.6, 0), { x: loop.x, y: loop.z, z: loop.y }, [12.1 + thick, 12.1 + thick, 11], strap, worn);
     if (!tail && !frizz && band && !woman) {
       const flap = Math.sin(time / 7) * 1.2 - way * hand_side * 4;
-      oval(on(3, 4.2, -13), [2, 1.7, 1.3], band, worn, head);
-      for (const [dx, long] of [[1.6, 9], [4.6, 7.4]]) limb(on(3.2, 3.8, -13.4), on(3 + dx + flap, 3.8 - long, -15.4), 1, 1.3, band, worn);
+      bead(on(3, 4.2, -13), [2, 1.7, 1.3], band, worn, head);
+      for (const [dx, long] of [[1.6, 9], [4.6, 7.4]]) twig(on(3.2, 3.8, -13.4), on(3 + dx + flap, 3.8 - long, -15.4), 1, 1.3, band, worn);
     }
   }
   if (cap) {
     shell(1.17, cap, line(0.12, 0.24), worn);
-    oval(on(0, 15.8, 0), [1.3, 0.8, 1.3], dim(cap, 0.85), worn, head);
-    oval(on(0, 9.4, 12), [1.5, 1.2, 0.8], accent === cap ? '#23273c' : accent, worn, head);
+    bead(on(0, 15.8, 0), [1.3, 0.8, 1.3], dim(cap, 0.85), worn, head);
+    bead(on(0, 9.4, 12), [1.5, 1.2, 0.8], accent === cap ? '#23273c' : accent, worn, head);
   }
   const peak = cap ?? visor;
   if (peak) oval(on(0, 5, 11.4), [10.6, 1, 9.4], peak, { ...worn, clip: [0, 0, -1, 0.25] }, frame(unit(add(crown, looking, 0.3)), looking));
   if (tail || frizz) {
     const knot = on(0, frizz ? 8 : 5.4, frizz ? -12.4 : -13.4);
-    oval(knot, [2.4, 2.4, 1.9], band ?? visor ?? cap ?? accent, worn, head);
+    bead(knot, [2.4, 2.4, 1.9], band ?? visor ?? cap ?? accent, worn, head);
     let from = add(knot, looking, -1.6);
     const beads = braid ? 13 : 8;
     for (let i = 0; i < beads; i++) {
@@ -389,12 +416,13 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, pose
       if (frizz) {
         // A cloud of curls around the tail, lighter towards the ends.
         const wide = 6.4 * Math.sin(((i + 1.2) / (beads + 1)) * Math.PI) ** 0.7;
-        for (let k = 0; k < 20; k++) {
-          const turn = k * 2.4 + i * 1.1, r = 1.25 + (k % 3) * 0.3;
-          oval(add(to, [Math.cos(turn) * wide, Math.sin(k * 5 + i) * 2.2, Math.sin(turn) * wide * 0.8]), [r, r * 1.5, r], (i * 2 + k) % 5 < 2 && i < 3 ? hair : (k % 2 ? ends : dim(ends, 0.84)), silk);
+        const low_lod = scale <= 1.4, curls = low_lod ? 8 : 20, step = low_lod ? 2.5 : 1, base_r = low_lod ? 1.65 : 1.25;
+        for (let k = 0; k < curls; k++) {
+          const turn = k * step * 2.4 + i * 1.1, r = base_r + (k % 3) * 0.3;
+          bead(add(to, [Math.cos(turn) * wide, Math.sin(k * step * 5 + i) * 2.2, Math.sin(turn) * wide * 0.8]), [r, r * 1.5, r], (i * 2 + k) % 5 < 2 && i < 3 ? hair : (k % 2 ? ends : dim(ends, 0.84)), silk);
         }
-        oval(to, [wide * 0.92, 3.4, wide * 0.75], dim(ends, 0.8), silk);
-      } else if (braid) limb(from, to, 2.5 * thin, 2 * thin, color, silk);
+        bead(to, [wide * 0.92, 3.4, wide * 0.75], dim(ends, 0.8), silk);
+      } else if (braid) twig(from, to, 2.5 * thin, 2 * thin, color, silk);
       else limb(from, to, [2, 2.8, 3.1, 3, 2.7, 2.2, 1.6, 1][i], [2.8, 3.1, 3, 2.7, 2.2, 1.6, 1, 0.4][i], color, silk);
       from = to;
     }
@@ -418,12 +446,16 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, pose
 // All there is to know to draw a figure with its feet at (x, y) of a canvas with this transform. back is for a figure seen from behind, yaw how far it is turned to its left,
 // pitch how far from above it is seen, ground the color that reflects onto it, and light the colors of the sun and the sky, if it is not a sunny day.
 function plan({ a, d, e, f }, [x, y, size, kit, { time = 0, pose = pose_at('stand', 1, time), back = false, yaw = 0, pitch = 0.12, ground = '#5a78b0', light } = {}]) {
-  const { build: [wide, tall] = [1, 1], eyes = '#5a3a1c', hair = '#5a3a1c', beard, face: features } = kit.look ?? {};
+  const look = kit.look ?? EMPTY_LOOK;
+  const { build: [wide, tall] = [1, 1], eyes = '#5a3a1c', hair = '#5a3a1c', beard } = look;
+  const woman = !kit.shorts;
+  const meta = get_look_meta(look, woman);
   const scale = (d * size * tall) / 100, stretch = (a * wide) / (d * tall);
+  const view_scale = scale / Math.cos(pitch);
   const [px, py] = [e + x * a, f + y * d];
-  const { shapes, skin, ...rest } = build(kit, pose, time, pitch);
-  const face = face_of({ hair, eyes, beard, woman: !kit.shorts, skin, face: features }, pose.happy ? 'happy' : pose.sad ? 'sad' : pose.effort ? 'effort' : '', time % BLINK >= BLINK - SHUT, scale < 0.9 ? 128 : scale < 3 ? 256 : 512);
-  const view = { scale: scale / Math.cos(pitch), stretch, yaw: yaw + (back ? Math.PI : 0), pitch };
+  const { shapes, skin, ...rest } = build(kit, meta, pose, time, pitch, view_scale);
+  const face = face_of(meta, { hair, eyes, beard, woman, skin, face: meta.face }, pose.happy ? 'happy' : pose.sad ? 'sad' : pose.effort ? 'effort' : '', time % BLINK >= BLINK - SHUT, scale < 0.9 ? 128 : scale < 3 ? 256 : 512);
+  const view = { scale: view_scale, stretch, yaw: yaw + (back ? Math.PI : 0), pitch };
   // Only the pixels that it fills, as each one is copied several times in every picture.
   const [left, top, right, bottom] = bounds_of(shapes, view), from_x = Math.floor(px + left) - 1, from_y = Math.floor(py + top) - 1;
   return { ...rest, ...view, shapes, face, w: Math.ceil(px + right) + 1 - from_x, h: Math.ceil(py + bottom) + 1 - from_y, from_x, from_y, foot_x: px - from_x, foot_y: py - from_y, ground, light };
@@ -439,11 +471,17 @@ export function paint_hero(ctx, ...how) {
   ctx.restore();
 }
 
+// Draws figures straight into the WebGL canvas without an intermediate 2D copy.
+export function render_sheet(list) {
+  const figures = list.map(({ m, how }) => plan(m, how));
+  const { canvas, y, w, h } = render(figures);
+  return { canvas, y, w, h, figures };
+}
+
 // Draws figures next to each other on a canvas of their own, wiped first. Each is { m, how }: the transform of the canvas that it is
 // for, and what paint_hero takes after ctx. Returns where each one is on the sheet, { x, w, h }, and where that goes, { from_x, from_y }.
 export function paint_sheet(sheet, list) {
-  const figures = list.map(({ m, how }) => plan(m, how));
-  const { canvas, y, w, h } = render(figures);
+  const { canvas, y, w, h, figures } = render_sheet(list);
   clear(sheet, w, h).drawImage(canvas, 0, y, w, h, 0, 0, w, h);
   return figures;
 }
@@ -452,6 +490,6 @@ export function clear(canvas, w, h) {
   const own = canvas.getContext('2d');
   if (canvas.width < w || canvas.height < h) [canvas.width, canvas.height] = [Math.max(canvas.width, w + 32), Math.max(canvas.height, h + 32)];
   own.globalCompositeOperation = 'source-over';
-  own.clearRect(0, 0, canvas.width, canvas.height);
+  own.clearRect(0, 0, w, h);
   return own;
 }

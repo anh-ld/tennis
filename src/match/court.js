@@ -148,17 +148,23 @@ export function paint_surface(ctx, world, { surface, night }, lines, { cover, du
   ctx.fillRect(-1000, -700, 2600, 2000);
 }
 
+const ball_grads = new WeakMap(), shadow_grads = new WeakMap();
+
 // A felt ball with a seam that turns as it flies. It covers the original's drawing exactly.
 export function paint_ball(ctx, world, turn) {
   ctx.save();
   ctx.setTransform(...world);
   ctx.translate(0, -3.6);
   ctx.globalAlpha = 1;
-  const felt = ctx.createRadialGradient(-1.5, -1.8, 0.2, -0.4, -0.5, 4.8);
-  felt.addColorStop(0, '#f4ffd2');
-  felt.addColorStop(0.35, '#ccff8a');
-  felt.addColorStop(0.75, '#93d24e');
-  felt.addColorStop(1, '#4d8424');
+  let felt = ball_grads.get(ctx);
+  if (!felt) {
+    felt = ctx.createRadialGradient(-1.5, -1.8, 0.2, -0.4, -0.5, 4.8);
+    felt.addColorStop(0, '#f4ffd2');
+    felt.addColorStop(0.35, '#ccff8a');
+    felt.addColorStop(0.75, '#93d24e');
+    felt.addColorStop(1, '#4d8424');
+    ball_grads.set(ctx, felt);
+  }
   ctx.fillStyle = felt;
   ctx.beginPath();
   ctx.arc(0, 0, 4.1, 0, 7);
@@ -179,13 +185,17 @@ export function paint_ball_shadow(ctx, world, height) {
   const far = Math.min(1, Math.max(0, height) / 120);
   const size = 6.2 - 1.6 * far;
   ctx.setTransform(...world);
-  ctx.scale(1, 0.6);
-  ctx.globalAlpha = 1;
-  const dark = ctx.createRadialGradient(0, 0, 0, 0, 0, size);
-  const alpha = Math.round(230 - 70 * far).toString(16);
-  dark.addColorStop(0, `#050818${alpha}`);
-  dark.addColorStop(0.6, `#050818${alpha}`);
-  dark.addColorStop(1, '#05081800');
+  ctx.scale(size, size * 0.6);
+  let dark = shadow_grads.get(ctx);
+  if (!dark) {
+    dark = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    dark.addColorStop(0, '#050818ff');
+    dark.addColorStop(0.6, '#050818ff');
+    dark.addColorStop(1, '#05081800');
+    shadow_grads.set(ctx, dark);
+  }
+  ctx.globalAlpha = (230 - 70 * far) / 255;
   ctx.fillStyle = dark;
-  ctx.fillRect(-size, -size, 2 * size, 2 * size);
+  ctx.fillRect(-1, -1, 2, 2);
+  ctx.globalAlpha = 1;
 }

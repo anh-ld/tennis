@@ -87,8 +87,9 @@ function solid(grid, at, rings, round, dense) {
     return [...row[j % round], ...unit(cross(sub(right, left), sub(above, under))), 0];
   });
 }
-export const head_shape = (face) => (grid, detail) => solid(grid, (a, b) => flesh(face, a, b), 2 * Math.round(32 * detail), 2 * Math.round(36 * detail), 0.62);
+const seg = (max, detail) => Math.max(8, 2 * Math.round((max / 2) * detail * (0.25 + 0.75 * detail)));
+export const head_shape = (face) => (grid, detail) => solid(grid, (a, b) => flesh(face, a, b), seg(44, detail), seg(52, detail), 0.62);
 export const hair_shape = (face, hair) => {
   const all = { ...HAIR, ...hair };
-  return (grid, detail) => solid(grid, (a, b) => hair_at(face, all, a, b), 2 * Math.round(28 * detail), 2 * Math.round(48 * detail), 0.2);
+  return (grid, detail) => solid(grid, (a, b) => hair_at(face, all, a, b), seg(38, detail), seg(64, detail), 0.2);
 };
