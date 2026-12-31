@@ -3,7 +3,7 @@ import { clamp, seeded } from '../util.js';
 import { COURT_H, COURT_W } from './physics.js';
 import { on_screen } from './stage.js';
 
-const SCALE = 2, MARGIN = 120, SIZE = 600 + 2 * MARGIN; // the surface is kept in a picture of the stage and a margin around it
+const SCALE = 3, MARGIN = 120, SIZE = 600 + 2 * MARGIN; // the surface is kept in a picture of the stage and a margin around it, at the size of a large sharp screen
 const TILE = 256; // the side of the piece of fine grain that repeats
 const pictures = {};
 const [OX, OY] = on_screen(0, 0);
@@ -49,11 +49,12 @@ function grain({ tones, fine, coarse, blades }, random) {
 
 function cut_lines(ctx, lines) {
   ctx.globalCompositeOperation = 'destination-out';
-  Object.assign(ctx, { strokeStyle: '#000000d0', lineCap: 'round', lineJoin: 'round' });
+  Object.assign(ctx, { strokeStyle: '#000000d0', lineCap: 'round' });
   ctx.translate(MARGIN, MARGIN);
   ctx.scale(1 / 20, 1 / 20); // the converted paths count in twentieths
-  for (const { d, w } of lines) {
+  for (const { d, w, join = 'round' } of lines) {
     ctx.lineWidth = w * 20;
+    ctx.lineJoin = join;
     ctx.stroke(new Path2D(d));
   }
 }

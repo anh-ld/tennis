@@ -142,7 +142,7 @@ export function create_camera({ court, signs, climate = {}, fans, fan_sheet }) {
   const court_lines = [
     ...[-1, 1].flatMap((side) => [
       flat(side * COURT_W - line_w, -COURT_H, side * COURT_W + line_w, COURT_H),
-      flat(-COURT_W, side * COURT_H - line_w, COURT_W, side * COURT_H + line_w),
+      flat(-COURT_W - line_w, side * COURT_H - line_w, COURT_W + line_w, side * COURT_H + line_w), // out to the tips of the corners
       flat(-COURT_W, side * SERVE_H - line_w, COURT_W, side * SERVE_H + line_w),
       flat(-line_w, side * COURT_H - 12, line_w, side * COURT_H),
     ]),

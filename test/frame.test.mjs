@@ -78,7 +78,7 @@ test('what stands still in a match is painted once, and its picture is given bac
   const random = seeded(3), court = COURTS.hard;
   const players = ROSTER.slice(0, 2).map((p) => ({ ...p, skills: p.sets[court.surface] }));
   const { movie, step } = bot_match(game, { players, court, opponent: 'normal' }, { random, slowness: 8, app: { random } });
-  const grain_laid = () => count.sizes[1680]; // how often the picture of the court's grain was used, by its width
+  const grain_laid = () => count.sizes[2520]; // how often the picture of the court's grain was used, by its width
   const window_sized = () => made.filter(({ width, height }) => width === 1400 && height === 900).length;
   const before_it = window_sized();
   texts.length = 0;
@@ -180,4 +180,10 @@ test('the screens show the empty court of the title, painted once', () => {
   assert.equal(walls(), 1);
   movie.act(() => root.gotoAndStop('title'));
   assert.equal(this_scene(), court);
+});
+
+test('the outline of the court is one line with square corners', () => {
+  const outlines = game.shapes[52].paths.filter(({ join }) => join === 'miter');
+  assert.equal(outlines.length, 1);
+  assert.match(outlines[0].d, /Z$/);
 });

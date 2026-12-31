@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { COURTS } from '../src/courts.js';
 import { bot_match } from '../src/match/bot.js';
-import { animation } from '../src/match/figures.js';
+import { animation, create_figure } from '../src/match/figures.js';
 import { create_motion } from '../src/match/motion.js';
 import { CHEERS, follow, FOLLOWS, gaze_at, meet, overhead, pose_at, prepare, stance_of, straight } from '../src/figure/poses.js';
 import { ROSTER } from '../src/players.js';
@@ -425,5 +425,64 @@ test('a forehand drive is hit with the legs, and moves smoothly', () => {
     for (let f = 1; f < 21; f += 0.1) for (const joint of ['hip', 'chest', 'r', 'l', 'fr', 'fl']) {
       assert.ok(Math.hypot(...at(f)[joint].map((v, i) => v - at(f + 0.1)[joint][i])) < 5, `${label} ${joint} jumps at ${f}`);
     }
+  }
+});
+
+test('a player who is tired, or whose toss clip has ended, goes on without a jump', (t) => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  const drawing = { _sprite: {}, _currentframe: 1, _playing: true };
+  const clip = { hand: 1, act: { weary: 1 }, _currentframe: 1, _sprite: { labels: { wait: 1, left: 2, toss: 3 } }, _children: new Map([[1, drawing]]) };
+  const figure = create_figure(clip, ROSTER[0], { back: true });
+  let last = null;
+  const show = (way, joint, most) => {
+    now += 1000 / 120;
+    const { pose } = figure.plan([1, 0, 0, 1, 0, 0], way).how[4];
+    if (last) assert.ok(Math.hypot(...pose[joint].map((v, i) => v - last[joint][i])) < most, `${joint} jumps at ${now}`);
+    last = pose;
+  };
+  for (let i = 0; i < 80; i++) show(1, 'chest', 2.5);
+  assert.ok(last.nod > 0.3); // tired by now
+  clip._currentframe = 2;
+  for (let i = 0; i < 40; i++) show(1, 'chest', 2.5);
+  clip._currentframe = 3;
+  clip.act = null;
+  // Four pictures a step, and the clip stops as it comes to its last frame.
+  for (let step = 1; step < 12; step++) for (let part = 1; part <= 4; part++) {
+    Object.assign(drawing, { _currentframe: Math.min(8, step), _playing: step < 8 });
+    show(part / 4, 'r', 5);
+  }
+});
+
+test('a racket goes back round the front of a runner, not through the chest', () => {
+  for (const [label, way] of [['left', 1], ['right', -1]]) for (let frame = 1; frame < 13; frame++) for (let k = 0; k <= 1; k += 0.05) {
+    const { r, chest } = prepare(pose_at(label, frame), way * k, 'back2');
+    assert.ok(Math.hypot((r[0] - chest[0]) / 13, (r[2] - chest[2]) / 10) > 0.7, `${label} ${frame} ${k}`);
+  }
+});
+
+test('a forehand drive is as strong on a low ball hit straight ahead, the most usual one', () => {
+  for (const label of ['fore', 'fore_jump', 'fore_wide']) {
+    const at = (frame, aim = 0) => follow(meet(straight(pose_at(label, frame), label, frame, aim), label, frame, { x: 50, h: 18, z: 14 }), frame, aim);
+    assert.ok(at(3).hip[1] - at(7).hip[1] > 15, `${label}: the legs drive up`);
+    assert.ok(strings(at(10))[0] < at(10).chest[0] - 25, `${label}: the racket ends over the other shoulder`);
+    for (const aim of [-0.7, 0, 0.7]) for (let f = 3; f < 14; f += 0.25) {
+      const { r, chest } = at(f, aim);
+      assert.ok(Math.hypot(r[0] - chest[0], r[1] - chest[1] + 20, r[2] - chest[2]) > 10, `${label}: the hand is in the face at ${f}, ${aim}`);
+    }
+    for (const aim of [-0.4, 0, 0.5]) for (let f = 1; f < 21; f += 0.1) for (const joint of ['hip', 'chest', 'r', 'l', 'fr', 'fl']) {
+      assert.ok(Math.hypot(...at(f, aim)[joint].map((v, i) => v - at(f + 0.1, aim)[joint][i])) < 5, `${label} ${joint} jumps at ${f}`);
+    }
+  }
+});
+
+test('the four forehands can be told apart, straight ahead and across the court', () => {
+  for (const aim of [0, -0.5]) {
+    const at = (label, frame) => follow(meet(straight(pose_at(label, frame), label, frame, aim), label, frame, { x: 50, h: 18, z: 14 }), frame, aim);
+    const ends = (label) => at(label, 10).chest[1] + strings(at(label, 10))[1]; // how far above the chest the racket ends
+    const off = (label) => -6.2 - Math.max(at(label, 7).fr[1], at(label, 7).fl[1]); // how high the lower foot is
+    assert.ok(ends('fore_wide') < 0 && ends('fore') > 20, `${aim}: a wide one ends low, ${ends('fore_wide')}, and the usual one high, ${ends('fore')}`);
+    assert.ok(off('fore_jump') > 15 && off('fore_jump') > off('fore') + 10 && off('fore_jump') > off('fore_wide') + 10, `${aim}: a jump is high, ${off('fore_jump')}`);
+    assert.ok(at('fore_lasso', 7).r[1] < at('fore_lasso', 7).chest[1] - 30, `${aim}: a lasso goes over the head`);
   }
 });

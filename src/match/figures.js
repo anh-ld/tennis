@@ -8,6 +8,7 @@ import { mix } from '../util.js';
 import { CLIP_TALL, FOOT, PITCH } from './stage.js';
 
 const LOOK_TIME = 90; // the ms a head takes to follow the ball
+const TIRED = 130; // the ms a weary player takes to sink down, or to come up again
 const TURN_TIME = 30, VEER = 45; // and a body to turn to another aim, and to another way to run
 const FLOWS = ['ux', 'uz', 'slide_x', 'slide_z', 'ready', 'hop', 'from']; // what goes smoothly from one step of the match to the next
 const STROKES = ['fore', 'back', 'smash'];
@@ -31,7 +32,7 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
   const backhand = one_hand ? 'back' : 'back2', strokes = { fore, back: back_look ?? backhand };
   let swoosh = null;
   let label = null, from = null, since = 0, shown = null;
-  let aim = 0, aimed = 0, cut = 0;
+  let aim = 0, aimed = 0, cut = 0, tired = 0;
   let heading = null, outward = null; // where a run goes, and whether a smash or a serve swings to the racket's side
   const memory = {}; // of where the racket was, for src/figure/hero.js
   let last = null, before = null; // the motion of this step and of the one before
@@ -82,8 +83,9 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
     const at = (frame) => (cut < 0.01 ? drawn(name, frame) : cut > 0.99 ? drawn(`${label}_cut`, frame) : blend(drawn(name, frame), drawn(`${label}_cut`, frame), cut));
     const lunge = stroke && !is_overhead(name) && save && motion?.met && how_far(motion) > 0.5; // a save, whose swing is all in its first frames
     // A celebration goes by its own time, and so does a toss once its clip has ended, as the ball is still in the air.
+    // That clip stops a step before it is drawn there.
     const own = 1 + (now - since) / STEP;
-    let target = at(label in CHEERS ? own : label === 'toss' && frame >= 8 ? Math.max(8, own) : frame);
+    let target = at(label in CHEERS ? own : label === 'toss' && frame >= 8 ? Math.max(7, own - 1) : frame);
     swoosh = motion && stroke && frame > 2.4 && frame < 9 ? Array.from({ length: 13 }, (_, i) => strings(at(Math.max(lunge ? 1 : 1.6, frame - 2.6 * (1 - i / 12))))) : null;
     if (motion && (plain === 'left' || plain === 'right' || label === 'wait')) target = follow(prepare(target, motion.ready, backhand, motion.over, motion.volley), 1, 0, motion.from * (1 - 0.6 * (target.stride ?? 0)));
     if (motion && label === 'wait') target = settle(target, motion);
@@ -92,11 +94,12 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
     // The racket goes the short way round, also after a swing through a whole circle.
     if (from) from.turn += 2 * Math.PI * Math.round((target.turn - from.turn) / (2 * Math.PI));
     shown = from && done < 1 ? blend(from, target, done) : target;
-    const held = { ...shown, effort: STROKES.includes(label) && frame < 7 };
-    if (weary && (label === 'wait' || label === 'serve')) {
+    const held = { ...shown, effort: STROKES.includes(label) && frame < 7, swings: stroke || label === 'toss' };
+    tired += ((label === 'wait' || label === 'serve' ? weary : 0) - tired) * (1 - Math.exp(-passed / TIRED));
+    if (tired > 0.01) {
       const breath = 1.6 * Math.sin(now / 130);
-      held.chest = [held.chest[0], held.chest[1] + weary * (4 + breath), (held.chest[2] ?? 0) + weary * 7];
-      held.nod = 0.35 * weary;
+      held.chest = [held.chest[0], held.chest[1] + tired * (4 + breath), (held.chest[2] ?? 0) + tired * 7];
+      held.nod = (held.nod ?? 0) + 0.35 * tired;
     }
     return held;
   }

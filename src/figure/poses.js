@@ -25,8 +25,8 @@ const STROKES = {
     [1, { hip: [4, -36], chest: [6, -57, -1], fr: [17, -6.2, -7], fl: [-9, -8, 9], r: [22, -52, -17], l: [9, -62, 19], turn: 1.95, tip: -0.75, twist: 1.45, stance: 0.55, head: -0.06, dip: 0.3 }],
     [3, { hip: [1, -42], chest: [1, -65, 5], fr: [13, -10, -8], fl: [-11, -6.2, 6], r: [33, -56, 17], l: [-15, -62, 8], turn: 1.35, tip: 0.4, twist: 0.15, stance: -0.35, head: 0.05, dip: 0.12 }],
     [4.5, { hip: [-1, -46], chest: [-2, -69, 6], fr: [12, -14, -12], fl: [-10, -10, 5], r: [12, -76, 26], l: [-20, -60, -1], turn: 0.4, tip: 0.6, twist: -0.5, stance: -0.8, dip: -0.12 }],
-    [7, { hip: [-2, -47], chest: [-5, -70, 5], fr: [7, -20, -17], fl: [-11, -9, 6], r: [-11, -84, 18], l: [-20, -58, 2], turn: -0.4, tip: -0.3, twist: -1, stance: -1, dip: -0.28 }],
-    [10, { hip: [-2, -38], chest: [-5, -60, 5], fr: [9, -8, 10], fl: [-14, -6.2, -3], r: [-16, -75, 12], l: [-18, -53, 3], turn: -0.65, tip: -0.35, twist: -1.15, stance: -0.85, dip: -0.2 }],
+    [7, { hip: [-2, -47], chest: [-5, -70, 5], fr: [7, -20, -17], fl: [-11, -9, 6], r: [-9, -80, 25], l: [-20, -58, 2], turn: -0.4, tip: -0.3, twist: -1, stance: -1, dip: -0.28 }],
+    [10, { hip: [-2, -38], chest: [-5, -60, 5], fr: [9, -8, 10], fl: [-14, -6.2, -3], r: [-17, -70, 15], l: [-18, -53, 3], turn: -0.65, tip: -0.35, twist: -1.15, stance: -0.85, dip: -0.2 }],
     [14, { ...LAND, r: [-6, -54, 18], l: [-13, -48, 13], turn: -1.2, tip: 0.3, twist: -0.4 }],
     [18, READY],
   ],
@@ -119,23 +119,23 @@ STROKES.fore_lasso = finish('fore',
   [4.5, { hip: [-1, -45], chest: [-1, -68, 4], fr: [12, -12, -11], fl: [-11, -9, 6], r: [19, -92, 21], l: [-21, -62, 2], turn: 0.5, tip: 0.3, twist: -0.3, stance: -0.65, chin: 0.2, dip: -0.2 }],
   [7, { hip: [0, -44], chest: [2, -67, 0], fr: [11, -13, -13], fl: [-12, -7, 7], r: [7, -103, 5], l: [-23, -64, 2], turn: -1.35, tip: -0.5, twist: -0.5, stance: -0.7, chin: 0.3, dip: -0.35 }],
   [10, { hip: [1, -40], chest: [4, -62, 0], fr: [11, -7, -6], fl: [-13, -6.2, 5], r: [15, -96, -4], l: [-22, -56, 4], turn: -2.2, tip: -1.1, twist: -0.2, stance: -0.45, chin: 0.2, dip: -0.25 }]);
-// Both feet off the ground, with everything thrown at the ball.
+// Both feet high off the ground, the back leg kicked up behind, with everything thrown at the ball.
 STROKES.fore_jump = finish('fore',
-  [4.5, { hip: [-1, -55], chest: [-2, -78, 7], fr: [12, -25, -16], fl: [-9, -20, 5], r: [10, -84, 27], l: [-24, -72, -3], turn: 0.2, tip: 0.6, twist: -0.7, stance: -0.95, dip: -0.15 }],
-  [7, { hip: [-3, -56], chest: [-6, -79, 6], fr: [8, -33, -20], fl: [-11, -19, 8], r: [-13, -93, 18], l: [-23, -67, 0], turn: -0.45, tip: -0.35, twist: -1.2, stance: -1.2, dip: -0.32 }],
-  [10, { hip: [-3, -36], chest: [-6, -57, 7], fr: [10, -10, 13], fl: [-15, -6.2, -4], r: [-17, -72, 12], l: [-19, -51, 2], turn: -0.7, tip: -0.35, twist: -1.25, stance: -1, dip: -0.2 }]);
+  [4.5, { hip: [-1, -60], chest: [-2, -83, 8], fr: [12, -34, -19], fl: [-9, -24, 5], r: [10, -89, 28], l: [-24, -77, -3], turn: 0.2, tip: 0.6, twist: -0.7, stance: -0.95, dip: -0.15 }],
+  [7, { hip: [-3, -64], chest: [-6, -86, 9], fr: [8, -48, -25], fl: [-11, -27, 7], r: [-11, -95, 29], l: [-23, -74, 0], turn: -0.45, tip: -0.35, twist: -1.2, stance: -1.2, dip: -0.32 }],
+  [10, { hip: [-3, -38], chest: [-6, -59, 7], fr: [10, -14, 6], fl: [-15, -6.2, -4], r: [-18, -69, 15], l: [-19, -53, 2], turn: -0.7, tip: -0.35, twist: -1.25, stance: -1, dip: -0.2 }]);
 STROKES.back2_jump = finish('back2',
   [4.5, { hip: [3, -52], chest: [4, -74, 6], fr: [2, -18, 12], fl: [-14, -23, -13], r: [-12, -77, 27], l: [-15, -80, 25], both: 1, turn: -0.9, tip: 0.5, twist: -0.3, stance: 0.2, dip: 0.08 }],
   [6, { hip: [3, -56], chest: [4, -78, 5], fr: [6, -20, 11], fl: [-10, -30, -16], r: [13, -90, 27], l: [9, -92, 26], both: 1, turn: 0.1, tip: 0.2, twist: 0.6, stance: 0.75, dip: 0.22 }],
   [8, { hip: [3, -50], chest: [4, -73, 4], fr: [9, -14, 6], fl: [-9, -23, -10], r: [20, -90, 17], l: [16, -94, 15], both: 1, turn: 0.45, tip: -0.8, twist: 1.05, stance: 1.05, dip: 0.3 }],
   [10, { hip: [3, -36], chest: [5, -57, 5], fr: [12, -6.2, 2], fl: [-12, -9, 9], r: [23, -73, 13], l: [19, -77, 11], both: 1, turn: 0.65, tip: -1.1, twist: 1.1, stance: 1, dip: 0.2 }]);
-// A long arm goes far back, reaches out after the ball and wraps round the neck, as the legs drive up and the back one kicks out.
+// A long, nearly straight arm sweeps far out in front and round the body, down to the other hip, as the legs drive up and the back one kicks out.
 STROKES.fore_wide = [
   [1, { ...STROKES.fore[0][1], hip: [4, -34], chest: [6, -55, -2], r: [20, -58, -34], l: [8, -64, 22], twist: 1.55, stance: 0.65 }],
   ...finish('fore',
-    [4.5, { hip: [-1, -50], chest: [-2, -72, 8], fr: [14, -18, -15], fl: [-10, -13, 6], r: [16, -80, 33], l: [-25, -70, -2], turn: 0.6, tip: 0.8, twist: -0.5, stance: -0.9, dip: -0.12 }],
-    [7, { hip: [-2, -51], chest: [-4, -74, 7], fr: [14, -27, -22], fl: [-11, -13, 8], r: [-17, -87, 17], l: [-25, -66, -2], turn: -0.95, tip: -0.6, twist: -1.3, stance: -1.15, dip: -0.3 }],
-    [10, { hip: [-3, -36], chest: [-5, -57, 7], fr: [11, -9, 11], fl: [-15, -6.2, -4], r: [-21, -71, 8], l: [-21, -52, 1], turn: -1.5, tip: -0.8, twist: -1.35, stance: -1, dip: -0.2 }]).slice(1)];
+    [4.5, { hip: [-1, -50], chest: [-2, -72, 8], fr: [14, -18, -15], fl: [-10, -13, 6], r: [21, -74, 38], l: [-27, -72, -2], turn: 0.95, tip: 1.1, twist: -0.5, stance: -0.9, dip: -0.05 }],
+    [7, { hip: [-2, -51], chest: [-4, -74, 7], fr: [14, -27, -22], fl: [-11, -13, 8], r: [-15, -76, 33], l: [-29, -72, -6], turn: -1.35, tip: 0.8, twist: -1.3, stance: -1.15, dip: -0.05 }],
+    [10, { hip: [-3, -37], chest: [-5, -58, 7], fr: [11, -9, 11], fl: [-15, -6.2, -4], r: [-24, -48, 13], l: [-26, -60, -6], turn: -1.9, tip: -0.6, twist: -1.4, stance: -1.05, dip: 0.08 }]).slice(1)];
 // A slice or a drop shot comes down from above, unlike a drive: the racket waits high by the shoulder, goes under the ball with its
 // face open, and stops low in front, where the hand holds it. The knees stay bent all the way.
 STROKES.fore_cut = [
@@ -285,7 +285,7 @@ export const CHEERS = {
   // Gathers low, then opens up with both fists tight and a roar.
   roar: {
     keys: [
-      [1, {}], [9, { hip: [0, -34, -3], chest: [0, -54, 10], fr: [12, -6.2], fl: [-12, -6.2], l: [-6, -50, 21], r: [10, -48, 21], nod: 0.8 }],
+      [1, {}], [9, { hip: [0, -34, -3], chest: [0, -54, 10], fr: [12, -6.2], fl: [-12, -6.2], l: [-8, -47, 21], r: [22, -36, 19], nod: 0.8 }],
       [14, { hip: [0, -37, 2], chest: [0, -59, -2], fr: [17, -6.2], fl: [-17, -6.2], l: [-28, -56, 12], r: [26, -50, 14], chin: 0.6 }], [40, { hip: [0, -38, 2], chest: [0, -60, -1], fr: [17, -6.2], fl: [-17, -6.2], l: [-28, -54, 12], r: [26, -49, 14], chin: 0.5 }],
       [54, { l: [-14, -68, 15] }],
     ],
@@ -376,6 +376,8 @@ export const overhead = (frame, aim, name = 'smash') => pose_at(aim > 0.04 ? `${
 
 // How much of the lunge, and of the arm's own reach, there is at each frame of a stroke.
 const BODY = [[1, 0.6], [3, 1], [6, 1], [8, 0.85], [11, 0.5], [15, 0.12], [18, 0]];
+const DRIVES = ['fore', 'fore_lasso', 'fore_jump', 'fore_wide'];
+const RISE = [[1, 0.6], [3, 1], [4.5, 0.6], [7, 0], [18, 0]]; // the same for bent knees that push up hard through the ball
 const LEAP = [[1, 0], [3, 1], [4, 0.95], [7, 0]]; // the jump to a ball above the reach
 const ARM = [[1, 0.45], [3, 1], [5, 0.5], [7.5, 0.15], [11, 0]];
 
@@ -421,15 +423,16 @@ export function meet(pose, label, frame, { x, h, z, save = null }) {
     for (const [joint, k] of [[chest, 1], [hip, 0.6]]) [joint[1], joint[2]] = [joint[1] + down * k, (joint[2] ?? 0) + dz * k];
   }
   const jump = leap * ramp(LEAP, frame);
+  const up = DRIVES.includes(label) ? (body - ramp(RISE, frame)) * (1 - wide) : 0;
   const rest = plus(plus(hand, hit.r, -1), plus(chest, [0, leap]), -1);
   // Feet that come back from a long step leave the ground.
   const back = frame > 11 && frame < 20 ? 6 * wide * Math.sin(((frame - 11) / 9) * Math.PI) : 0;
   const met = {
     ...pose,
-    hip: plus(pose.hip, hip, body), chest: plus(pose.chest, chest, body),
+    hip: plus(plus(pose.hip, hip, body), [0, -hip[1] * up]), chest: plus(plus(pose.chest, chest, body), [0, -chest[1] * up]),
     fr: plus(plus(pose.fr, out, body), [0, way > 0 ? -back : 0]), fl: plus(plus(pose.fl, push, body), [0, way < 0 ? -back / 2 : 0]),
-    r: plus(plus(pose.r, chest, body), rest, arm),
-    l: plus(plus(pose.l, chest, body), [-way * 4, -5, -4], wide * body),
+    r: plus(plus(plus(pose.r, chest, body), rest, arm), [0, -chest[1] * up]),
+    l: plus(plus(plus(pose.l, chest, body), [-way * 4, -5, -4], wide * body), [0, -chest[1] * up]),
     // A backhand at full stretch is played with one hand.
     both: (pose.both ?? 0) * (1 - clamp(wide * 1.6 - 0.5, 0, 1) * body),
     turn: pose.turn + (turned.turn - hit.turn) * arm, tip: pose.tip + (turned.tip - hit.tip) * arm,
@@ -443,8 +446,13 @@ export function meet(pose, label, frame, { x, h, z, save = null }) {
 // A shot down the line, or away from the body, goes on after its ball instead of round the body: the hands, from the chest, and the turns.
 const LINE = {
   fore: [
-    [3, { r: [32, 9, 12], turn: 1.35, tip: 0.4, twist: 0.15, stance: -0.35 }], [4.5, { r: [29, -2, 21], turn: 1.2, tip: 0.8, twist: 0, stance: -0.4 }],
-    [7, { r: [24, -15, 21], turn: 0.7, tip: 0.8, twist: -0.15, stance: -0.45 }], [10, { r: [18, -13, 22], turn: 0.45, tip: 0.9, twist: -0.2, stance: -0.4 }], [14, { r: [10, 4, 20], turn: -0.1, tip: 0.9, twist: -0.1, stance: -0.2 }],
+    [3, { r: [32, 9, 12], turn: 1.35, tip: 0.4, twist: 0.15, stance: -0.35 }], [4.5, { r: [27, -6, 27], turn: 1.05, tip: 0.9, twist: -0.2, stance: -0.65 }],
+    [7, { r: [12, -14, 26], turn: 0.25, tip: 0.2, twist: -0.65, stance: -0.85 }], [10, { r: [-9, -12, 16], turn: -0.65, tip: -0.35, twist: -1, stance: -0.85 }], [14, { r: [-5, 3, 16], turn: -1.1, tip: 0.3, twist: -0.4, stance: -0.25 }],
+  ],
+  // The long arm goes far out after the ball first, and then sweeps down round the body.
+  fore_wide: [
+    [3, { r: [32, 9, 12], turn: 1.35, tip: 0.4, twist: 0.15, stance: -0.35 }], [4.5, { r: [27, -3, 28], turn: 1.15, tip: 1.1, twist: -0.25, stance: -0.75 }],
+    [7, { r: [10, -4, 31], turn: 0.3, tip: 1.5, twist: -0.8, stance: -1 }], [10, { r: [-18, 9, 9], turn: -1.8, tip: -0.4, twist: -1.3, stance: -1 }], [14, { r: [-9, 6, 14], turn: -1.5, tip: 0.1, twist: -0.6, stance: -0.35 }],
   ],
   back: [
     [3, { r: [-23, 6, 17], turn: -1.5, tip: 0.25, twist: -1.15, stance: -0.75 }], [4.5, { r: [-20, -6, 22], turn: -0.95, tip: 0.8, twist: -0.95, stance: -0.65 }],
@@ -459,7 +467,7 @@ const ALONG = [[3, 0], [4.5, 1], [10, 1], [14, 0.6], [18, 0]];
 // aim is as in follow. A shot across the court keeps its own finish.
 // So does a ball that comes at the body, which is only blocked. x is where it is met.
 export function straight(pose, name, frame, aim, x = 99) {
-  const [label, style] = name.split('_'), keys = style === 'lasso' || style === 'cut' || style === 'volley' ? null : LINE[label];
+  const [label, style] = name.split('_'), keys = style === 'lasso' || style === 'cut' || style === 'volley' ? null : LINE[name] ?? LINE[label];
   const k = keys ? ramp(ALONG, frame) * clamp(Math.max(1 + (label === 'fore' ? aim : -aim) / 0.45, (30 - Math.abs(x)) / 12), 0, 1) : 0;
   if (!k) return pose;
   const at = (part) => ramp(keys.map(([when, key]) => [when, key[part]]), frame), r = plus(pose.chest, at('r'));
@@ -516,6 +524,16 @@ function rescue(pose, sides, frame, need, way, { hand, turn, tip }) {
   return { ...blend(pose, body, need), both: (pose.both ?? 0) * (1 - need), effort: true, saved: need };
 }
 
+// The racket's hand on its way from a to b, round the front of the chest and not through it.
+function round_front(a, b, chest, k) {
+  const [[from, near], [to, far]] = [a, b].map((hand) => {
+    const [x, , z] = plus(hand, chest, -1), angle = Math.atan2(z, x);
+    return [angle < -Math.PI / 2 ? angle + 2 * Math.PI : angle, Math.hypot(x, z)]; // 0 is to the racket's side, and it grows over the front
+  });
+  const angle = between(from, to, k), out = between(near, far, k);
+  return [chest[0] + out * Math.cos(angle), between(a[1], b[1], k), chest[2] + out * Math.sin(angle)];
+}
+
 // A player who waits or runs turns the shoulders and takes the racket back before the ball is there. ready is from -1, the backhand, to 1.
 // over is how sure it is that the ball comes down from above, for which the free hand points at it. For a volley the racket goes back only a little.
 export function prepare(pose, ready, backhand, over = 0, volley = 0) {
@@ -526,7 +544,8 @@ export function prepare(pose, ready, backhand, over = 0, volley = 0) {
   // On the run the hips stay with the legs.
   const moved = plus(pose.chest, to.chest, -1), stance = between(stance_of(pose), between(Math.sign(ready), 1, over) * 0.55, k * (1 - (pose.stride ?? 0)));
   const out = { ...pose, stance, both: (to.both ?? 0) * k, chin: between(pose.chin, 0.5, k * over) };
-  for (const hand of ['r', 'l']) out[hand] = between(pose[hand], plus(to[hand], moved), k);
+  out.l = between(pose.l, plus(to.l, moved), k);
+  out.r = round_front(pose.r, plus(to.r, moved), pose.chest, k);
   for (const part of ['turn', 'tip', 'dip', 'grip', 'tuck']) out[part] = between(pose[part] ?? 0, to[part] ?? 0, k);
   out.twist = clamp(between(pose.twist, to.twist, k), stance - 1.3, stance + 1.3);
   return out;

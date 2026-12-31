@@ -388,7 +388,8 @@ function draw_shape(ctx, paths, m, alpha, tint) {
       ctx.globalAlpha = alpha * (p.sa ?? 1);
       ctx.strokeStyle = tint(p.stroke);
       ctx.lineWidth = p.w * 20;
-      ctx.lineCap = ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.lineJoin = p.join ?? 'round';
       ctx.stroke(p.path);
     }
   }

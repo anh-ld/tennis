@@ -191,6 +191,12 @@ function paint_face({ hair, eyes, beard = 0, woman, skin, face }, mood, shut, si
   return canvas;
 }
 
+// Lets a push out of the body come and go over a few pictures, or at once in a swing. It goes before steady, which keeps the time.
+function eased(memory, push, time, slow) {
+  const { push: was, at } = memory, gone = time - at;
+  return memory.push = was && gone >= 0 && gone < 2 ? between(was, push, 1 - Math.exp(-gone / slow)) : push;
+}
+
 const WHIP = 4; // how far a racket can turn in a step of the match, a little more than in the fastest serve
 // Keeps a racket from flashing over to the other side between two pictures. memory is what it did in the last one.
 function steady(memory, to, time) {
@@ -306,6 +312,7 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, meta
   const goals = { r: point(pose.r), l: point(pose.l) };
   if (racket && !pose.akimbo) {
     goals.l = add(goals.l, clear(goals.l, 12), 1 - both);
+    const meant = goals.r;
     for (let i = 0; i < 3; i++) {
       const held = arm(hand_side, 'r', goals.r), way = lies(held);
       let push = clear(held.hand, 12, 5);
@@ -315,6 +322,7 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, meta
       }
       goals.r = add(add(goals.r, push), UP, Math.max(0, 1 - held.hand[1] - way[1] * 55)); // and off the ground
     }
+    if (pose.memory) goals.r = add(meant, eased(pose.memory, add(goals.r, meant, -1), time, pose.swings ? 0.12 : 1.2));
   }
   let shaft = aimed;
   const hold = {};
