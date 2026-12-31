@@ -1,5 +1,5 @@
 // The television: it looks closely at a ball that decided a point near a line, and has a screen of its own to watch the last point again. After a game it shows the last point again, the winner from near by, and then the charts of the match.
-import { gaze_at } from '../figure/poses.js';
+import { STEP } from '../clock.js';
 import { board, cell, disc, dots, lettering, line, ORANGE, start, write, YELLOW } from '../ink.js';
 import { match_over } from '../score.js';
 import { clamp, mix } from '../util.js';
@@ -15,6 +15,7 @@ const WAIT = 10; // steps before the replay starts
 const GUARD = 20; // steps of a replay in which Space does nothing, as it was meant for what was there before
 const SLOW = 0.5, SLOWEST = 0.16; // steps of the point shown in one step of the replay, and around the last hit
 const CLOSE = 3; // how many steps before and after the last hit are the slowest
+const LEAD = 24; // steps before a place in the film from which the figures move up to it, more than any of their moves takes
 const TRAIL = 7;
 const CLOSE_CALL = 11; // how near a line a ball must come down for a closer look, in the court's units
 const REVIEW = 45, FLY = 20, BEFORE = 6; // steps that the look takes and that the ball flies in it, and steps of the point before the bounce
@@ -81,8 +82,8 @@ export function place_review({ x, y }, [across], near) {
   return { from: [x + aside[0], mix(150, 50, near), y + aside[1]], to: [x, 0, y], zoom: 1.1 };
 }
 
-// make_camera gives the painter of src/match/camera.js, called once it is needed.
-export function create_tv(t, who, figures, make_camera) {
+// make_figures gives another pair of figures, and make_camera the painter of src/match/camera.js, called once it is needed.
+export function create_tv(t, who, figures, make_figures, make_camera) {
   const { mcBall, mcBallShadow } = t;
   const players = [t.mcPlayer0, t.mcPlayer1];
   const shots = []; // where each shot of the match came down: { x, y, side }
@@ -97,7 +98,10 @@ export function create_tv(t, who, figures, make_camera) {
   let asked = false; // whether you want to see it again
   // The replay screen while it is open: { start, end, playing, star, back }, where back is what to go back to. The camera and the speed stay as you left them.
   let view = null, angle = 0, speed = 0;
+  let actors = null, acted = null; // the figures of a replay, and the { film, position } that they are at
 
+  // Taken at the end of a step: in the middle of one the players' clips have moved on, and the ball has not.
+  let taken = null;
   const shoot = () => ({
     ball: { x: mcBall.vx, y: mcBall.vy, h: Math.max(0, mcBall.vh), seen: mcBall._visible }, count: t.rally_cnt, side: mcBall.side, result: t.play_result, won: t.play_winner,
     players: players.map((mc, i) => ({ x: mc.vx, y: mc.vy, ...figures[i].moment() })),
@@ -125,34 +129,47 @@ export function create_tv(t, who, figures, make_camera) {
     return sum;
   };
 
-  function draw_replay(ctx, part) {
-    const position = mix(before, at, part), { now, next, part: k } = moment(position);
-    const cast = players.map((mc, i) => {
+  function act(position) {
+    const { now, next, part: k } = moment(position), ball = ball_at(position);
+    return players.map((mc, i) => {
       const [a, b] = [now.players[i], next.players[i]];
       const run = a.plain === 'left' || a.plain === 'right';
-      const frame = a.frame + (b.plain === a.plain ? (b.frame >= a.frame ? b.frame - a.frame : run ? 1 : 0) * k : 0);
-      const { pose, swoosh, kit } = figures[i].filmed({ plain: a.plain, frame, motion: a.motion && between(a.motion, b.motion, k) });
+      const frame = a.frame + (b.plain === a.plain && b.frame >= a.frame ? b.frame - a.frame : run ? 1 : 0) * k; // the legs run on up to the stroke
       const [x, y] = [mix(a.x, b.x, k), mix(a.y, b.y, k)], near = i === 0;
-      const away = Math.atan2(now.ball.x - x, now.ball.y - y) - (near ? Math.PI : 0);
-      const gaze = gaze_at(away, pose, mc.hand < 0, a.plain);
-      return { x, y, near, hand: mc.hand, kit, swoosh, pose: { ...pose, gaze } };
+      const away = Math.atan2(ball.x - x, ball.y - y) - (near ? Math.PI : 0);
+      return { x, y, near, hand: mc.hand, time: position, ...actors[i].filmed({ plain: a.plain, frame, motion: a.motion && between(a.motion, b.motion, k) }, position * STEP, away) };
     });
+  }
+  // The players at a place in the film. How a figure moves depends on what it did before, so after a jump new ones play what leads up to it, in quarter steps as in the slowest film.
+  function cast_at(position) {
+    if (acted?.film !== film || position < acted.position || position > acted.position + 2) {
+      actors = make_figures();
+      for (let i = Math.max(0, Math.ceil(position) - LEAD); i < position; i += 0.25) act(i);
+    }
+    acted = { film, position };
+    return act(position);
+  }
+
+  function draw_replay(ctx, part) {
+    const position = mix(before, at, part), { now } = moment(position), cast = cast_at(position);
     const { side } = film[plan.last], hitter = film[plan.last].players[side], { width, height } = ctx.canvas;
     const shot = view ? aim(Object.keys(ANGLES)[angle], { star: followed(position, player_at(view.star), 10), way: view.star ? -1 : 1, near: followed(position, player_at(0), 10), ball: followed(position, ball_at, 14), wide: width / height })
       : place(plan.cuts[cut].angle, { hitter, ball: followed(position), way: side === 0 ? 1 : -1, back: Math.abs(cast[side].y) });
     const ball = ball_at(position);
     const trail = now.count ? Array.from({ length: TRAIL * 2 }, (_, i) => ball_at(position - (i + 1) / 2)).map(({ x, h, y }) => [x, h + 3.6, y]) : [];
-    camera(ctx, shot, { ball: { ...ball, trail }, players: cast, cheer: cheer_at(film, position), time: clock + part, sharp: !!view });
+    camera(ctx, shot, { ball: { ...ball, trail }, players: cast, cheer: cheer_at(film, position), sharp: !!view });
   }
 
   // The celebration goes by its own time, which starts with its first picture. By the net there is no room for the camera.
   function draw_winner(ctx, part) {
-    const way = (i) => (i ? -1 : 1), { game_winner } = t;
+    const way = (i) => (i ? -1 : 1), { game_winner } = t, time = clock + part;
+    if (acted || !actors) actors = make_figures(); // those of the replay live by the film's time
+    acted = null;
     const cast = players.map((mc, i) => {
-      const { pose, kit } = figures[i].filmed({ plain: i === game_winner ? who[i].look?.cheer ?? 'fist' : 'lose', frame: 1 });
-      return { x: mc.vx, y: way(i) * Math.max(200, Math.abs(mc.vy)), near: i === 0, hand: mc.hand, kit, swoosh: null, pose: { ...pose, gaze: 0 } };
+      const { pose, kit } = actors[i].filmed({ plain: i === game_winner ? who[i].look?.cheer ?? 'fist' : 'lose', frame: 1 }, time * STEP);
+      return { x: mc.vx, y: way(i) * Math.max(200, Math.abs(mc.vy)), near: i === 0, hand: mc.hand, time, kit, swoosh: null, pose: { ...pose, gaze: 0 } };
     });
-    camera(ctx, place('winner', { hitter: cast[game_winner], way: way(game_winner) }), { ball: { seen: false }, players: cast, cheer: { whom: game_winner, much: 1, time: clock + part }, time: clock + part });
+    camera(ctx, place('winner', { hitter: cast[game_winner], way: way(game_winner) }), { ball: { seen: false }, players: cast, cheer: { whom: game_winner, much: 1, time } });
   }
 
   const on_court = [...players, t.mcShadow0, t.mcShadow1, mcBall, mcBallShadow], behind_view = [...on_court, t.mcMes, t.mcScore];
@@ -228,7 +245,7 @@ export function create_tv(t, who, figures, make_camera) {
     const nudged = (position) => { const { x, y, ...ball } = ball_at(position); return { ...ball, x: x + call.dx, y: y + call.dy }; };
     const position = mix(before, at, part), down = position >= film.indexOf(call.from) + 1;
     const trail = Array.from({ length: TRAIL * 2 }, (_, i) => nudged(position - (i + 1) / 2)).map(({ x, h, y }) => [x, h + 3.6, y]);
-    camera(ctx, place_review(call, call.away, near), { ball: { ...nudged(position), trail }, players: [], mark: down && call, time: clock + part });
+    camera(ctx, place_review(call, call.away, near), { ball: { ...nudged(position), trail }, players: [], mark: down && call });
     start(ctx, world);
     cell(ctx, 474, 46, 100, 24);
     dots(ctx, 'HAWK-EYE', 524, 64, { size: 17, align: 'center' });
@@ -312,6 +329,7 @@ export function create_tv(t, who, figures, make_camera) {
       state = 'wait';
       waited = 0;
     },
+    step() { taken = shoot(); },
     before_step() {
       clock++;
       if (asked && between_points()) {
@@ -330,7 +348,7 @@ export function create_tv(t, who, figures, make_camera) {
         if (++shown > REVIEW) end_review();
       }
       if (state === 'live' || state === 'wait') {
-        film.push(shoot());
+        film.push(taken ?? shoot());
         if (film.length > KEPT) film.shift();
       }
       if (state === 'wait' && ++waited > WAIT) start_replay();

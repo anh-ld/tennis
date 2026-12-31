@@ -198,15 +198,31 @@ function eased(memory, push, time, slow) {
 }
 
 const WHIP = 4; // how far a racket can turn in a step of the match, a little more than in the fastest serve
+// Turns a direction towards another, by at most so much.
+function turn_to(way, to, most) {
+  const angle = Math.acos(clamp(dot(way, to), -1, 1));
+  return angle > most ? unit(add(times(way, Math.sin(angle - most) / Math.sin(angle)), to, Math.sin(most) / Math.sin(angle))) : to;
+}
+const WRIST = 1.45; // how far a wrist lets the racket turn away from the forearm
+const held_by = ({ along }, way) => turn_to(along, way, WRIST);
+
+// How far a hand with a racket is from what a real one can do, squared, in radians. The forearm rolls a quarter turn both ways from where the
+// thumb is up, the wrist bends to the palm and to the back, and lets the racket lean to the thumb but hardly to the little finger.
+const beyond = (angle, least, most) => Math.max(0, angle - most, least - angle) ** 2;
+export function strain(upper, along, way, palm, side) {
+  const inward = times(unit(cross(along, upper)), -side), thumb = times(cross(along, inward), -side);
+  const flat = unit(add(palm, along, -dot(palm, along))), up = times(cross(along, flat), -side);
+  return beyond(Math.atan2(dot(flat, thumb), dot(flat, inward)), -1.4, 1.4) + beyond(Math.asin(clamp(dot(way, flat), -1, 1)), -0.85, 0.85) + beyond(Math.atan2(dot(way, up), dot(way, along)), -0.1, 1.15);
+}
+const TURNS = Array.from({ length: 17 }, (_, i) => (i - 8) * 0.26).map((angle) => [Math.cos(angle), Math.sin(angle), 0.12 * angle * angle]);
+
+const ROLL = 1.6; // how far a hand turns round with its racket in a step of the match
+const SWIVEL = 1.6; // how far an elbow goes round the arm in a step of the match, as it must not jump to the other side
 // Keeps a racket from flashing over to the other side between two pictures. memory is what it did in the last one.
-function steady(memory, to, time) {
+function steady(memory, held, to, time) {
   const { way, at } = memory, gone = time - at;
-  let now = to;
-  if (way && gone >= 0 && gone < 2) {
-    const angle = Math.acos(clamp(dot(way, to), -1, 1)), most = WHIP * gone;
-    // From one side straight to the opposite one it goes over the top.
-    if (angle > most) now = unit(add(between(way, to, most / angle), UP, angle > 2.7 ? 0.3 : 0));
-  }
+  // The wrist takes it along with the arm first, and the rest of the way is then free of the forearm.
+  const now = way && gone >= 0 && gone < 2 ? turn_to(way, turn_to(held_by(held, way), to, WHIP * gone), WHIP * gone) : to;
   Object.assign(memory, { way: now, at: time });
   return now;
 }
@@ -251,17 +267,18 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, meta
   const sloped = (angle) => ({ ...body, x: add(times(body.x, Math.cos(angle)), body.y, -Math.sin(angle)) });
   const slope = (pose.dip ?? 0) * hand_side, yoke = sloped(slope);
 
+  const thighs = [], askew = Math.abs(dot(pelvis.x, body.z)); // how far the hips are turned from the shirt, which must cover them
   for (const [side, foot] of [[hand_side, pose.fr], [-hand_side, pose.fl]]) {
     const top = add(hip, across(pelvis, side), 4.9);
-    const pointing = unit(add(facing(stance * (1 + 0.23 * stride)), [side * 0.42 * (1 - stride), 0, 0]));
-    const [knee, ankle] = bend(top, point(foot), THIGH, SHIN, add(pointing, [side * (pose.squat ?? 0.25), 0, 0]));
+    const pointing = unit(add(facing(stance * (1 + 0.23 * stride)), [side * 0.32 * (1 - stride), 0, 0]));
+    const [knee, ankle] = bend(top, point(foot), THIGH, SHIN, add(pointing, [side * (pose.squat ?? 0.13), 0, 0]));
     knee[1] = Math.max(knee[1], 3.2); // a knee slides on the ground, not in it
     const mid = between(top, knee, 0.5);
-    limb(top, mid, 5.6, 4.8, shorts ?? skirt, { gloss: 0.04 });
+    thighs.push(add(mid, hip, -1));
+    limb(add(top, UP, woman ? 0 : -2 - 4 * askew), mid, woman ? 3.8 : 3.9, woman ? 4.5 : 4.8, shorts ?? skirt, { gloss: 0.04 });
     limb(mid, knee, 4.6, 3.1, skin);
-    limb(knee, between(knee, ankle, 0.33), 3.1, 3.6, skin);
-    limb(between(knee, ankle, 0.33), ankle, 3.6, 2, skin);
-    limb(between(knee, ankle, 0.7), ankle, 2.7, 2.4, '#fafafc', { gloss: 0.02, stripe: [1, 1.2, 0.8], stripe_color: accent });
+    tube('calf', knee, ankle, 3.6, 3.6, skin, {}, pointing);
+    limb(between(knee, ankle, 0.7), ankle, 3.1, 2.5, '#fafafc', { gloss: 0.02, stripe: [1, 1.2, 0.8], stripe_color: accent });
     // A lifted foot points down.
     const raised = Math.max(0, ankle[1] - 6.2), dip = Math.min(1.1, raised * 0.075);
     const nose = unit(add(times(pointing, Math.cos(dip)), UP, -Math.sin(dip)));
@@ -272,19 +289,22 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, meta
     oval(at(-0.2, 0.4), [2.9, 3.1, 4.3], '#f6f8ff', { gloss: 0.3 }, sole);
     oval(at(4.2, -0.5), [3.1, 2.1, 4.6], '#ffffff', { gloss: 0.3, stripe: [1, 0.2, 0.35], stripe_color: accent }, sole);
     if (!woman) {
-      const hem = add(between(top, knee, look.long ? 1.04 : 0.72), pointing, 0.3);
-      tube('sleeve', hem, add(top, UP, 3), look.long ? 5.6 : 6.4, look.long ? 5.6 : 6.3, shorts, { gloss: 0.04, stripe: [1, 0.05, 0.06], stripe_color: accent }, pointing);
+      const hem = add(between(top, knee, look.long ? 1.04 : 0.88), pointing, 0.3);
+      tube('sleeve', hem, add(top, UP, 0.5 - 3 * askew), look.long ? 5.6 : 6, look.long ? 5.6 : 6, shorts, { gloss: 0.04, stripe: [1, 0.05, 0.06], stripe_color: accent }, pointing);
     }
   }
   const waist = add(hip, body.y, 5);
   if (woman) {
     const sway = [-way * hand_side * 3.4 + Math.sin(time / 13) * 0.4, 0, 0];
-    tube('skirt', add(add(hip, upright, -9.2), sway), add(hip, body.y, 7), 12.6, 10.8, skirt, { gloss: 0.06, stripe: [1, 0.05, 0.045], stripe_color: accent }, forward);
-  } else oval(add(hip, upright, 0.8), [8.6, 6.2, 6.2], shorts, { gloss: 0.04 }, pelvis);
+    // It lies over the thighs, and gets as wide and as deep as they are apart.
+    const [a, b] = thighs, middle = between(a, b, 0.5), apart = add(a, b, -1), low = add(middle, upright, -dot(middle, upright));
+    const [wide, deep] = [[pelvis.x, 12.6], [forward, 10.8]].map(([axis, least]) => Math.max(least, Math.abs(dot(apart, axis)) / 2 + 7));
+    tube('skirt', add(add(add(hip, upright, -9.2), low, 0.65), sway), add(hip, body.y, 7.6), wide, deep, skirt, { gloss: 0.06, stripe: [1, 0.05, 0.045], stripe_color: accent }, forward);
+  } else oval(add(hip, upright, -0.4), [10 - 2.5 * askew, 6.6, 7.4], shorts, { gloss: 0.04 }, pelvis);
 
   const neck = add(chest, body.y, 3.6);
   const hem = add(waist, body.y, woman ? 0 : -5.5);
-  put(woman ? 'bodice' : 'shirt', hem, sloped(slope * 0.4), [woman ? 9.7 : top === 'tank' ? 12.2 : 13, length(add(neck, hem, -1)), woman ? 7 : 8.7], outfit, { gloss: 0.07, stripe: woman && print === 'chest' ? [1, 0.05, 0.05] : stripe, stripe_color: accent });
+  put(woman ? 'bodice' : 'shirt', hem, sloped(slope * 0.4), [woman ? 9.7 : top === 'tank' ? 12.2 : 13, length(add(neck, hem, -1)), woman ? 7 : 9.4], outfit, { gloss: 0.07, stripe: woman && print === 'chest' ? [1, 0.05, 0.05] : stripe, stripe_color: accent });
   const skull = add(add(chest, body.y, 20.2 - nod * 5), front, 0.8 + nod * 4);
   limb(add(chest, body.y, 1), between(chest, skull, 0.6), woman ? 3.5 : 4.9, woman ? 2.9 : 4.3, skin);
   if (!woman && top !== 'polo') put('band', add(neck, front, 0.3), { x: body.x, y: body.z, z: body.y }, [5.4, 4.9, 6], top === 'tank' ? outfit : accent === '#ffffff' ? dim(outfit, 0.8) : accent, { gloss: 0.06 });
@@ -295,12 +315,42 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, meta
 
   const { grip = 0 } = pose, aimed = unit([Math.sin(pose.turn) * hand_side, Math.cos(pose.turn), pose.tip]);
   const arm = (side, key, goal) => {
-    const shoulder = add(add(chest, across(yoke, side), woman ? 9.6 : 12), body.y, -0.6);
-    const [elbow, hand] = bend(shoulder, goal, UPPER_ARM, FOREARM, pose.akimbo && key === 'l' ? [side, 0, -0.3] : between([side * 0.55, -0.8, -0.45], [0, -1, -0.1], key === 'r' ? pose.tuck ?? 0 : 0));
+    const shoulder = add(add(chest, across(yoke, side), woman ? 9.6 : 11.4), body.y, woman ? -0.6 : -1.6);
+    const [elbow, hand] = bend(shoulder, goal, UPPER_ARM, FOREARM, pose.akimbo && key === 'l' ? [side, 0, -0.3] : between(add(add(times(UP, -0.8), across(yoke, side), 0.55), front, -0.45), [0, -1, -0.1], key === 'r' ? pose.tuck ?? 0 : 0));
     return { shoulder, elbow, hand, along: unit(add(hand, elbow, -1)), side };
   };
+  // The same arm, with an elbow that comes from where it was.
+  const gone = pose.memory ? time - pose.memory.at : -1;
+  const eased_arm = (side, key, goal) => {
+    const now = arm(side, key, goal), { memory } = pose;
+    const line = unit(add(now.hand, now.shoulder, -1)), off = add(now.elbow, now.shoulder, -1), out = add(off, line, -dot(off, line)), far = length(out);
+    if (far < 0.5) return now;
+    let way = times(out, 1 / far);
+    // The racket is where the stroke needs it, so the elbow goes to where a real wrist could hold it, or as near as it gets.
+    if (key === 'r' && racket && !pose.akimbo) {
+      const middle = add(now.elbow, out, -1), aside = cross(line, way);
+      let sum = [0, 0, 0];
+      for (const [cos, sin, cost] of TURNS) {
+        const to = add(times(way, cos), aside, sin), elbow = add(middle, to, far), along = unit(add(now.hand, elbow, -1)), upper = unit(add(elbow, now.shoulder, -1));
+        const lying = lies({ along }), palm = strung_as(lying);
+        const hard = Math.min(strain(upper, along, lying, palm, side), strain(upper, along, lying, times(palm, -1), side));
+        sum = add(sum, to, Math.exp(-(cost + 2 * hard + 0.02 * length(clear(elbow, 11)) ** 2) / 0.06));
+      }
+      way = unit(add(sum, line, -dot(sum, line)));
+    }
+    if (!memory) {
+      const elbow = add(add(now.elbow, out, -1), way, far);
+      return { ...now, elbow, along: unit(add(now.hand, elbow, -1)) };
+    }
+    if (memory[key] && gone >= 0 && gone < 2) way = turn_to(frame(line, memory[key]).z, way, SWIVEL * gone);
+    memory[key] = way;
+    const elbow = add(add(now.elbow, out, -1), way, far);
+    return { ...now, elbow, along: unit(add(now.hand, elbow, -1)) };
+  };
   // In a loose grip the racket goes on from the forearm, and the wrist lifts it a little up and ahead, and its face lies as the palm does.
-  const lies = ({ along }) => (grip ? unit(add(times(aimed, 1 - grip), unit(add(along, [0, 0.5, 0.45])), grip)) : aimed);
+  const lies = (held) => held_by(held, grip ? unit(add(times(aimed, 1 - grip), unit(add(held.along, [0, 0.5, 0.45])), grip)) : aimed);
+  // Where the strings face.
+  const strung_as = (way) => unit(add(times([hand_side * Math.sin(pose.faces), pose.open, Math.cos(pose.faces)], 1 - grip), [-0.3 * clamp(way[0] * 3, -1, 1), -way[2], way[1]], grip));
   // How far a point must go to be out of the head and the chest. The racket's arm goes round on its own side.
   const clear = (at, room, own = 0) => {
     const away = add(at, skull, -1), far = length(away), from = add(at, hip, -1), up = dot(from, body.y), flat = add(add(from, body.y, -up), body.x, own * hand_side);
@@ -322,27 +372,54 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, meta
       }
       goals.r = add(add(goals.r, push), UP, Math.max(0, 1 - held.hand[1] - way[1] * 55)); // and off the ground
     }
+    // With both hands on it the racket stays where the other arm gets to it as well.
+    if (both) {
+      const away = add(add(goals.r, aimed, 6.4), arm(-hand_side, 'l', goals.l).shoulder, -1), far = length(away);
+      goals.r = add(goals.r, away, (-both * Math.max(0, far - UPPER_ARM - FOREARM + 0.5)) / (far || 1));
+    }
     if (pose.memory) goals.r = add(meant, eased(pose.memory, add(goals.r, meant, -1), time, pose.swings ? 0.12 : 1.2));
   }
-  let shaft = aimed;
+  let shaft = aimed, palm = [0, 0, 1], strung = palm;
+  // The palm goes where the forearm can have it, and the strings lie as the stroke needs them: players change their grip too.
+  const palm_of = ({ shoulder, elbow, along }) => {
+    const upper = unit(add(elbow, shoulder, -1)), face = strung_as(shaft), was = pose.memory?.palm;
+    const hard = (way) => strain(upper, along, shaft, way, hand_side) - (was ? 0.6 * Math.sign(dot(way, was)) : 0);
+    const flat = frame(shaft, times(face, hard(face) <= hard(times(face, -1)) ? 1 : -1));
+    let sum = [0, 0, 0];
+    for (let angle = -1.2; angle < 1.3; angle += 0.2) {
+      const way = add(times(flat.z, Math.cos(angle)), flat.x, Math.sin(angle));
+      sum = add(sum, way, Math.exp(-(0.2 * angle * angle + strain(upper, along, shaft, way, hand_side)) / 0.03));
+    }
+    const now = unit(sum), { memory } = pose;
+    if (!memory) return [now, face];
+    // Both roll round the handle and never jump. The strings look the same from both sides, so only the hand turns right round.
+    const rolled = (key, to) => {
+      if (!memory[key] || gone < 0 || gone >= 2) return memory[key] = to;
+      const from = unit(add(memory[key], shaft, -dot(memory[key], shaft))), aside = cross(shaft, from), angle = Math.atan2(dot(to, aside), dot(to, from));
+      const turned = clamp(angle * (1 - Math.exp(-3 * gone)), -ROLL * gone, ROLL * gone);
+      return memory[key] = add(times(from, Math.cos(turned)), aside, Math.sin(turned));
+    };
+    return [rolled('palm', now), rolled('face', memory.face && dot(memory.face, face) < 0 ? times(face, -1) : face)];
+  };
   const hold = {};
   for (const [side, key] of [[hand_side, 'r'], [-hand_side, 'l']]) {
     // The other hand of a two-handed backhand holds the racket above the first.
     const goal = key === 'l' && both ? between(goals.l, add(hold.r.hand, shaft, 6.4), both) : goals[key];
-    const held = hold[key] = arm(side, key, goal), { shoulder, elbow, hand } = held;
-    if (key === 'r') shaft = pose.memory ? steady(pose.memory, lies(held), time) : lies(held);
-    const upper = between(shoulder, elbow, 0.5);
-    limb(shoulder, upper, woman ? 3.2 : 4.2, woman ? 2.9 : 3.8, skin);
-    limb(upper, elbow, woman ? 2.9 : 3.8, woman ? 2.2 : 2.7, skin);
-    limb(elbow, between(elbow, hand, 0.35), woman ? 2.2 : 2.7, woman ? 2.6 : 3.1, skin);
-    limb(between(elbow, hand, 0.35), hand, woman ? 2.6 : 3.1, woman ? 1.6 : 1.9, skin);
-    tube('tube', between(elbow, hand, 0.6), between(elbow, hand, 0.82), 2.7, 2.7, woman ? '#ffffff' : accent, { gloss: 0.02 });
+    const held = hold[key] = eased_arm(side, key, goal), { shoulder, elbow, hand } = held;
+    if (key === 'r') {
+      shaft = pose.memory ? steady(pose.memory, held, lies(held), time) : lies(held);
+      if (racket) [palm, strung] = palm_of(held);
+    }
+    limb(shoulder, elbow, woman ? 3.2 : 4.2, woman ? 2.2 : 2.7, skin);
+    tube('calf', elbow, hand, woman ? 2.6 : 3.1, woman ? 2.6 : 3.1, skin);
+    tube('tube', between(elbow, hand, 0.66), between(elbow, hand, 0.82), 2.6, 2.6, woman ? '#ffffff' : accent, { gloss: 0.02 });
     // Short sleeves, or straps that leave the shoulders free.
     if (woman ? sleeves : top !== 'tank') {
       const r = woman ? 3.9 : 4.8, sleeve = print === 'yoke' ? accent : outfit;
-      oval(shoulder, [r, r, r], sleeve, { gloss: 0.07 });
-      tube('sleeve', between(shoulder, elbow, woman ? 0.5 : 0.62), add(shoulder, unit(add(shoulder, elbow, -1)), 2.2), r + 0.2, r + 0.2, sleeve, { gloss: 0.07, stripe: [1, 0.06, 0.06], stripe_color: sleeve === accent ? outfit : accent });
-    } else limb(add(neck, across(yoke, side), 4.6), add(add(chest, across(yoke, side), woman ? 7 : 9.6), body.y, -3), woman ? 1.5 : 2.3, woman ? 2.2 : 3.4, outfit, { gloss: 0.07 });
+      // The shirt goes over the shoulder in one slope from the neck.
+      limb(add(add(chest, across(yoke, side), woman ? 5 : 6), body.y, woman ? 0 : -0.6), shoulder, r, r - 0.3, sleeve, { gloss: 0.07 });
+      tube('sleeve', between(shoulder, elbow, woman ? 0.5 : 0.54), add(shoulder, unit(add(shoulder, elbow, -1)), 2.2), r + 0.2, r + 0.2, sleeve, { gloss: 0.07, stripe: [1, 0.06, 0.06], stripe_color: sleeve === accent ? outfit : accent });
+    } else limb(add(add(neck, across(yoke, side), 4.8), body.y, woman ? 0 : -1.9), add(add(chest, across(yoke, side), woman ? 7 : 9.6), body.y, -3), woman ? 1.5 : 2, woman ? 2.2 : 3.4, outfit, { gloss: 0.07 });
   }
   for (const [key, { hand, along, side }] of Object.entries(hold)) {
     if (key === 'r' && racket) continue;
@@ -351,16 +428,15 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, meta
     for (const k of [-1.7, -0.55, 0.6, 1.7]) twig(add(add(middle, palm.x, k), along, 2), add(add(add(middle, palm.x, k), along, pose.happy || both > 0.5 ? 2.2 : 4.2), palm.z, pose.happy || both > 0.5 ? 2.6 : 1), 0.85, 0.75, skin);
     twig(add(middle, palm.x, -side * 1.8), add(add(middle, palm.x, -side * 3), along, 2.4), 0.95, 0.8, skin);
   }
-  const strung = add(times([hand_side * 0.3, pose.open, 1], 1 - grip), [-0.3 * clamp(shaft[0] * 3, -1, 1), -shaft[2], shaft[1]], grip);
   if (racket) {
     // Held near the end of a long handle, with an open throat and a head larger than the player's own, as this is a game.
     const { hand } = hold.r;
-    const flat = frame(shaft, unit(strung));
+    const flat = frame(shaft, strung), fist = frame(shaft, palm);
     const at = (up, over = 0) => add(add(hand, shaft, up), flat.x, over);
     const near = (up, over) => at(HEAD_AT - (HEAD_AT - up) * 0.84, over * 0.84); // of the head, which is a little smaller than it was drawn
     const shiny = { gloss: 0.75 };
-    twig(at(-4.4), at(14), 1.4, 1.2, '#23273c', { gloss: 0.1 });
-    bead(at(-5), [1.7, 1.1, 1.7], '#f4f6ff', {}, flat);
+    twig(at(-2.6), at(14), 1.4, 1.2, '#23273c', { gloss: 0.1 });
+    bead(at(-3.1), [1.7, 1.1, 1.7], '#f4f6ff', {}, flat);
     for (const side of [-1, 1]) {
       twig(at(13.4, side * 0.6), near(18, side * 3.2), 1.1, 0.95, racket, shiny);
       twig(near(18, side * 3.2), near(26.2, side * 9.6), 0.95, 0.95, racket, shiny);
@@ -368,9 +444,10 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, meta
     twig(near(23.8, -7.4), near(22.2, 0), 0.9, 0.9, racket, shiny);
     twig(near(22.2, 0), near(23.8, 7.4), 0.9, 0.9, racket, shiny);
     put('hoop', at(HEAD_AT), { x: flat.x, y: flat.y, z: flat.z }, [11.9, 15.3, 9.4], racket, shiny);
-    bead(at(0.3), [2.7, 3.1, 2.6], skin, {}, flat);
-    for (const k of [-1.9, -0.6, 0.7, 2]) twig(add(at(k, -1.9), flat.z, 1.3), add(at(k + 0.2, 1.7), flat.z, 1.7), 0.92, 0.85, skin);
-    twig(add(at(1.6, 2), flat.z, 0.6), add(at(3.6, 0.2), flat.z, 2), 0.95, 0.8, skin);
+    const on = (up, over, out) => add(add(add(hand, shaft, up), fist.x, over), fist.z, out);
+    bead(at(0.3), [2.7, 3.1, 2.6], skin, {}, fist);
+    for (const k of [-1.9, -0.6, 0.7, 2]) twig(on(k, -1.9, 1.3), on(k + 0.2, 1.7, 1.7), 0.92, 0.85, skin);
+    twig(on(1.6, 2, 0.6), on(3.6, 0.2, 2), 0.95, 0.8, skin);
     shapes.push({ mesh: 'disc', at: at(HEAD_AT), axes: [flat.x, flat.y, flat.z].map((axis, i) => times(axis, [11.6, 15, 1][i])), color: '#ffffff', strings: 6.4 });
   }
 
@@ -443,7 +520,7 @@ function build({ outfit, racket, shorts, skirt = outfit, look = {}, left }, meta
   }
 
   return {
-    shapes, skin,
+    shapes, skin, grip: { ...hold.r, shaft, palm },
     balls: [[shrunk(skull), 13 * small], [between(hip, chest, 0.85), 9.5], [between(hip, chest, 0.45), 8.5], [hip, 9], [hold.r.hand, 3.4], [hold.l.hand, 3.4], [add(hip, UP, -8), woman ? 11 : 6]],
     dat: shrunk(add(skull, crown, -1)), dx: times(right, 1 / 15 / small / ratio[0]), dy: times(crown, 1 / 15 / small / ratio[1]),
   };

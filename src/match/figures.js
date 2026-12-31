@@ -2,9 +2,10 @@
 // Drawing only: the clips go on through their frames as in the original, and a figure only reads them.
 import { clear, render_sheet } from '../figure/hero.js';
 import { STEP } from '../clock.js';
-import { blend, CHEERS, follow, gaze_at, how_far, is_overhead, meet, overhead, pose_at, prepare, straight, strings } from '../figure/poses.js';
+import { blend, CHEERS, follow, gaze_at, how_far, is_overhead, meet, overhead, plus, pose_at, prepare, round_front, straight, strings } from '../figure/poses.js';
 import { gliding, multiply } from '../movie.js';
-import { mix } from '../util.js';
+import { clamp, mix } from '../util.js';
+import { length } from '../vectors.js';
 import { CLIP_TALL, FOOT, PITCH } from './stage.js';
 
 const LOOK_TIME = 90; // the ms a head takes to follow the ball
@@ -12,7 +13,8 @@ const TIRED = 130; // the ms a weary player takes to sink down, or to come up ag
 const TURN_TIME = 30, VEER = 45; // and a body to turn to another aim, and to another way to run
 const FLOWS = ['ux', 'uz', 'slide_x', 'slide_z', 'ready', 'hop', 'from']; // what goes smoothly from one step of the match to the next
 const STROKES = ['fore', 'back', 'smash'];
-const SETTLE = 110, SWING = 60, LUNGE = 25, RISE = 380; // ms a change of animation takes to look smooth, the last after a save
+const SETTLE = 110, SWING = 90, LUNGE = 25, RISE = 380; // ms a change of animation takes to look smooth, the last after a save
+const FASTEST = 64; // how far a hand gets from the chest in a step of the match, more than in any swing
 
 // The clip inside a player's clip that holds the drawings of a stroke.
 const inner = (clip) => [...clip._children.values()].find((child) => child._sprite);
@@ -32,9 +34,12 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
   const backhand = one_hand ? 'back' : 'back2', strokes = { fore, back: back_look ?? backhand };
   let swoosh = null;
   let label = null, from = null, since = 0, shown = null;
+  let began = 1; // the frame at that time
   let aim = 0, aimed = 0, cut = 0, tired = 0;
   let heading = null, outward = null; // where a run goes, and whether a smash or a serve swings to the racket's side
   const memory = {}; // of where the racket was, for src/figure/hero.js
+  let tossed = null; // the last frame of a toss clip that was still going, and when
+  let hand = null; // where the racket's hand is from the chest
   let last = null, before = null; // the motion of this step and of the one before
 
   // What the clip shows now, or what it showed at a step that was filmed.
@@ -57,10 +62,11 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
     return strokes[side];
   }
 
-  function pose({ plain, frame, motion }, now) {
-    const { mood, weary = 0 } = clip.act ?? {}, save = motion?.dive ? 'dive' : own_save; // everybody dives for a ball that passes them
+  function pose({ plain, frame, motion }, now, act) {
+    const { mood, weary = 0 } = act ?? {}, save = motion?.dive ? 'dive' : own_save; // everybody dives for a ball that passes them
     const next = mood && ['wait', 'win', 'lose'].includes(plain) ? mood : plain;
-    if (next !== label) [label, from, since] = [next, shown, now];
+    if (next !== label) [label, from, since, began, tossed] = [next, shown, now, frame, null];
+    if (label === 'toss' && frame < 8) tossed = [frame, now];
     const stroke = STROKES.includes(label), name = stroke ? stroke_name(motion) : label;
     // The body turns over to a new aim, and to or from a cut under the ball, as when the arrow changes in the middle of a swing.
     const turned = since === now ? 1 : 1 - Math.exp(-Math.max(0, now - aimed) / TURN_TIME);
@@ -74,26 +80,40 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
       heading = to - Math.atan2(Math.sin(off), Math.cos(off)) * Math.exp(-passed / VEER);
     }
     const out = is_overhead(name) ? (motion?.aim ?? 0) > 0.04 : null;
-    if (outward !== null && out !== null && out !== outward) [from, since] = [shown, now];
+    if (outward !== null && out !== null && out !== outward) [from, since, began] = [shown, now, frame];
     outward = out;
     const drawn = (name, frame) => {
       const plain = is_overhead(name) ? overhead(frame, out ? Math.max(aim, 0.05) : Math.min(aim, 0.04), name) : straight(pose_at(name, frame, now / STEP, heading), name, frame, aim, motion?.met ? motion.x : undefined);
-      return motion && stroke ? follow(motion.met ? meet(plain, name, frame, { ...motion, save }) : plain, frame, aim, motion.from) : plain;
+      return motion && stroke ? follow(motion.met ? meet(plain, name, frame, { ...motion, save }) : plain, frame, aim, motion.from, is_overhead(name)) : plain;
     };
     const at = (frame) => (cut < 0.01 ? drawn(name, frame) : cut > 0.99 ? drawn(`${label}_cut`, frame) : blend(drawn(name, frame), drawn(`${label}_cut`, frame), cut));
     const lunge = stroke && !is_overhead(name) && save && motion?.met && how_far(motion) > 0.5; // a save, whose swing is all in its first frames
     // A celebration goes by its own time, and so does a toss once its clip has ended, as the ball is still in the air.
-    // That clip stops a step before it is drawn there.
+    // It goes on from the frame it was drawn at, as the match stops that clip a step early and a replay does not.
     const own = 1 + (now - since) / STEP;
-    let target = at(label in CHEERS ? own : label === 'toss' && frame >= 8 ? Math.max(7, own - 1) : frame);
-    swoosh = motion && stroke && frame > 2.4 && frame < 9 ? Array.from({ length: 13 }, (_, i) => strings(at(Math.max(lunge ? 1 : 1.6, frame - 2.6 * (1 - i / 12))))) : null;
+    let target = at(label in CHEERS ? own : label === 'toss' && frame >= 8 ? Math.max(7, tossed ? tossed[0] + (now - tossed[1]) / STEP : 7 + own) : frame);
+    // Overhead it starts late, as until then the racket still comes from where it waited.
+    swoosh = motion && stroke && frame > 2.4 && frame < 9 ? Array.from({ length: 13 }, (_, i) => strings(at(Math.max(is_overhead(name) ? 2.6 : lunge ? 1 : 1.6, frame - 2.6 * (1 - i / 12))))) : null;
     if (motion && (plain === 'left' || plain === 'right' || label === 'wait')) target = follow(prepare(target, motion.ready, backhand, motion.over, motion.volley), 1, 0, motion.from * (1 - 0.6 * (target.stride ?? 0)));
     if (motion && label === 'wait') target = settle(target, motion);
     if (motion && (plain === 'left' || plain === 'right')) target = drive(target, motion);
-    const done = (now - since) / (lunge ? LUNGE : stroke ? SWING : from?.saved > 0.2 ? RISE : SETTLE);
+    const by_time = (now - since) / (lunge ? LUNGE : stroke ? SWING : from?.saved > 0.2 ? RISE : SETTLE);
+    // A replay starts a swing a step later than the match, and there too the racket must be at the ball by the hit, at frame 3.
+    const done = Math.max(by_time, stroke && began < 3 ? (frame - began) / (3 - began) : 0);
     // The racket goes the short way round, also after a swing through a whole circle.
     if (from) from.turn += 2 * Math.PI * Math.round((target.turn - from.turn) / (2 * Math.PI));
-    shown = from && done < 1 ? blend(from, target, done) : target;
+    if (from && done < 1) {
+      shown = blend(from, target, done);
+      // Into a swing the hand goes round the front of the body and not through it, as when the ball comes on the other side than expected.
+      const aside = (target.r[0] - target.chest[0]) * (name.startsWith('back') ? -1 : 1), over = stroke && !is_overhead(name) ? clamp(aside / 10, 0, 1) : 0;
+      if (over) {
+        const [a, b] = [from, target].map(({ r, chest }) => plus(plus(r, chest, -1), shown.chest)), round = round_front(a, b, shown.chest, done);
+        shown.r = shown.r.map((v, i) => mix(v, round[i], over));
+      }
+    } else shown = target;
+    const reach = plus(shown.r, shown.chest, -1), gap = hand ? plus(reach, hand, -1) : [0, 0, 0], quick = Math.min(1, (FASTEST * passed) / STEP / (length(gap) || 1));
+    hand = hand ? plus(hand, gap, quick) : reach;
+    if (quick < 1) shown = { ...shown, r: plus(hand, shown.chest) };
     const held = { ...shown, effort: STROKES.includes(label) && frame < 7, swings: stroke || label === 'toss' };
     tired += ((label === 'wait' || label === 'serve' ? weary : 0) - tired) * (1 - Math.exp(-passed / TIRED));
     if (tired > 0.01) {
@@ -125,13 +145,9 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
   }
 
   let gaze = 0, looked = 0;
-  // Turns the head to the ball.
-  function watch(pose, left, turned, now) {
-    let to = 0;
-    if (ball?._visible && !clip.act?.mood) {
-      const angle = Math.atan2(ball._x - clip._x, (ball._y - clip._y) * 2) - turned;
-      to = gaze_at(angle, pose, left, label);
-    }
+  // Turns the head to the ball, which is at an angle, or null if there is nothing to look at.
+  function watch(pose, left, angle, now) {
+    const to = angle === null ? 0 : gaze_at(angle, pose, left, label);
     gaze += (to - gaze) * (1 - Math.exp(-Math.min(200, now - looked) / LOOK_TIME));
     looked = now;
     return gaze;
@@ -155,18 +171,19 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
 
   return {
     moment: () => live(1),
-    // For the TV camera, which draws the figure in its own way: the player as at a filmed moment.
-    filmed(moment) {
-      const now = performance.now();
-      return { pose: pose(moment, now), swoosh, kit: { ...kit, left: clip.hand < 0 } };
+    // For the TV camera, which draws the figure in its own way: the player as at a filmed moment. now is the film's own time in ms, so that
+    // a slow or a stopped film is slow or stopped in everything, and angle is where the ball is, or null.
+    filmed(moment, now, angle = null) {
+      const held = pose(moment, now), left = clip.hand < 0;
+      return { pose: { ...held, memory, gaze: watch(held, left, angle, now) }, swoosh, kit: { ...kit, left } };
     },
     // How to draw it now, for paint_sheet of src/figure/hero.js. placed tells where it was drawn.
     plan(world, way) {
       const [a, , , d, x, y] = world, size = (Math.abs(d) * CLIP_TALL) / 100;
       const now = performance.now();
-      const held = pose(live(way), now), { spin = 0 } = held;
+      const held = pose(live(way), now, clip.act), { spin = 0 } = held;
       held.memory = memory;
-      held.gaze = label === 'win' || label === 'lose' ? 0 : watch(held, a < 0, back ? Math.PI : 0, now);
+      held.gaze = label === 'win' || label === 'lose' ? 0 : watch(held, a < 0, ball?._visible && !clip.act?.mood ? Math.atan2(ball._x - clip._x, (ball._y - clip._y) * 2) - (back ? Math.PI : 0) : null, now);
       // A clip that is mirrored shows a left-hander, seen from the front or from behind.
       return {
         m: { a: Math.abs(a / d), d: 1, e: x, f: y + FOOT * d },

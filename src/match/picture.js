@@ -30,7 +30,8 @@ export function create_picture(t, app, { players: who, court, weather, city }, p
   // The sun sinks with every game, unless clouds or the night hide it.
   const sun = () => (effects && !night && !climate.dull ? Math.min(5, t.gpoint[0] + t.gpoint[1]) : 0);
   const players = [t.mcPlayer0, t.mcPlayer1];
-  const figures = players.map((mc, i) => create_figure(mc, who[i], { back: i === 0, ground: turf_of(court)[0], light: climate.light, ball: effects ? mcBall : null }));
+  const make_figures = () => players.map((mc, i) => create_figure(mc, who[i], { back: i === 0, ground: turf_of(court)[0], light: climate.light, ball: effects ? mcBall : null }));
+  const figures = make_figures();
   const cast = create_cast(players, figures);
 
   const signs = signs_of(court);
@@ -38,7 +39,7 @@ export function create_picture(t, app, { players: who, court, weather, city }, p
   const board = create_scoreboard(t, settings);
   const reasons = create_reasons(t);
   const sky = weather && create_sky(weather, effects);
-  const tv = effects ? create_tv(t, who, figures, () => create_camera({ court, signs, climate, fans: stadium.fans, fan_sheet: stadium.fan_sheet, paint_turf: (own, world) => paint_ground(own, world, bare) })) : NO_TV;
+  const tv = effects ? create_tv(t, who, figures, make_figures, () => create_camera({ court, signs, climate, fans: stadium.fans, fan_sheet: stadium.fan_sheet, paint_turf: (own, world) => paint_ground(own, world, bare) })) : NO_TV;
   const extras = effects ? create_effects(t, court, played, cast, { night, dull: climate.dull, high: climate.high, mirror: cover === 'wet' && court.surface === 'hard', sun }) : null;
   const spectacle = create_spectacle(t, app);
   const marks = effects ? create_marks(t, court) : null;

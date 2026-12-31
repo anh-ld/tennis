@@ -213,8 +213,8 @@ export function create_camera({ court, signs, climate = {}, fans, fan_sheet, pai
 
   const stand_visible = ({ corners }, { from, ahead }) => corners.some((p) => dot(sub(p, from), ahead) >= NEAR);
 
-  // now: { ball: { x, y, h, seen, trail }, players, mark, cheer, time, sharp }. cheer is { whom, much, time }: whose fans jump, how high from 0 to 1, and their own time. mark is where a ball came down: { x, y }, and sharp is for a picture that is looked at closely
-  function draw(ctx, where, { ball, players, mark, cheer = CALM, time, sharp }) {
+  // now: { ball: { x, y, h, seen, trail }, players, mark, cheer, sharp }. A player's time counts the steps that its figure has lived. cheer is { whom, much, time }: whose fans jump, how high from 0 to 1, and their own time. mark is where a ball came down: { x, y }, and sharp is for a picture that is looked at closely
+  function draw(ctx, where, { ball, players, mark, cheer = CALM, sharp }) {
     const { width, height } = ctx.canvas;
     const view = lens(where, width, height);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -239,7 +239,7 @@ export function create_camera({ court, signs, climate = {}, fans, fan_sheet, pai
     if (ball.seen) shade(ctx, view, ball.x, ball.y, 5, 0.4);
     const batch = [], staged = [];
     for (const player of players) {
-      const { x, y, near, kit, pose } = player;
+      const { x, y, near, kit, pose, time } = player;
       const spot = view.at([x, 0, y]);
       if (!spot) continue;
       const [dx, dy] = [view.from[0] - x, view.from[2] - y], far = Math.hypot(dx, dy);

@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { paint_hero } from '../src/figure/hero.js';
 import { bot_match } from '../src/match/bot.js';
+import { create_figure } from '../src/match/figures.js';
+import { create_tv } from '../src/match/tv.js';
 import { COURTS } from '../src/courts.js';
 import { new_cup } from '../src/cup.js';
 import { create_game } from '../src/game.js';
@@ -72,6 +74,78 @@ test('a replay left to finish shows the charts', () => {
   wait(true);
   assert.equal(root.mcPlayer0._visible, true, 'the replay ends');
   assert.ok(charts());
+});
+
+test('a replay moves by its own time: slowly, not at all while it is paused, and the same after a jump', (t) => {
+  let now = 0, shot = null;
+  t.mock.method(performance, 'now', () => now);
+  const court = COURTS.clay, random = seeded(3), players = ROSTER.slice(0, 2).map((p) => ({ ...p, skills: p.sets[court.surface] }));
+  const { movie: { root }, step } = bot_match(game, { players, court, opponent: 'normal' }, { random, slowness: 8, app: { random } });
+  const make = () => [root.mcPlayer0, root.mcPlayer1].map((mc, i) => create_figure(mc, players[i], { back: i === 0 }));
+  const tv = create_tv(root, players, make(), make, () => (ctx, where, seen) => { shot = seen.players; });
+  while (!(root.play_winner >= 0)) { tv.before_step(); step(); }
+  tv.point();
+  while (root.play_result) { tv.before_step(); step(); }
+  tv.new_point();
+  tv.replay_last();
+  const joints = () => shot.map(({ pose }) => ['hip', 'chest', 'r', 'l', 'fr', 'fl'].map((joint) => pose[joint]));
+  const apart = (a, b) => Math.max(...a.flatMap((it, i) => it.map((joint, j) => Math.hypot(...joint.map((v, n) => v - (b[i][j][n] ?? 0))))));
+  const show = () => { now += 1000 / 30; tv.before_step(); tv.paint(page, [1, 0, 0, 1, 0, 0], 1); return joints(); };
+  show();
+  const { viewer } = tv, seen = new Map();
+  while (viewer.now().speed !== 0.25) viewer.change_speed();
+  for (let last = show(); viewer.now().playing;) {
+    const next = show(), { at } = viewer.now();
+    assert.ok(apart(next, last) < 22, `a joint jumps at ${at}`);
+    seen.set(at, last = next);
+  }
+  const { start, end } = viewer.now();
+  for (let at = end - 5; at > start; at -= 7) {
+    viewer.seek(at);
+    const there = show();
+    assert.ok(apart(there, seen.get(at)) < 0.5, `it looks different after a jump to ${at}`);
+    for (let i = 0; i < 15; i++) assert.ok(apart(show(), there) < 1e-6, `it moves while paused at ${at}`);
+  }
+});
+
+test('in a replay the racket is at the ball when the ball turns around', (t) => {
+  let now = 0, seen = null;
+  t.mock.method(performance, 'now', () => now);
+  const court = COURTS.grass, random = seeded(3), players = ROSTER.slice(4, 6).map((p) => ({ ...p, skills: p.sets[court.surface] }));
+  const { movie: { root }, step } = bot_match(game, { players, court, opponent: 'hard' }, { random, slowness: 4, app: { random } });
+  const make = () => [root.mcPlayer0, root.mcPlayer1].map((mc, i) => {
+    const figure = create_figure(mc, players[i], { back: i === 0 });
+    return { ...figure, filmed: (moment, ...rest) => ({ ...figure.filmed(moment, ...rest), moment }) };
+  });
+  const tv = create_tv(root, players, make(), make, () => (ctx, where, shown) => { seen = shown; });
+  const rules = root.onEnterFrame; // as in a match, the film is made in the middle of a step
+  root.onEnterFrame = () => { tv.before_step(); rules(); tv.step(); };
+  while (!(root.play_winner >= 0)) step();
+  tv.point();
+  while (root.play_result) step();
+  root.onEnterFrame = rules;
+  tv.new_point();
+  tv.replay_last();
+  const show = () => { now += 1000 / 30; tv.before_step(); tv.paint(page, [1, 0, 0, 1, 0, 0], 1); return seen; };
+  show();
+  const { start, end, playing } = tv.viewer.now(), film = [];
+  if (playing) tv.viewer.toggle();
+  for (let at = start; at <= end; at++) {
+    tv.viewer.seek(at);
+    const { ball, players } = show();
+    film.push({ y: ball.y, players });
+  }
+  let hits = 0;
+  for (let i = 1; i < film.length - 1; i++) {
+    if ((film[i].y - film[i - 1].y) * (film[i + 1].y - film[i].y) >= 0) continue;
+    const { pose: { r, turn, tip }, moment: { plain, frame, motion } } = film[i].players[film[i].y > 0 ? 0 : 1];
+    if (!motion?.met || motion.serve || plain === 'smash') continue;
+    const long = 39.6 / Math.hypot(1, tip), off = Math.hypot(r[0] + long * Math.sin(turn) - motion.x, long * Math.cos(turn) - r[1] - motion.h);
+    assert.equal(frame, 3, `the swing and the ball are apart at ${i}`);
+    assert.ok(off < 5, `the racket is ${off} from the ball at ${i}`);
+    hits++;
+  }
+  assert.ok(hits > 0, 'somebody hit it');
 });
 
 test('what stands still in a match is painted once, and its picture is given back at the end', () => {

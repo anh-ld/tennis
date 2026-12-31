@@ -1,15 +1,15 @@
 // What a player's figure needs in order to move like one: which way they run, where the ball will be met, and how early to turn
 // for it. It reads the match once a step, and nothing in the match reads it. All of it is numbers, so that the replay
 // (src/match/tv.js) can keep it and play it slowly. x grows towards the racket's side and z the way they face, as in src/figure/poses.js.
+import { AIM } from '../figure/poses.js'; // how much further than the ball the body turns
 import { clamp } from '../util.js';
 import { flight, SMASH, stroke_at, SWING } from './physics.js';
 import { TALL } from './stage.js';
 import { PS_STROKE, PS_TOSS, PS_WAIT } from './states.js';
 
 const UNIT = 100 / TALL; // sizes of src/figure/hero.js in a court unit
-const OVERHEAD = 100; // a smash whose ball has come down lower than this is swung like a forehand
+const OVERHEAD = 125; // a smash whose ball has come down lower than this is swung like a forehand
 const EARLY = 13, READY = 5; // steps before the ball comes at which the racket starts to go back, and at which it is there
-const AIM = 1.6; // how much further than the ball the body turns
 const AT_NET = 250; // nearer than this a ball out of the air is punched, not swung at
 const CUTS = 0.8, SLOW = 15, SHORT = 170; // a shot that bounces this low is a slice, and one this slow that lands this near the net is a drop shot
 const HOP = 7, SINK = 6; // steps of the hop as the opponent hits, and of the landing

@@ -88,7 +88,10 @@ void main() {
     vec3 to = ball[i].xyz - world;
     float r = ball[i].w, far = length(to), ahead = dot(to, SUN);
     sky *= 1. - .85 * clamp(dot(N, to / far), 0., 1.) * min(1., r * r / (far * far));
-    if (ahead > r * .35) sun *= mix(.28, 1., smoothstep(r * .72, r * 1.18, sqrt(max(0., far * far - ahead * ahead))));
+    bool hand = r < 4.; // its shadow is faint and soft, as a small dark spot looks like a stain
+    // It comes in slowly with the distance, as one that starts at once draws a line across the clothes.
+    float dark = (hand ? .2 : .72) * smoothstep(0., r, ahead);
+    if (ahead > 0.) sun *= 1. - dark * (1. - smoothstep(r * (hand ? .1 : .72), r * (hand ? 1.7 : 1.18), sqrt(max(0., far * far - ahead * ahead))));
   }
   float lit = smoothstep(-.18, 1., dot(N, SUN)) * sun;
   if (head > 0.) lit = mix(lit, smoothstep(-1.1, .8, dot(N, SUN)), .75); // faces are lit softly, so that they stay clean
@@ -151,6 +154,8 @@ function make_meshes(detail) {
     bead: ball(Math.max(4, 2 * Math.round(3 * detail)), Math.max(8, 2 * Math.round(6 * detail))),
     tube: turned([[0, 0], [0.9, 0], [1, 0.03], [1, 0.5], [1, 0.97], [0.9, 1], [0, 1]], r28),
     sleeve: turned([[0, 0.02], [0.9, 0], [1.02, 0.02], [1, 0.08], [0.98, 0.4], [0.92, 0.7], [0.7, 0.93], [0, 1.02]], r28),
+    // From a knee or an elbow to the ankle or the wrist, in one piece.
+    calf: turned([[0.86, 0], [0.87, 0.06], [0.93, 0.16], [0.985, 0.27], [1, 0.36], [0.97, 0.47], [0.88, 0.62], [0.75, 0.78], [0.64, 0.92], [0.6, 1]], r28),
     shirt: turned([[0, 0], [0.86, 0], [0.9, 0.02], [0.86, 0.12], [0.79, 0.3], [0.83, 0.5], [0.96, 0.68], [1, 0.8], [0.92, 0.9], [0.7, 0.97], [0.4, 1.02], [0, 1.03]], r28),
     bodice: turned([[0, 0], [0.7, 0], [0.7, 0.08], [0.72, 0.2], [0.84, 0.42], [0.96, 0.6], [0.95, 0.74], [0.82, 0.88], [0.6, 0.97], [0.36, 1.0], [0, 1.01]], r28),
     skirt: turned([[0.9, 0.03], [1, 0], [1.0, 0.04], [0.95, 0.25], [0.87, 0.5], [0.74, 0.75], [0.58, 0.95], [0.54, 1.02], [0, 1.03]], r28, 14),

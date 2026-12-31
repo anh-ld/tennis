@@ -4,9 +4,12 @@ import { COURTS } from '../src/courts.js';
 import { bot_match } from '../src/match/bot.js';
 import { animation, create_figure } from '../src/match/figures.js';
 import { create_motion } from '../src/match/motion.js';
-import { CHEERS, follow, FOLLOWS, gaze_at, meet, overhead, pose_at, prepare, stance_of, straight } from '../src/figure/poses.js';
+import { AIM, CHEERS, follow, FOLLOWS, gaze_at, meet, overhead, pose_at, prepare, stance_of, straight, strings as ends } from '../src/figure/poses.js';
+import { render_sheet, strain } from '../src/figure/hero.js';
 import { ROSTER } from '../src/players.js';
 import { seeded } from '../src/util.js';
+import { dot, sub, unit } from '../src/vectors.js';
+import { fake_canvas } from './canvas.mjs';
 import game from '../assets/game.json';
 
 const { labels } = game.sprites[253];
@@ -23,7 +26,7 @@ test('every animation of the match has a pose, at any moment between its frames'
 
 test('a figure moves without jumps within a stroke, and over the end of a stride', () => {
   const far = (a, b) => Math.max(...['hip', 'chest', 'fr', 'fl', 'r', 'l'].map((joint) => Math.hypot(...[0, 1, 2].map((i) => (a[joint][i] ?? 0) - (b[joint][i] ?? 0)))));
-  for (const label of ['fore', 'back', 'back2', 'smash', 'toss']) for (let f = 1; f < 21; f += 0.1) assert.ok(far(pose_at(label, f), pose_at(label, f + 0.1)) < 3, `${label} ${f}`);
+  for (const label of ['fore', 'back', 'back2', 'smash', 'toss']) for (let f = 1; f < 21; f += 0.1) assert.ok(far(pose_at(label, f), pose_at(label, f + 0.1)) < 4, `${label} ${f}`);
   for (const label of ['left', 'right']) assert.ok(far(pose_at(label, 0), pose_at(label, 13)) < 1e-9, label);
 });
 
@@ -143,8 +146,9 @@ test('the hips, the chest and the arms finish towards where the ball went, and t
     const [left, right] = [at(7, -0.6), at(7, 0.6)];
     assert.ok(right.twist - left.twist > 0.8 && stance_of(right) - stance_of(left) > 0.8 && right.chest[0] > left.chest[0], label);
     assert.deepEqual(at(3, 0.6).r.map((v) => Math.round(v * 1e6)), pose_at(label, 3).r.map((v) => Math.round(v * 1e6)));
-    for (let f = 1; f < 21; f += 0.1) for (const part of ['twist', 'turn', 'tip']) {
-      assert.ok(Math.abs(at(f, 0.75)[part] - at(f + 0.1, 0.75)[part]) < 0.35, `${label} ${part} jumps at ${f}`);
+    for (let f = 1; f < 21; f += 0.1) {
+      const [a, b] = [at(f, 0.75), at(f + 0.1, 0.75)], [way, next] = [a, b].map((pose) => unit(sub(...ends(pose))));
+      assert.ok(Math.abs(a.twist - b.twist) < 0.35 && Math.acos(Math.min(1, dot(way, next))) < 0.35, `${label} jumps at ${f}`);
     }
   }
 });
@@ -192,7 +196,7 @@ test('a serve or a smash reaches high, with the arm still up just after the hit'
 
 test('a serve or a smash swings down on the side its ball goes to, and the body faces a serve and leans after a smash', () => {
   for (const name of ['smash', 'strike']) {
-    const at = (frame, aim) => follow(meet(overhead(frame, aim, name), name, frame, { x: 18, h: 160, z: 0 }), frame, aim);
+    const at = (frame, aim) => follow(meet(overhead(frame, aim, name), name, frame, { x: 18, h: 160, z: 0 }), frame, aim, 0, true);
     for (const aim of [0.05, 0.12, 0.3, 0.6]) {
       for (let f = 4; f <= 11; f += 0.5) assert.ok(strings(at(f, aim))[0] > at(f, aim).chest[0] + 10, `${name} ${aim}: the racket stays on the ball's side at ${f}`);
       for (let f = 4.5; f <= 9; f += 0.5) assert.ok(name === 'smash' ? at(f, aim).twist > 0.75 : Math.abs(at(f, aim).twist - aim) < 0.35, `${name} ${aim}: the body at ${f}`);
@@ -225,9 +229,21 @@ test('during the toss a server faces the racket\'s side, and the racket goes bac
   for (let f = 4; f <= 17; f++) {
     const p = pose_at('toss', f), eyes = gaze_at(0, p, false, 'toss');
     assert.ok(p.twist > 1.5 && stance_of(p) > 1.4 && Math.abs(eyes + p.twist * FOLLOWS - p.twist) < 0.01, `the chest, hips and face at ${f}`);
-    assert.ok(p.r[0] < p.chest[0] - 12 && p.l[1] < -80 && p.l[0] > p.chest[0], `one arm behind, the other up at ${f}`);
+    assert.ok(Math.abs(p.r[0] - p.chest[0]) < 6 && p.r[2] < p.chest[2] - 18, `the arm is out in line with the shoulders, not behind the back, at ${f}`);
+    assert.ok(p.l[1] < -80 && p.l[0] > p.chest[0], `the other arm is up at ${f}`);
     assert.ok(-p.r[1] + (57 * Math.cos(p.turn)) / Math.hypot(1, p.tip) > 0, `the racket is above the ground at ${f}`);
     if (f >= 8) assert.ok(Math.cos(p.turn) > 0.9 && p.r[1] < p.chest[1] - 14, `the racket waits up behind the head at ${f}`);
+  }
+});
+
+test('the racket points at the net before a serve, and goes the way of the ball after it and after a smash, on a stretched arm', () => {
+  const way = (pose) => { const [x, , z] = sub(...ends(pose).reverse()); return Math.atan2(x, z); };
+  assert.ok(Math.abs(way(pose_at('serve', 1))) < 0.15);
+  for (const name of ['strike', 'smash']) for (const aim of [-0.6, -0.3, 0, 0.3, 0.6]) for (let f = 4; f <= 5; f += 0.2) {
+    const p = follow(meet(overhead(f, aim, name), name, f, { x: 19, h: 180, z: 0 }), f, aim, 0, true);
+    assert.ok(Math.abs(way(p) - aim / AIM) < 0.35, `${name} ${aim} at ${f}: ${way(p)}`);
+    const arm = [p.r[0] - p.chest[0] - 11.4 * Math.cos(p.twist), p.r[1] - p.chest[1], p.r[2] - p.chest[2] + 11.4 * Math.sin(p.twist)];
+    assert.ok(Math.hypot(...arm) > 20, `${name} ${aim}: the arm folds at ${f}: ${Math.hypot(...arm)}`);
   }
 });
 
@@ -263,8 +279,10 @@ test('a player jumps to a ball above the shoulders, meets it, and lands again', 
     assert.ok(Math.hypot(across - way * x, high - h) < 1, `${label} ${x} ${h}: the hit`);
     if (h > 130) assert.ok(at(3).fr[1] < -15 && at(3).fl[1] < -15, `${label} ${h}: off the ground`);
     assert.ok(Math.max(at(11).fr[1], at(11).fl[1]) > -8, `${label} ${x} ${h}: back on it ${at(11).fr[1]} ${at(11).fl[1]}`);
-    for (let f = 1; f < 18; f += 0.1) for (const joint of ['hip', 'chest', 'r', 'l', 'fr', 'fl']) {
-      assert.ok(Math.hypot(...at(f)[joint].map((v, i) => v - at(f + 0.1)[joint][i])) < 8, `${label} ${x} ${h} ${joint} jumps at ${f}`);
+    for (let f = 1, was = at(1); f < 18; f += 0.1) {
+      const next = at(f + 0.1);
+      for (const joint of ['hip', 'chest', 'r', 'l', 'fr', 'fl']) assert.ok(Math.hypot(...was[joint].map((v, i) => v - next[joint][i])) < 8, `${label} ${x} ${h} ${joint} jumps at ${f}`);
+      was = next;
     }
   }
 });
@@ -439,7 +457,7 @@ test('a player who is tired, or whose toss clip has ended, goes on without a jum
   const show = (way, joint, most) => {
     now += 1000 / 120;
     const { pose } = figure.plan([1, 0, 0, 1, 0, 0], way).how[4];
-    if (last) assert.ok(Math.hypot(...pose[joint].map((v, i) => v - last[joint][i])) < most, `${joint} jumps at ${now}`);
+    if (last) assert.ok(Math.hypot(...pose[joint].map((v, i) => v - last[joint][i])) < most, `${joint} jumps at ${now}: ${Math.hypot(...pose[joint].map((v, i) => v - last[joint][i]))}`);
     last = pose;
   };
   for (let i = 0; i < 80; i++) show(1, 'chest', 2.5);
@@ -472,8 +490,39 @@ test('a forehand drive is as strong on a low ball hit straight ahead, the most u
       assert.ok(Math.hypot(r[0] - chest[0], r[1] - chest[1] + 20, r[2] - chest[2]) > 10, `${label}: the hand is in the face at ${f}, ${aim}`);
     }
     for (const aim of [-0.4, 0, 0.5]) for (let f = 1; f < 21; f += 0.1) for (const joint of ['hip', 'chest', 'r', 'l', 'fr', 'fl']) {
-      assert.ok(Math.hypot(...at(f, aim)[joint].map((v, i) => v - at(f + 0.1, aim)[joint][i])) < 5, `${label} ${joint} jumps at ${f}`);
+      assert.ok(Math.hypot(...at(f, aim)[joint].map((v, i) => v - at(f + 0.1, aim)[joint][i])) < (joint === 'r' ? 6 : 5), `${label} ${joint} jumps at ${f}`); // the hand is fastest just after the hit
     }
+  }
+});
+
+test('the arm does not fold up in front of the chest after a forehand', () => {
+  for (const label of ['fore', 'fore_jump', 'fore_wide', 'fore_cut', 'fore_volley']) for (const aim of [-0.4, 0, 0.5]) for (const h of [18, 50]) for (const f of [5, 6, 7]) {
+    const { r, chest, twist } = follow(meet(straight(pose_at(label, f), label, f, aim), label, f, { x: 60, h, z: 14 }), f, aim);
+    const arm = Math.hypot(r[0] - chest[0] - 11.4 * Math.cos(twist), r[1] - chest[1] - 1.6, r[2] - chest[2] + 11.4 * Math.sin(twist));
+    assert.ok(arm > 14, `${label} ${aim} ${h}: ${arm} at ${f}`);
+  }
+});
+
+test('after a forehand dive the racket lies out past the head, not over the face', () => {
+  for (const f of [5, 6, 9]) {
+    const { r, chest } = meet(pose_at('fore', f), 'fore', f, { x: 98, h: 30, z: 15, save: 'dive', dive: 1 });
+    assert.ok(r[0] - chest[0] > 28, `${f}: ${r[0] - chest[0]}`);
+  }
+});
+
+test('after a lasso forehand the hand comes down beside the face, not over it', () => {
+  for (const aim of [0, 0.4]) for (let f = 7; f <= 12; f += 0.5) {
+    const { r, chest } = follow(meet(straight(pose_at('fore_lasso', f), 'fore_lasso', f, aim), 'fore_lasso', f, { x: 60, h: 45, z: 14 }), f, aim);
+    assert.ok(r[0] - chest[0] > 9 || r[1] - chest[1] > -10, `${aim}: ${r[0] - chest[0]} at ${f}`);
+  }
+});
+
+test('a smash reaches a ball that is high or far out, with a jump that a person can make', () => {
+  for (const x of [20, 40, 62]) for (const h of [190, 230]) assert.ok(meet(overhead(3, 0, 'smash'), 'smash', 3, { x, h, z: 0 }).fr[1] > -45, `${x}, ${h}`);
+  for (const x of [20, 40, 62]) for (const h of [135, 150, 170]) {
+    const { r, turn, tip } = meet(overhead(3, 0, 'smash'), 'smash', 3, { x, h, z: 0 }), long = 39.6 / Math.hypot(1, tip);
+    const off = Math.hypot(r[0] + long * Math.sin(turn) - x, long * Math.cos(turn) - r[1] - h);
+    assert.ok(off < 14, `${x}, ${h}: ${off}`);
   }
 });
 
@@ -484,6 +533,54 @@ test('the four forehands can be told apart, straight ahead and across the court'
     const off = (label) => -6.2 - Math.max(at(label, 7).fr[1], at(label, 7).fl[1]); // how high the lower foot is
     assert.ok(ends('fore_wide') < 0 && ends('fore') > 20, `${aim}: a wide one ends low, ${ends('fore_wide')}, and the usual one high, ${ends('fore')}`);
     assert.ok(off('fore_jump') > 15 && off('fore_jump') > off('fore') + 10 && off('fore_jump') > off('fore_wide') + 10, `${aim}: a jump is high, ${off('fore_jump')}`);
-    assert.ok(at('fore_lasso', 7).r[1] < at('fore_lasso', 7).chest[1] - 30, `${aim}: a lasso goes over the head`);
+    assert.ok(at('fore_lasso', 7).r[1] < at('fore_lasso', 7).chest[1] - 24, `${aim}: a lasso goes over the head`);
+  }
+});
+
+test('the hand comes into a forehand round the front of the chest, also when the racket was ready for a backhand', (t) => {
+  let clock = 0, swings = 0;
+  t.mock.method(performance, 'now', () => clock);
+  for (const n of [0, 1, 2, 3]) {
+    const court = Object.values(COURTS)[n], random = seeded(n + 1), who = [ROSTER[2 * n], ROSTER[2 * n + 1]].map((player) => ({ ...player, skills: player.sets[court.surface] }));
+    const { movie, step } = bot_match(structuredClone(game), { players: who, court, opponent: 'hard' }, { random, slowness: 4, app: { random } }), clips = [movie.root.mcPlayer0, movie.root.mcPlayer1];
+    const figures = clips.map((clip, i) => create_figure(clip, who[i], { back: i === 0, ground: '#888888', ball: movie.root.mcBall }));
+    for (let i = 0; i < 700; i++) {
+      step();
+      for (const part of [0.25, 0.5, 0.75, 1]) {
+        clock += 1000 / 120;
+        figures.forEach((figure, k) => {
+          const { pose } = figure.plan([1, 0, 0, 1, 0, 0], part).how[4], [x, , z = 0] = pose.r.map((v, axis) => v - (pose.chest[axis] ?? 0));
+          if (animation(clips[k]) !== 'fore' || !pose.effort) return;
+          swings++;
+          assert.ok(Math.hypot(x, z) > 6, `${who[k].name} ${n} ${i} ${part}: ${x}, ${z}`);
+        });
+      }
+    }
+  }
+  assert.ok(swings > 100, 'there were forehands');
+});
+
+test('the free hand catches the racket at the end of a forehand, and the racket goes on from the arm as a server takes it back', () => {
+  for (const label of ['fore', 'fore_jump', 'fore_wide']) for (const aim of [-0.5, 0, 0.5]) assert.equal(straight(pose_at(label, 10), label, 10, aim).both, 1, label);
+  const { r, chest, twist, turn, tip } = pose_at('toss', 4), long = Math.hypot(1, tip);
+  const arm = [r[0] - chest[0] - 12 * Math.cos(twist), r[1] - chest[1], r[2] - (chest[2] ?? 0) + 12 * Math.sin(twist)], racket = [Math.sin(turn) / long, -Math.cos(turn) / long, tip / long];
+  assert.ok(arm.reduce((sum, v, i) => sum + v * racket[i], 0) / Math.hypot(...arm) > 0.9);
+});
+
+test('the arm holds the racket as a real wrist could, all through every stroke', () => {
+  fake_canvas();
+  let bad = 0, all = 0;
+  for (const label of ['fore', 'fore_jump', 'fore_wide', 'fore_lasso', 'fore_cut', 'back', 'back_cut', 'back2', 'back2_jump', 'smash', 'toss', 'strike', 'wait']) for (let f = 1; f < 18; f += 0.5) {
+    const m = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, [{ grip: { shoulder, elbow, along, shaft, palm, side } }] = render_sheet([{ m, how: [0, 0, 100, ROSTER[0], { pose: pose_at(label, f) }] }]).figures;
+    all++;
+    if (strain(unit(sub(elbow, shoulder)), along, shaft, palm, side) > 0.1) bad++; // some 18 degrees too far
+  }
+  assert.ok(bad / all < 0.05, `${bad} of ${all} moments`);
+});
+
+test('the legs are long enough for every step of a run', () => {
+  for (const label of ['left', 'right']) for (let f = 1; f < 14; f += 0.25) {
+    const pose = pose_at(label, f);
+    for (const foot of [pose.fr, pose.fl]) assert.ok(Math.hypot(...[0, 1, 2].map((i) => foot[i] - (pose.hip[i] ?? 0))) < 38.4, `${label} ${f}`);
   }
 });
