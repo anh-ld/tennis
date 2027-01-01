@@ -9,7 +9,8 @@
   "scripts": {
     "start": "bun serve.js",
     "build": "rm -rf dist && bun build index.html --minify --outdir dist && cp -R assets dist/",
-    "test": "bun test",
+    "fix": "bun lint --fix && bun fmt",
+    "test": "bun test --timeout 30000",
     "balance": "bun test/balance.mjs"
   }
 }

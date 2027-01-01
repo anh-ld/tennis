@@ -11,7 +11,8 @@ export function create_clock() {
   const tick = (now, pace = 1) => {
     const gap = now - (last ?? now);
     last = now;
-    if (gap > LONGEST_GAP) due = 0; // the tab was hidden: carry on from here
+    if (gap > LONGEST_GAP)
+      due = 0; // the tab was hidden: carry on from here
     else due += gap * pace;
     let steps = 0;
     while (due >= STEP - EARLY) {
@@ -28,7 +29,8 @@ const DENSE = 10; // ms: screens with less than this between pictures are faster
 
 // Returns a function that says whether to draw at this time: every other one on a fast screen, which halves the work.
 export function create_thinner() {
-  let last = -Infinity, skipped = false;
+  let last = -Infinity,
+    skipped = false;
   return (now) => {
     const gap = now - last;
     last = now;
@@ -45,25 +47,25 @@ const HEAVY = 12; // ms to draw one, of the 16.7 there are at 60 a second
 // Tier 2 caps rendering to ~60 Hz (on_cap_60) only if a high-refresh screen still misses budget after Tier 1.
 // The interval is the shortest that was usual so far, as a screen that misses pictures looks like a slower one.
 export function create_adaptive_watch({ on_antialias_off, on_cap_60 }) {
-  let tier = 0, screen = 16.67, draws = [], gaps = [];
+  let tier = 0,
+    screen = 16.67,
+    draws = [],
+    gaps = [];
   return (drawMs, frameDt) => {
     if (tier >= 2) return;
     draws.push(drawMs);
     if (frameDt > 0) gaps.push(frameDt);
     if (draws.length < WATCHED) return;
-    screen = Math.min(screen, gaps.sort((a, b) => a - b)[Math.floor(gaps.length / 4)] ?? screen);
+    screen = Math.min(
+      screen,
+      gaps.sort((a, b) => a - b)[Math.floor(gaps.length / 4)] ?? screen,
+    );
     const budget = Math.min(HEAVY, Math.max(5.5, screen * 0.72));
     const slow = draws.filter((ms) => ms > budget).length > WATCHED / 2;
     [draws, gaps] = [[], []];
     if (!slow) return;
-    if (tier === 0) {
-      tier = 1;
-      on_antialias_off?.();
-    } else if (tier === 1 && screen < 11) {
-      tier = 2;
-      on_cap_60?.();
-    } else {
-      tier = 2;
-    }
+    tier++;
+    if (tier === 1) on_antialias_off();
+    else if (screen < 11) on_cap_60();
   };
 }

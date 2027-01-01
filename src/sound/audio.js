@@ -1,5 +1,5 @@
-import { create_band } from './band.js';
-import { MURMUR } from './ids.js';
+import { create_band } from "./band.js";
+import { MURMUR } from "./ids.js";
 
 // How loud a volume from 0 to 10 is. Squared, because ears hear the steps as more even that way.
 export const loudness = (volume) => (volume / 10) ** 2;
@@ -12,7 +12,9 @@ export function create_audio(sounds, load) {
   async function fetch_sound(id) {
     const { file } = sounds[id];
     try {
-      buffers[id] = await context.decodeAudioData(await (await load(file)).arrayBuffer());
+      buffers[id] = await context.decodeAudioData(
+        await (await load(file)).arrayBuffer(),
+      );
     } catch (error) {
       console.warn(`${file} cannot be played`, error); // the others still can
     }
@@ -43,7 +45,11 @@ export function create_audio(sounds, load) {
     }
     const { length, takes = 1, music: is_music } = sounds[id];
     // A file can hold several takes of a sound in a row. The same one never plays twice running.
-    const take = takes > 1 ? ((last_take[id] ?? 0) + 1 + Math.floor(Math.random() * (takes - 1))) % takes : 0;
+    const take =
+      takes > 1
+        ? ((last_take[id] ?? 0) + 1 + Math.floor(Math.random() * (takes - 1))) %
+          takes
+        : 0;
     last_take[id] = take;
     const skip = sounds[id].skip + take * length;
     const source = context.createBufferSource();
@@ -65,7 +71,11 @@ export function create_audio(sounds, load) {
     source.connect(output);
     // MP3 and M4A add silence at both ends, so game.json says where the sound really starts and how long it is.
     if (loops > 1) {
-      Object.assign(source, { loop: true, loopStart: skip, loopEnd: skip + length });
+      Object.assign(source, {
+        loop: true,
+        loopStart: skip,
+        loopEnd: skip + length,
+      });
       source.start(0, skip);
     } else source.start(0, skip, length);
     const sources = (playing[id] ??= new Set());
@@ -74,7 +84,8 @@ export function create_audio(sounds, load) {
   }
 
   // The fans, who never stop: level is from 0 to 1.
-  let fans = null, now = 0;
+  let fans = null,
+    now = 0;
   function murmur(level) {
     now = level;
     if (!unlocked || !buffers[MURMUR] || (!fans && !now)) return;
@@ -84,7 +95,12 @@ export function create_audio(sounds, load) {
       fans.connect(effects);
       const { skip, length } = sounds[MURMUR];
       const source = context.createBufferSource();
-      Object.assign(source, { buffer: buffers[MURMUR], loop: true, loopStart: skip, loopEnd: skip + length });
+      Object.assign(source, {
+        buffer: buffers[MURMUR],
+        loop: true,
+        loopStart: skip,
+        loopEnd: skip + length,
+      });
       source.connect(fans);
       source.start(0, skip);
     }
@@ -93,14 +109,16 @@ export function create_audio(sounds, load) {
 
   // The music made in code: groove, heart or '' for none and a fanfare over what plays.
   const band = create_band(context, music);
-  let tune = '';
+  let tune = "";
   let muted = false;
   let lastVolumes = { music: 10, sound: 10 };
   function mood(name) {
     tune = name;
     if (unlocked) band.mood(name);
   }
-  function fanfare() { if (unlocked) band.fanfare(); }
+  function fanfare() {
+    if (unlocked) band.fanfare();
+  }
 
   function start_waiting() {
     if (!unlocked) return;
@@ -112,18 +130,20 @@ export function create_audio(sounds, load) {
 
   // Sounds played while the context is still waking up start as soon as it runs.
   function unlock() {
-    if (context.state !== 'running') context.resume();
+    if (context.state !== "running") context.resume();
     if (unlocked) return;
     unlocked = true;
     start_waiting();
     if (tune) mood(tune);
   }
   // Some browsers allow sound without a click.
-  context.onstatechange = () => { if (context.state === 'running') unlock(); };
-  if (context.state === 'running') unlock();
+  context.onstatechange = () => {
+    if (context.state === "running") unlock();
+  };
+  if (context.state === "running") unlock();
 
   // The game stands still in a hidden tab, and so does its sound.
-  document.addEventListener('visibilitychange', () => {
+  document.addEventListener("visibilitychange", () => {
     if (document.hidden) context.suspend();
     else if (unlocked) context.resume();
   });
@@ -144,8 +164,20 @@ export function create_audio(sounds, load) {
   }
 
   // The title's music comes first, for it is needed at once.
-  const ids = Object.keys(sounds), title = ids.find((id) => sounds[id].music);
-  fetch_sound(title).then(() => ids.filter((id) => id !== title).forEach(fetch_sound));
+  const ids = Object.keys(sounds),
+    title = ids.find((id) => sounds[id].music);
+  fetch_sound(title).then(() =>
+    ids.filter((id) => id !== title).forEach(fetch_sound),
+  );
 
-  return { running: () => context.state === 'running', play, murmur, mood, fanfare, unlock, set_volumes, set_muted, is_muted: () => muted };
+  return {
+    running: () => context.state === "running",
+    play,
+    murmur,
+    mood,
+    fanfare,
+    unlock,
+    set_volumes,
+    set_muted,
+  };
 }

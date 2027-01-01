@@ -1,13 +1,13 @@
 # Tennis
 
-3D tennis in your browser — WebGL 2 shaders, up to 120 FPS, 0 deps. **[Play now](https://tennis-2.netlify.app/)**
+3D tennis in your browser, drawn with WebGL 2 shaders at up to 120 FPS, with no dependencies. **[Play now](https://tennis-2.netlify.app/)**
 
 ![One rally across clay, hard, grass and night courts](imgs/hero.webp)
 
 - **16 real players**, each with their own style
-- **Smart rivals** that learn your habits and think a shot ahead
+- **Rivals** that learn your habits and think a shot ahead
 - **4 Grand Slam courts** that each play differently
-- **Live weather**: wind bends the ball, rain slows your feet
+- **Weather**: wind bends the ball, rain slows your feet
 - **TV replays** in slow motion
 
 ![Twelve moments on clay, grass and hard courts, by day, by night and in snow](imgs/moments.webp)

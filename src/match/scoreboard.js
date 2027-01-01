@@ -1,27 +1,49 @@
 // The boards at the top of a match, and the table after a game.
-import { board, cell, choice, dots, DOTS, start, write, YELLOW } from '../ink.js';
-import { points_text } from '../score.js';
+import {
+  board,
+  cell,
+  choice,
+  dots,
+  DOTS,
+  start,
+  write,
+  YELLOW,
+} from "../ink.js";
+import { points_text } from "../score.js";
 
 const FLIP = 8; // steps the score takes to flip over
 
 export function create_scoreboard(t, settings) {
   const { mcStats } = t;
-  let old = null, now = null, since = FLIP;
+  let old = null,
+    now = null,
+    since = FLIP;
 
   function read() {
-    if (!t.score_txt) return null; // the match is over
-    const order = [t.server, t.receiver], of = (list) => order.map((pn) => list[pn]);
-    return { names: of(t.pname), games: of(t.gpoint), points: points_text(...of(t.point)) };
+    if (t.match_winner !== undefined) return null;
+    const order = [t.server, t.receiver],
+      of = (list) => order.map((pn) => list[pn]);
+    return {
+      names: of(t.pname),
+      games: of(t.gpoint),
+      points: points_text(...of(t.point)),
+    };
   }
 
   const turned = (part) => Math.min(1, (since + part - 1) / FLIP);
   return {
-    new_point() { mcStats._visible = false; },
+    new_point() {
+      mcStats._visible = false;
+    },
     game() {
       const { you, them, longest } = t.record;
       [you, them].forEach(({ aces, faults, winners, fastest }, i) => {
         Object.assign(mcStats, {
-          [`name${i}`]: t.pname[i], [`aces${i}`]: aces, [`faults${i}`]: faults, [`winners${i}`]: winners, [`fastest${i}`]: fastest || '-',
+          [`name${i}`]: t.pname[i],
+          [`aces${i}`]: aces,
+          [`faults${i}`]: faults,
+          [`winners${i}`]: winners,
+          [`fastest${i}`]: fastest || "-",
         });
       });
       mcStats.longest = longest;
@@ -35,7 +57,13 @@ export function create_scoreboard(t, settings) {
       [old, now] = [now, next];
     },
     // What the boards show, as a text: they need painting only when it changes.
-    seen: (part) => JSON.stringify([settings.serve_board && [t.record.serve, t.record.rally], turned(part), old, now]),
+    seen: (part) =>
+      JSON.stringify([
+        settings.serve_board && [t.record.serve, t.record.rally],
+        turned(part),
+        old,
+        now,
+      ]),
     paint(ctx, world, part) {
       if (settings.serve_board) serve_strip(ctx, world, t.record);
       const turn = turned(part);
@@ -50,9 +78,12 @@ export function create_scoreboard(t, settings) {
 function score_strip(ctx, world, { names, games, points }, turn) {
   start(ctx, world);
   ctx.font = `18px ${DOTS}`;
-  const wide = (text, most) => Math.min(most, ctx.measureText(text.toUpperCase()).width);
+  const wide = (text, most) =>
+    Math.min(most, ctx.measureText(text.toUpperCase()).width);
   const [left, right] = names.map((name) => wide(name, 92)); // so that it stays clear of the boards on both sides
-  const middle = wide(points, 84), GAME = 18, GAP = 7;
+  const middle = wide(points, 84),
+    GAME = 18,
+    GAP = 7;
   const width = left + right + middle + 2 * GAME + 6 * GAP;
   board(ctx, 316 - width / 2, 10, width + 8, 24);
   cell(ctx, 320 - width / 2, 14, width, 16);
@@ -78,8 +109,8 @@ function serve_strip(ctx, world, { serve, rally }) {
   start(ctx, world);
   board(ctx, 10, 10, 126, 24);
   cell(ctx, 14, 14, 118, 16);
-  dots(ctx, serve || '-', 32, 28, { size: 18, align: 'center' });
-  write(ctx, 'km/h', 51, 25, { size: 8 });
-  write(ctx, 'Rally', 107, 25, { size: 8, align: 'right' });
-  dots(ctx, rally || '-', 120, 28, { size: 18, align: 'center', width: 20 });
+  dots(ctx, serve || "-", 32, 28, { size: 18, align: "center" });
+  write(ctx, "km/h", 51, 25, { size: 8 });
+  write(ctx, "Rally", 107, 25, { size: 8, align: "right" });
+  dots(ctx, rally || "-", 120, 28, { size: 18, align: "center", width: 20 });
 }

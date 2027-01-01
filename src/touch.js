@@ -1,20 +1,18 @@
-// Multi-touch virtual joystick and HIT/SERVE controls for mobile/tablet screens.
-// Keeps touch direction logic pure and unit-testable outside a real browser.
-import { DOWN, LEFT, RIGHT, SPACE, UP } from './keys.js';
+// The joystick and the button for touch screens, which work at the same time.
+import { DOWN, LEFT, RIGHT, SPACE, UP } from "./keys.js";
 
-export const TOUCH_CONFIG = Object.freeze({
-  DEADZONE: 14,
-  MAX_RADIUS: 44,
-  AXIS_RATIO: 0.42, // fraction of dominant vector needed to trigger diagonal direction
-});
+const DEADZONE = 14,
+  MAX_RADIUS = 44, // how far the knob goes from the middle of the stick, by their sizes in index.html
+  AXIS_RATIO = 0.42; // how much of the longer side the shorter one needs to count as well
 
 // Converts joystick displacement (dx, dy) from center into active directional key codes.
-export function joystick_directions(dx, dy, deadzone = TOUCH_CONFIG.DEADZONE) {
+export function joystick_directions(dx, dy) {
   const dist = Math.hypot(dx, dy);
   const dirs = new Set();
-  if (dist < deadzone) return dirs;
-  const ax = Math.abs(dx), ay = Math.abs(dy);
-  const limit = Math.max(ax, ay) * TOUCH_CONFIG.AXIS_RATIO;
+  if (dist < DEADZONE) return dirs;
+  const ax = Math.abs(dx),
+    ay = Math.abs(dy);
+  const limit = Math.max(ax, ay) * AXIS_RATIO;
   if (ax >= limit) dirs.add(dx < 0 ? LEFT : RIGHT);
   if (ay >= limit) dirs.add(dy < 0 ? UP : DOWN);
   return dirs;
@@ -22,20 +20,19 @@ export function joystick_directions(dx, dy, deadzone = TOUCH_CONFIG.DEADZONE) {
 
 // Whether a finger is the main pointer. A laptop with a touch screen gets the controls at its first touch instead, through enable().
 export function detect_touch_device(env = globalThis) {
-  return Boolean(env.matchMedia?.('(pointer: coarse)')?.matches);
+  return Boolean(env.matchMedia?.("(pointer: coarse)")?.matches);
 }
 
-export function create_touch_controls({ container, stick, knob, action, onPress, onRelease, isReady = () => false, getActionLabel = () => 'HIT' }) {
-  if (!container || !stick || !knob || !action) {
-    return {
-      active: () => false,
-      enable() {},
-      sync() {},
-      releaseAll() {},
-      dispose() {},
-    };
-  }
-
+export function create_touch_controls({
+  container,
+  stick,
+  knob,
+  action,
+  onPress,
+  onRelease,
+  isReady,
+  getActionLabel,
+}) {
   let enabled = detect_touch_device();
   let stickId = null;
   let actionId = null;
@@ -72,7 +69,7 @@ export function create_touch_controls({ container, stick, knob, action, onPress,
     actionId = null;
     if (actionDown) {
       actionDown = false;
-      action.classList?.remove?.('pressed');
+      action.classList.remove("pressed");
       onRelease(SPACE);
     }
   }
@@ -89,7 +86,7 @@ export function create_touch_controls({ container, stick, knob, action, onPress,
     const rawX = event.clientX - cx;
     const rawY = event.clientY - cy;
     const dist = Math.hypot(rawX, rawY);
-    const scale = dist > TOUCH_CONFIG.MAX_RADIUS ? TOUCH_CONFIG.MAX_RADIUS / dist : 1;
+    const scale = dist > MAX_RADIUS ? MAX_RADIUS / dist : 1;
     setKnob(rawX * scale, rawY * scale);
     applyDirs(joystick_directions(rawX, rawY));
   }
@@ -120,7 +117,7 @@ export function create_touch_controls({ container, stick, knob, action, onPress,
     actionId = event.pointerId;
     action.setPointerCapture?.(event.pointerId);
     actionDown = true;
-    action.classList?.add?.('pressed');
+    action.classList.add("pressed");
     onPress(SPACE);
   };
   const onActionUp = (event) => {
@@ -129,20 +126,20 @@ export function create_touch_controls({ container, stick, knob, action, onPress,
     releaseAction();
   };
 
-  stick.addEventListener('pointerdown', onStickDown);
-  stick.addEventListener('pointermove', onStickMove);
-  stick.addEventListener('pointerup', onStickUp);
-  stick.addEventListener('pointercancel', onStickUp);
-  action.addEventListener('pointerdown', onActionDown);
-  action.addEventListener('pointerup', onActionUp);
-  action.addEventListener('pointercancel', onActionUp);
+  stick.addEventListener("pointerdown", onStickDown);
+  stick.addEventListener("pointermove", onStickMove);
+  stick.addEventListener("pointerup", onStickUp);
+  stick.addEventListener("pointercancel", onStickUp);
+  action.addEventListener("pointerdown", onActionDown);
+  action.addEventListener("pointerup", onActionUp);
+  action.addEventListener("pointercancel", onActionUp);
 
   function enable() {
     enabled = true;
   }
 
   function sync(show) {
-    const nextVisible = Boolean(enabled && show);
+    const nextVisible = enabled && show;
     if (nextVisible !== visible) {
       visible = nextVisible;
       container.hidden = !visible;
@@ -151,19 +148,8 @@ export function create_touch_controls({ container, stick, knob, action, onPress,
     if (visible) {
       const label = getActionLabel();
       if (action.textContent !== label) action.textContent = label;
-      action.classList?.toggle?.('ready', Boolean(isReady()));
+      action.classList.toggle("ready", isReady());
     }
-  }
-
-  function dispose() {
-    releaseAll();
-    stick.removeEventListener('pointerdown', onStickDown);
-    stick.removeEventListener('pointermove', onStickMove);
-    stick.removeEventListener('pointerup', onStickUp);
-    stick.removeEventListener('pointercancel', onStickUp);
-    action.removeEventListener('pointerdown', onActionDown);
-    action.removeEventListener('pointerup', onActionUp);
-    action.removeEventListener('pointercancel', onActionUp);
   }
 
   return {
@@ -171,6 +157,5 @@ export function create_touch_controls({ container, stick, knob, action, onPress,
     enable,
     sync,
     releaseAll,
-    dispose,
   };
 }

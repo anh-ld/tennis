@@ -1,21 +1,30 @@
-import { create_app } from '../app.js';
-import { DOWN, LEFT, RIGHT, SPACE, UP } from '../keys.js';
-import { Movie } from '../movie.js';
-import { pick } from '../util.js';
-import { MATCH, match_scripts } from './match.js';
-import { can_hit, COURT_H, COURT_W, flight, SERVE_H, SWING } from './physics.js';
-import { PS_SERVE, PS_STROKE, PS_TOSS } from './states.js';
+import { create_app } from "../app.js";
+import { DOWN, LEFT, RIGHT, SPACE, UP } from "../keys.js";
+import { Movie } from "../movie.js";
+import { pick } from "../util.js";
+import { MATCH, match_scripts } from "./match.js";
+import {
+  can_hit,
+  COURT_H,
+  COURT_W,
+  flight,
+  SERVE_FROM,
+  SERVE_H,
+  SWING,
+} from "./physics.js";
+import { PS_SERVE, PS_STROKE, PS_TOSS } from "./states.js";
 
 // Runs to where the ball will be, taps Space when it can reach, and aims away from the opponent. Call the result once a step.
 // t is the match's clip. key(code, down) presses and lets go. slowness is how many steps it waits before it runs to a new shot, on average.
 export function create_bot(t, court, random, key, slowness) {
-  let waited = 0, reaction;
+  let waited = 0,
+    reaction;
   let serve_keys = [];
   const held = new Set();
   const hold = (...codes) => {
     for (const code of [LEFT, UP, RIGHT, DOWN]) {
       if (codes.includes(code) === held.has(code)) continue;
-      held[codes.includes(code) ? 'add' : 'delete'](code);
+      held[codes.includes(code) ? "add" : "delete"](code);
       key(code, codes.includes(code));
     }
   };
@@ -28,7 +37,7 @@ export function create_bot(t, court, random, key, slowness) {
     if (me.stat === PS_TOSS) {
       if (me.cnt === 1) serve_keys = pick([[LEFT], [RIGHT], []], random);
       hold(...serve_keys);
-      if (me.cnt === 8) tap();
+      if (me.cnt === SERVE_FROM) tap();
       return;
     }
     if (me.stat === PS_STROKE) return hold(away);
@@ -40,14 +49,21 @@ export function create_bot(t, court, random, key, slowness) {
       if (waited <= reaction) return hold();
       const path = flight(ball, court, 60);
       const first = path.find((p) => p.bounce);
-      const out = first && (Math.abs(first.vx) > COURT_W || first.vy > (t.rally_cnt === 1 ? SERVE_H : COURT_H));
+      const out =
+        first &&
+        (Math.abs(first.vx) > COURT_W ||
+          first.vy > (t.rally_cnt === 1 ? SERVE_H : COURT_H));
       if (!out && path[SWING]?.bound === 1 && can_hit(me, ball, path)) tap();
       // The first place after the bounce that can be reached in time, or else the last one.
       for (let k = SWING; k < path.length; k++) {
         const p = path[k];
         if (p.bound !== 1 || p.vh > 110) continue;
         goal = { x: p.vx - me.hand * 20, y: Math.min(420, Math.max(40, p.vy)) };
-        if (Math.max(Math.abs(goal.x - me.vx), Math.abs(goal.y - me.vy)) <= me.footwork * (k - 2)) break;
+        if (
+          Math.max(Math.abs(goal.x - me.vx), Math.abs(goal.y - me.vy)) <=
+          me.footwork * (k - 2)
+        )
+          break;
       }
     }
     const near = me.footwork / 2;
@@ -63,7 +79,23 @@ export function create_bot(t, court, random, key, slowness) {
 // A match on its own, with the bot on the near side. Call step once a step.
 // random is the bot's own, fixture is as in src/match/match.js, and app is what create_app takes.
 export function bot_match(game, fixture, { random, slowness, app }) {
-  const movie = new Movie(game, MATCH, { scripts: match_scripts(() => ({ on_end() {}, ...fixture })), app: create_app(app) });
-  const act = create_bot(movie.root, fixture.court, random, (code, down) => (down ? movie.key_down(code) : movie.key_up(code)), slowness);
-  return { movie, step() { act(); movie.step(); } };
+  const movie = new Movie(game, MATCH, {
+    scripts: match_scripts(() => ({ on_end() {}, ...fixture })),
+    app: create_app(app),
+  });
+  const act = create_bot(
+    movie.root,
+    fixture.court,
+    random,
+    (code, down) => (down ? movie.key_down(code) : movie.key_up(code)),
+    slowness,
+  );
+  return {
+    movie,
+    step() {
+      act();
+      movie.step();
+    },
+    end: () => movie.root._remove(), // gives its pictures back
+  };
 }

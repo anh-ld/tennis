@@ -1,9 +1,10 @@
 // A small 3D painter for the figures: round shapes with light, shade and depth, drawn with WebGL on a canvas of its own.
 // x is to the right, y up and z towards the viewer.
-import { recent } from '../util.js';
-import { add, dot, length, unit, cross } from '../vectors.js';
+import { recent } from "../util.js";
+import { add, dot, length, unit, cross } from "../vectors.js";
 
-const make_vertex = (gl2) => `${gl2 ? '#version 300 es\n' : ''}${
+const BALLS = 7; // how many [place, radius] a figure has that keep the light off the rest of it, the head first
+const make_vertex = (gl2) => `${gl2 ? "#version 300 es\n" : ""}${
   gl2
     ? `layout(location = 0) in vec3 p;
 layout(location = 1) in vec3 n;
@@ -46,7 +47,9 @@ void main() {
   gl_Position.xy += shift;
 }`;
 
-const make_fragment = (gl2) => `${gl2 ? '#version 300 es\n' : '#extension GL_OES_standard_derivatives : enable\n'}precision highp float;
+const make_fragment = (
+  gl2,
+) => `${gl2 ? "#version 300 es\n" : "#extension GL_OES_standard_derivatives : enable\n"}precision highp float;
 ${
   gl2
     ? `in vec4 world_gloss, normal_facing, own_strings, clip;
@@ -55,7 +58,7 @@ out vec4 frag_color;`
     : `varying vec4 world_gloss, normal_facing, own_strings, clip;
 varying vec3 decal_head, color, band, band_color;`
 }
-uniform vec4 ball[7]; uniform vec3 eye, ground, sun_light, sky_light;
+uniform vec4 ball[${BALLS}]; uniform vec3 eye, ground, sun_light, sky_light;
 uniform sampler2D face;
 const vec3 SUN = vec3(-.52, .70, .49);
 vec3 linear(vec3 c) { return c * c; }
@@ -71,19 +74,19 @@ void main() {
     vec2 near = abs(fract(g) - .5);
     float line = max(1. - smoothstep(0., 1., near.x / w.x), 1. - smoothstep(0., 1., near.y / w.y));
     float a = .16 + .75 * line;
-    ${gl2 ? 'frag_color' : 'gl_FragColor'} = vec4(color * a, a);
+    ${gl2 ? "frag_color" : "gl_FragColor"} = vec4(color * a, a);
     return;
   }
   vec3 base = color;
   if (band.z > 0.) base = mix(base, band_color, 1. - smoothstep(band.z - .02, band.z + .02, abs(own.y - band.y)));
   if (facing > 0. && dot(N, N) > 0.) {
-    vec4 ink = ${gl2 ? 'texture' : 'texture2D'}(face, decal * .5 + .5);
+    vec4 ink = ${gl2 ? "texture" : "texture2D"}(face, decal * .5 + .5);
     if (abs(decal.x) < 1. && abs(decal.y) < 1.) base = mix(base, ink.rgb / max(ink.a, .001), ink.a * facing);
   }
   base = linear(base);
   // Other parts of the body keep the sun and the sky off.
   float sun = 1., sky = 1.;
-  for (int i = 0; i < 7; i++) {
+  for (int i = 0; i < ${BALLS}; i++) {
     if (i == 0 && head > 0.) continue; // the head does not shade itself
     vec3 to = ball[i].xyz - world;
     float r = ball[i].w, far = length(to), ahead = dot(to, SUN);
@@ -101,7 +104,7 @@ void main() {
   float shine = pow(max(0., dot(N, half_way)), 8. + 60. * gloss) * gloss * sun * min(1., sun_light.r);
   vec3 c = base * light + vec3(1., .97, .9) * shine * .55 + vec3(.55, .7, 1.) * edge * .16 * sky * (.3 + .7 * max(0., N.y + .3));
   c = c / (1. + max(vec3(0.), c - .82) * .7);
-  ${gl2 ? 'frag_color' : 'gl_FragColor'} = vec4(sqrt(c), 1.);
+  ${gl2 ? "frag_color" : "gl_FragColor"} = vec4(sqrt(c), 1.);
 }`;
 
 // Three directions square to each other: y along one, and z as near as it can be to front.
@@ -114,69 +117,236 @@ export function frame(along, front = [0, 0, 1]) {
 }
 
 function grid(rows, columns, point) {
-  const vertices = [], order = [];
-  for (let i = 0; i <= rows; i++) for (let j = 0; j <= columns; j++) vertices.push(...point(i, j));
-  for (let i = 0; i < rows; i++) for (let j = 0; j < columns; j++) {
-    const a = i * (columns + 1) + j, b = a + columns + 1;
-    order.push(a, a + 1, b, a + 1, b + 1, b);
-  }
-  return { vertices: new Float32Array(vertices), order: new Uint16Array(order) };
+  const vertices = [],
+    order = [];
+  for (let i = 0; i <= rows; i++)
+    for (let j = 0; j <= columns; j++) vertices.push(...point(i, j));
+  for (let i = 0; i < rows; i++)
+    for (let j = 0; j < columns; j++) {
+      const a = i * (columns + 1) + j,
+        b = a + columns + 1;
+      order.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+  return {
+    vertices: new Float32Array(vertices),
+    order: new Uint16Array(order),
+  };
 }
 // A ball that can be drawn out into a limb, by moving its upper half away from the lower one.
-const ball = (RINGS, ROUND) => grid(RINGS + 1, ROUND, (i, j) => {
-  const upper = i > RINGS / 2, a = ((upper ? i - 1 : i) / RINGS - 0.5) * Math.PI, b = (j / ROUND) * 2 * Math.PI;
-  const n = [Math.cos(a) * Math.sin(b), Math.sin(a), Math.cos(a) * Math.cos(b)];
-  return [...n, ...n, upper ? 1 : 0];
-});
+const ball = (RINGS, ROUND) =>
+  grid(RINGS + 1, ROUND, (i, j) => {
+    const upper = i > RINGS / 2,
+      a = ((upper ? i - 1 : i) / RINGS - 0.5) * Math.PI,
+      b = (j / ROUND) * 2 * Math.PI;
+    const n = [
+      Math.cos(a) * Math.sin(b),
+      Math.sin(a),
+      Math.cos(a) * Math.cos(b),
+    ];
+    return [...n, ...n, upper ? 1 : 0];
+  });
 // An outline of [radius, height] turned around the y axis. folds are pleats that grow towards the first point.
 function turned(outline, ROUND, folds = 0) {
   const round = folds ? folds * (ROUND <= 20 ? 4 : 6) : ROUND;
-  const radius = (i, b) => outline[i][0] * (1 + (folds ? 0.06 * Math.cos(b * folds) * (1 - i / (outline.length - 1)) : 0));
+  const radius = (i, b) =>
+    outline[i][0] *
+    (1 +
+      (folds
+        ? 0.06 * Math.cos(b * folds) * (1 - i / (outline.length - 1))
+        : 0));
   return grid(outline.length - 1, round, (i, j) => {
-    if (outline[i][0] === 0) return [0, outline[i][1], 0, 0, i === 0 ? -1 : 1, 0, 0];
-    const b = (j / round) * 2 * Math.PI, r = radius(i, b);
-    const [p, q] = [outline[Math.max(0, i - 1)], outline[Math.min(outline.length - 1, i + 1)]];
-    const [nr, ny] = [q[1] - p[1], p[0] - q[0]], size = Math.hypot(nr, ny) || 1;
-    const slope = folds ? (radius(i, b + 0.01) - radius(i, b - 0.01)) / 0.02 / (r || 1) : 0;
+    if (outline[i][0] === 0)
+      return [0, outline[i][1], 0, 0, i === 0 ? -1 : 1, 0, 0];
+    const b = (j / round) * 2 * Math.PI,
+      r = radius(i, b);
+    const [p, q] = [
+      outline[Math.max(0, i - 1)],
+      outline[Math.min(outline.length - 1, i + 1)],
+    ];
+    const [nr, ny] = [q[1] - p[1], p[0] - q[0]],
+      size = Math.hypot(nr, ny) || 1;
+    const slope = folds
+      ? (radius(i, b + 0.01) - radius(i, b - 0.01)) / 0.02 / (r || 1)
+      : 0;
     const [s, c] = [Math.sin(b), Math.cos(b)];
-    return [r * s, outline[i][1], r * c, (nr * (s - slope * c)) / size, ny / size, (nr * (c + slope * s)) / size, 0];
+    return [
+      r * s,
+      outline[i][1],
+      r * c,
+      (nr * (s - slope * c)) / size,
+      ny / size,
+      (nr * (c + slope * s)) / size,
+      0,
+    ];
   });
 }
-const ring = (thick, rings, round) => grid(rings, round, (i, j) => {
-  const a = (i / rings) * 2 * Math.PI, b = -(j / round) * 2 * Math.PI, n = [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)];
-  return [Math.cos(a) + n[0] * thick, Math.sin(a) + n[1] * thick, n[2] * thick, ...n, 0];
-});
+const ring = (thick, rings, round) =>
+  grid(rings, round, (i, j) => {
+    const a = (i / rings) * 2 * Math.PI,
+      b = -(j / round) * 2 * Math.PI,
+      n = [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)];
+    return [
+      Math.cos(a) + n[0] * thick,
+      Math.sin(a) + n[1] * thick,
+      n[2] * thick,
+      ...n,
+      0,
+    ];
+  });
 // detail is how many faces they have, of all that are ever needed, from 0 to 1.
 function make_meshes(detail) {
-  const [r10, r14, r28, r40] = [10, 14, 28, 40].map((count) => 2 * Math.round((count * detail) / 2));
+  const [r10, r14, r28, r40] = [10, 14, 28, 40].map(
+    (count) => 2 * Math.round((count * detail) / 2),
+  );
   return {
     ball: ball(r14, r28),
-    bead: ball(Math.max(4, 2 * Math.round(3 * detail)), Math.max(8, 2 * Math.round(6 * detail))),
-    tube: turned([[0, 0], [0.9, 0], [1, 0.03], [1, 0.5], [1, 0.97], [0.9, 1], [0, 1]], r28),
-    sleeve: turned([[0, 0.02], [0.9, 0], [1.02, 0.02], [1, 0.08], [0.98, 0.4], [0.92, 0.7], [0.7, 0.93], [0, 1.02]], r28),
+    bead: ball(
+      Math.max(4, 2 * Math.round(3 * detail)),
+      Math.max(8, 2 * Math.round(6 * detail)),
+    ),
+    tube: turned(
+      [
+        [0, 0],
+        [0.9, 0],
+        [1, 0.03],
+        [1, 0.5],
+        [1, 0.97],
+        [0.9, 1],
+        [0, 1],
+      ],
+      r28,
+    ),
+    sleeve: turned(
+      [
+        [0, 0.02],
+        [0.9, 0],
+        [1.02, 0.02],
+        [1, 0.08],
+        [0.98, 0.4],
+        [0.92, 0.7],
+        [0.7, 0.93],
+        [0, 1.02],
+      ],
+      r28,
+    ),
     // From a knee or an elbow to the ankle or the wrist, in one piece.
-    calf: turned([[0.86, 0], [0.87, 0.06], [0.93, 0.16], [0.985, 0.27], [1, 0.36], [0.97, 0.47], [0.88, 0.62], [0.75, 0.78], [0.64, 0.92], [0.6, 1]], r28),
-    shirt: turned([[0, 0], [0.86, 0], [0.9, 0.02], [0.86, 0.12], [0.79, 0.3], [0.83, 0.5], [0.96, 0.68], [1, 0.8], [0.92, 0.9], [0.7, 0.97], [0.4, 1.02], [0, 1.03]], r28),
-    bodice: turned([[0, 0], [0.7, 0], [0.7, 0.08], [0.72, 0.2], [0.84, 0.42], [0.96, 0.6], [0.95, 0.74], [0.82, 0.88], [0.6, 0.97], [0.36, 1.0], [0, 1.01]], r28),
-    skirt: turned([[0.9, 0.03], [1, 0], [1.0, 0.04], [0.95, 0.25], [0.87, 0.5], [0.74, 0.75], [0.58, 0.95], [0.54, 1.02], [0, 1.03]], r28, 14),
+    calf: turned(
+      [
+        [0.86, 0],
+        [0.87, 0.06],
+        [0.93, 0.16],
+        [0.985, 0.27],
+        [1, 0.36],
+        [0.97, 0.47],
+        [0.88, 0.62],
+        [0.75, 0.78],
+        [0.64, 0.92],
+        [0.6, 1],
+      ],
+      r28,
+    ),
+    shirt: turned(
+      [
+        [0, 0],
+        [0.86, 0],
+        [0.9, 0.02],
+        [0.86, 0.12],
+        [0.79, 0.3],
+        [0.83, 0.5],
+        [0.96, 0.68],
+        [1, 0.8],
+        [0.92, 0.9],
+        [0.7, 0.97],
+        [0.4, 1.02],
+        [0, 1.03],
+      ],
+      r28,
+    ),
+    bodice: turned(
+      [
+        [0, 0],
+        [0.7, 0],
+        [0.7, 0.08],
+        [0.72, 0.2],
+        [0.84, 0.42],
+        [0.96, 0.6],
+        [0.95, 0.74],
+        [0.82, 0.88],
+        [0.6, 0.97],
+        [0.36, 1.0],
+        [0, 1.01],
+      ],
+      r28,
+    ),
+    skirt: turned(
+      [
+        [0.9, 0.03],
+        [1, 0],
+        [1.0, 0.04],
+        [0.95, 0.25],
+        [0.87, 0.5],
+        [0.74, 0.75],
+        [0.58, 0.95],
+        [0.54, 1.02],
+        [0, 1.03],
+      ],
+      r28,
+      14,
+    ),
     hoop: ring(0.105, r40, r10),
     band: ring(0.16, r40, r10),
-    disc: grid(1, 32, (i, j) => { const a = (j / 32) * 2 * Math.PI, r = i; return [Math.cos(a) * r, Math.sin(a) * r, 0, 0, 0, 1, 0]; }),
+    disc: grid(1, 32, (i, j) => {
+      const a = (j / 32) * 2 * Math.PI,
+        r = i;
+      return [Math.cos(a) * r, Math.sin(a) * r, 0, 0, 0, 1, 0];
+    }),
   };
 }
 // The fewest faces that still look round, for figures of up to so many pixels a unit. Too many cost weak devices most of their time.
-const DETAILS = [[1.1, 0.55], [2.2, 0.7], [Infinity, 1]].map(([most, detail]) => ({ most, detail, meshes: make_meshes(detail) }));
+const DETAILS = [
+  [1.1, 0.55],
+  [2.2, 0.7],
+  [Infinity, 1],
+].map(([most, detail]) => ({ most, detail, meshes: make_meshes(detail) }));
 // Shapes of one player only, as their head. make(grid, detail) works one out when it is first drawn. Returns the name to draw it by.
 const own_shapes = new Map();
 export function own_mesh(name, make) {
   if (!own_shapes.has(name)) own_shapes.set(name, make);
   return name;
 }
-const UNIFORMS = ['view', 'turn', 'shift', 'dx', 'dy', 'dat', 'ball', 'eye', 'ground', 'sun_light', 'sky_light', 'face'];
+const UNIFORMS = [
+  "view",
+  "turn",
+  "shift",
+  "dx",
+  "dy",
+  "dat",
+  "ball",
+  "eye",
+  "ground",
+  "sun_light",
+  "sky_light",
+  "face",
+];
 const DAYLIGHT = { sun: [1.42, 1.3, 1.1], sky: [0.52, 0.58, 0.74] };
 // What each point of a mesh has, and what each shape has. All shapes of one mesh are drawn in one call, as a call costs more than the drawing.
-const POINT = [['p', 3], ['n', 3], ['t', 1]];
-const SHAPE = [['ax', 3], ['ay', 3], ['az', 3], ['at', 3], ['size', 3], ['paint', 3], ['stripe', 3], ['stripe_paint', 3], ['cut', 4], ['kind', 4]];
+const POINT = [
+  ["p", 3],
+  ["n", 3],
+  ["t", 1],
+];
+const SHAPE = [
+  ["ax", 3],
+  ["ay", 3],
+  ["az", 3],
+  ["at", 3],
+  ["size", 3],
+  ["paint", 3],
+  ["stripe", 3],
+  ["stripe_paint", 3],
+  ["cut", 4],
+  ["kind", 4],
+];
 const FLOATS = SHAPE.reduce((sum, [, count]) => sum + count, 0);
 export const FACES = 40; // face pictures to keep, also on the graphics card: a screen full of players, some of them blinking
 
@@ -184,67 +354,124 @@ const rgb = new Map();
 const channels = (color) => {
   let out = rgb.get(color);
   if (!out) {
-    out = new Float32Array([parseInt(color.slice(1, 3), 16) / 255, parseInt(color.slice(3, 5), 16) / 255, parseInt(color.slice(5, 7), 16) / 255]);
+    out = new Float32Array([
+      parseInt(color.slice(1, 3), 16) / 255,
+      parseInt(color.slice(3, 5), 16) / 255,
+      parseInt(color.slice(5, 7), 16) / 255,
+    ]);
     rgb.set(color, out);
   }
   return out;
 };
 
 let edges = true; // smoothed
-let gl = null, is_gl2 = false, many = null, vao_ext = null, has_vao = false;
-let u, buffers, textures, last_tex = null, data = new Float32Array(0);
-const cull_buckets = new Map(), twosided_buckets = new Map(), trans_buckets = new Map();
-const TWO_SIDED = new Set(['skirt', 'band', 'disc']);
-const ground_buf = new Float32Array(3), ball_buf = new Float32Array(28);
-const DEF_SIZE = [1, 1, 0], NO_STRIPE = [0, 0, 0], NO_CLIP = [0, 0, 0, 1];
+let gl = null,
+  is_gl2 = false,
+  many = null,
+  vao_ext = null,
+  has_vao = false;
+let u,
+  buffers,
+  textures,
+  last_tex = null,
+  data = new Float32Array(0);
+const cull_buckets = new Map(),
+  twosided_buckets = new Map(),
+  trans_buckets = new Map();
+const TWO_SIDED = new Set(["skirt", "band", "disc"]);
+const ground_buf = new Float32Array(3),
+  ball_buf = new Float32Array(4 * BALLS);
+const DEF_SIZE = [1, 1, 0],
+  NO_STRIPE = [0, 0, 0],
+  NO_CLIP = [0, 0, 0, 1];
 
-const create_vao = () => (is_gl2 ? gl.createVertexArray() : vao_ext ? vao_ext.createVertexArrayOES() : null);
-const bind_vao = (v) => { if (is_gl2) gl.bindVertexArray(v); else if (vao_ext) vao_ext.bindVertexArrayOES(v); };
-const set_divisor = (i, d) => { if (is_gl2) gl.vertexAttribDivisor(i, d); else many.vertexAttribDivisorANGLE(i, d); };
+const create_vao = () =>
+  is_gl2 ? gl.createVertexArray() : vao_ext.createVertexArrayOES();
+const bind_vao = (v) => {
+  if (is_gl2) gl.bindVertexArray(v);
+  else vao_ext.bindVertexArrayOES(v);
+};
+const set_divisor = (i, d) => {
+  if (is_gl2) gl.vertexAttribDivisor(i, d);
+  else many.vertexAttribDivisorANGLE(i, d);
+};
 const draw_instanced = (count, n) => {
-  if (is_gl2) gl.drawElementsInstanced(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0, n);
-  else many.drawElementsInstancedANGLE(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0, n);
+  if (is_gl2)
+    gl.drawElementsInstanced(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0, n);
+  else
+    many.drawElementsInstancedANGLE(
+      gl.TRIANGLES,
+      count,
+      gl.UNSIGNED_SHORT,
+      0,
+      n,
+    );
 };
 
 function start() {
-  const canvas = document.createElement('canvas');
+  const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 16;
-  const opts = { antialias: edges, premultipliedAlpha: true, powerPreference: 'high-performance' };
-  gl = canvas.getContext('webgl2', opts);
+  const opts = {
+    antialias: edges,
+    premultipliedAlpha: true,
+    powerPreference: "high-performance",
+  };
+  gl = canvas.getContext("webgl2", opts);
   is_gl2 = Boolean(gl);
-  if (!gl) gl = canvas.getContext('webgl', opts);
-  if (!gl) throw new Error('The players are drawn with WebGL, which this browser has turned off.');
+  if (!gl) gl = canvas.getContext("webgl", opts);
+  if (!gl)
+    throw new Error(
+      "The players are drawn with WebGL, which this browser has turned off.",
+    );
   const own = gl;
-  canvas.addEventListener('webglcontextlost', () => { if (gl === own) gl = null; }); // the next figure starts anew
+  canvas.addEventListener("webglcontextlost", () => {
+    if (gl === own) gl = null;
+  }); // the next figure starts anew
   if (is_gl2) {
     many = null;
     vao_ext = null;
     has_vao = true;
   } else {
-    gl.getExtension('OES_standard_derivatives');
-    many = gl.getExtension('ANGLE_instanced_arrays');
-    vao_ext = gl.getExtension('OES_vertex_array_object');
+    gl.getExtension("OES_standard_derivatives");
+    many = gl.getExtension("ANGLE_instanced_arrays");
+    vao_ext = gl.getExtension("OES_vertex_array_object");
     has_vao = Boolean(vao_ext);
   }
   const program = gl.createProgram();
-  for (const [kind, text] of [[gl.VERTEX_SHADER, make_vertex(is_gl2)], [gl.FRAGMENT_SHADER, make_fragment(is_gl2)]]) {
+  for (const [kind, text] of [
+    [gl.VERTEX_SHADER, make_vertex(is_gl2)],
+    [gl.FRAGMENT_SHADER, make_fragment(is_gl2)],
+  ]) {
     const shader = gl.createShader(kind);
     gl.shaderSource(shader, text);
     gl.compileShader(shader);
     gl.attachShader(program, shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(shader));
+    if (
+      !gl.getShaderParameter(shader, gl.COMPILE_STATUS) &&
+      !gl.isContextLost()
+    )
+      throw new Error(gl.getShaderInfoLog(shader));
   }
-  if (!is_gl2) [...POINT, ...SHAPE].forEach(([name], i) => gl.bindAttribLocation(program, i, name));
+  if (!is_gl2)
+    [...POINT, ...SHAPE].forEach(([name], i) =>
+      gl.bindAttribLocation(program, i, name),
+    );
   gl.linkProgram(program);
   gl.useProgram(program);
-  u = Object.fromEntries(UNIFORMS.map((name) => [name, gl.getUniformLocation(program, name)]));
+  u = Object.fromEntries(
+    UNIFORMS.map((name) => [name, gl.getUniformLocation(program, name)]),
+  );
   if (!has_vao) {
     [...POINT, ...SHAPE].forEach((_, i) => {
       gl.enableVertexAttribArray(i);
       set_divisor(i, i < POINT.length ? 0 : 1);
     });
   }
-  buffers = DETAILS.map(({ meshes }) => Object.fromEntries(Object.entries(meshes).map(([name, mesh]) => [name, upload(mesh)])));
+  buffers = DETAILS.map(({ meshes }) =>
+    Object.fromEntries(
+      Object.entries(meshes).map(([name, mesh]) => [name, upload(mesh)]),
+    ),
+  );
   textures = new Map();
   last_tex = null;
   gl.enable(gl.DEPTH_TEST);
@@ -252,19 +479,21 @@ function start() {
 }
 
 function upload({ vertices, order }) {
-  const points = gl.createBuffer(), faces = gl.createBuffer(), inst = gl.createBuffer();
+  const points = gl.createBuffer(),
+    faces = gl.createBuffer(),
+    inst = gl.createBuffer();
   const vao = has_vao ? create_vao() : null;
   if (vao) bind_vao(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, points);
   gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
   if (vao) {
-    lay_out(POINT, 0, 0);
+    lay_out(POINT, 0);
     for (let i = 0; i < POINT.length; i++) {
       gl.enableVertexAttribArray(i);
       set_divisor(i, 0);
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, inst);
-    lay_out(SHAPE, POINT.length, 0);
+    lay_out(SHAPE, POINT.length);
     for (let i = POINT.length; i < POINT.length + SHAPE.length; i++) {
       gl.enableVertexAttribArray(i);
       set_divisor(i, 1);
@@ -280,14 +509,13 @@ function upload({ vertices, order }) {
 export function draw_faster() {
   if (!edges) return;
   edges = false;
-  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  gl?.getExtension("WEBGL_lose_context")?.loseContext();
   gl = null;
 }
 
-// Says where in the bound buffer the parts of each point or shape are.
-function lay_out(parts, first, from) {
+function lay_out(parts, first) {
   const stride = 4 * parts.reduce((sum, [, count]) => sum + count, 0);
-  let at = from;
+  let at = 0;
   parts.forEach(([, count], i) => {
     gl.vertexAttribPointer(first + i, count, gl.FLOAT, false, stride, at);
     at += 4 * count;
@@ -309,23 +537,54 @@ function draw_all(buckets, meshes) {
     if (!count) continue;
     const entry = meshes[mesh_name];
     const need = count * FLOATS;
-    if (data.length < need) data = new Float32Array(Math.max(need, data.length * 2));
+    if (data.length < need)
+      data = new Float32Array(Math.max(need, data.length * 2));
     let at = 0;
     for (let i = 0; i < count; i++) {
-      const { at: place, axes, size = DEF_SIZE, color, gloss = 0.12, stripe = NO_STRIPE, stripe_color = '#ffffff', clip = NO_CLIP, facing = 0, strings = 0, head = 0 } = group[i];
+      const {
+        at: place,
+        axes,
+        size = DEF_SIZE,
+        color,
+        gloss = 0.12,
+        stripe = NO_STRIPE,
+        stripe_color = "#ffffff",
+        clip = NO_CLIP,
+        facing = 0,
+        strings = 0,
+        head = 0,
+      } = group[i];
       for (let a = 0; a < 3; a++) {
         const ax = axes[a];
-        data[at++] = ax[0]; data[at++] = ax[1]; data[at++] = ax[2];
+        data[at++] = ax[0];
+        data[at++] = ax[1];
+        data[at++] = ax[2];
       }
-      data[at++] = place[0]; data[at++] = place[1]; data[at++] = place[2];
-      data[at++] = size[0]; data[at++] = size[1]; data[at++] = size[2];
+      data[at++] = place[0];
+      data[at++] = place[1];
+      data[at++] = place[2];
+      data[at++] = size[0];
+      data[at++] = size[1];
+      data[at++] = size[2];
       const pc = channels(color);
-      data[at++] = pc[0]; data[at++] = pc[1]; data[at++] = pc[2];
-      data[at++] = stripe[0]; data[at++] = stripe[1]; data[at++] = stripe[2];
+      data[at++] = pc[0];
+      data[at++] = pc[1];
+      data[at++] = pc[2];
+      data[at++] = stripe[0];
+      data[at++] = stripe[1];
+      data[at++] = stripe[2];
       const sc = channels(stripe_color);
-      data[at++] = sc[0]; data[at++] = sc[1]; data[at++] = sc[2];
-      data[at++] = clip[0]; data[at++] = clip[1]; data[at++] = clip[2]; data[at++] = clip[3];
-      data[at++] = gloss; data[at++] = facing; data[at++] = strings; data[at++] = head;
+      data[at++] = sc[0];
+      data[at++] = sc[1];
+      data[at++] = sc[2];
+      data[at++] = clip[0];
+      data[at++] = clip[1];
+      data[at++] = clip[2];
+      data[at++] = clip[3];
+      data[at++] = gloss;
+      data[at++] = facing;
+      data[at++] = strings;
+      data[at++] = head;
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, entry.inst);
     if (at > entry.instCap) {
@@ -337,9 +596,9 @@ function draw_all(buckets, meshes) {
       bind_vao(entry.vao);
       draw_instanced(entry.count, count);
     } else {
-      lay_out(SHAPE, POINT.length, 0);
+      lay_out(SHAPE, POINT.length);
       gl.bindBuffer(gl.ARRAY_BUFFER, entry.points);
-      lay_out(POINT, 0, 0);
+      lay_out(POINT, 0);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, entry.faces);
       draw_instanced(entry.count, count);
     }
@@ -348,16 +607,35 @@ function draw_all(buckets, meshes) {
 }
 
 // How far a mesh goes from its own middle at most: round ones 1, a head in its own units, and all others.
-const REACH = { ball: 1.01, bead: 1.01, disc: 1.01 }, HEAD_REACH = 26, USUAL_REACH = 1.5;
+const REACH = { ball: 1.01, bead: 1.01, disc: 1.01 },
+  HEAD_REACH = 26,
+  USUAL_REACH = 1.5;
 // The part of the picture that shapes fill, in pixels from the feet: [left, top, right, bottom]. The rest are as for draw_figure.
 export function bounds_of(shapes, { yaw, pitch, scale, stretch }) {
-  const [c, s, sin, cos] = [Math.cos(yaw), Math.sin(yaw), Math.sin(pitch), Math.cos(pitch)];
-  const across = (v) => (v[0] * c + v[2] * s) * scale * stretch, down = (v) => ((v[2] * c - v[0] * s) * sin - v[1] * cos) * scale;
+  const [c, s, sin, cos] = [
+    Math.cos(yaw),
+    Math.sin(yaw),
+    Math.sin(pitch),
+    Math.cos(pitch),
+  ];
+  const across = (v) => (v[0] * c + v[2] * s) * scale * stretch,
+    down = (v) => ((v[2] * c - v[0] * s) * sin - v[1] * cos) * scale;
   let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const { mesh, at, axes: [x, y, z], size: [r1, r2, long] = [1, 1, 0] } of shapes) {
-    const reach = (REACH[mesh] ?? (own_shapes.has(mesh) ? HEAD_REACH : USUAL_REACH)) * Math.max(r1, r2);
-    const wide = reach * Math.hypot(across(x), across(y), across(z)), high = reach * Math.hypot(down(x), down(y), down(z));
-    const px = across(at), py = down(at), ex = across(y) * long, ey = down(y) * long; // a limb goes on to its other end
+  for (const {
+    mesh,
+    at,
+    axes: [x, y, z],
+    size: [r1, r2, long] = [1, 1, 0],
+  } of shapes) {
+    const reach =
+      (REACH[mesh] ?? (own_shapes.has(mesh) ? HEAD_REACH : USUAL_REACH)) *
+      Math.max(r1, r2);
+    const wide = reach * Math.hypot(across(x), across(y), across(z)),
+      high = reach * Math.hypot(down(x), down(y), down(z));
+    const px = across(at),
+      py = down(at),
+      ex = across(y) * long,
+      ey = down(y) * long; // a limb goes on to its other end
     left = Math.min(left, px + Math.min(0, ex) - wide);
     right = Math.max(right, px + Math.max(0, ex) + wide);
     top = Math.min(top, py + Math.min(0, ey) - high);
@@ -368,7 +646,8 @@ export function bounds_of(shapes, { yaw, pitch, scale, stretch }) {
 
 // The canvas grows in steps, because each one stops the picture for a moment. What it has too much costs time as well, in every
 // picture, so it shrinks after a while of small ones.
-const GROW = 64, PATIENCE = 60;
+const GROW = 64,
+  PATIENCE = 60;
 let small = 0; // pictures in a row that needed less than half of it
 function fit(canvas, w, h) {
   const [wide, high] = [w, h].map((v) => Math.ceil(v / GROW) * GROW);
@@ -385,12 +664,12 @@ function fit(canvas, w, h) {
 export function render(figures) {
   if (!gl) start();
   const { canvas } = gl;
-  let w = 0, h = 0;
+  let w = 0,
+    h = 0;
   for (let i = 0; i < figures.length; i++) {
     w += figures[i].w;
     if (figures[i].h > h) h = figures[i].h;
   }
-  if (!w || !h) return { canvas, y: canvas.height, w: 0, h: 0 };
   fit(canvas, w, h);
   // All of the canvas, as what an earlier picture left beside a figure would show at its edge.
   gl.clearColor(0, 0, 0, 0);
@@ -408,11 +687,36 @@ export function render(figures) {
 
 // On a part of w x h pixels, where (foot_x, foot_y) is the ground under the figure and scale is pixels a unit.
 // shapes are { mesh, at, axes: [x, y, z], size, color, ... }, balls the round parts that give shade, face a picture for shapes with facing.
-function draw_figure({ shapes, w, h, foot_x, foot_y, scale, stretch, yaw, pitch, balls, face, dat, dx, dy, ground, light = DAYLIGHT }) {
-  const c = Math.cos(yaw), s = Math.sin(yaw);
-  const sin_p = Math.sin(pitch), cos_p = Math.cos(pitch);
+function draw_figure({
+  shapes,
+  w,
+  h,
+  foot_x,
+  foot_y,
+  scale,
+  stretch,
+  yaw,
+  pitch,
+  balls,
+  face,
+  dat,
+  dx,
+  dy,
+  ground,
+  light = DAYLIGHT,
+}) {
+  const c = Math.cos(yaw),
+    s = Math.sin(yaw);
+  const sin_p = Math.sin(pitch),
+    cos_p = Math.cos(pitch);
   gl.uniform2f(u.turn, c, s);
-  gl.uniform4f(u.view, (2 * scale * stretch) / w, (2 * scale) / h, sin_p, cos_p);
+  gl.uniform4f(
+    u.view,
+    (2 * scale * stretch) / w,
+    (2 * scale) / h,
+    sin_p,
+    cos_p,
+  );
   gl.uniform2f(u.shift, (2 * foot_x) / w - 1, 1 - (2 * foot_y) / h);
   gl.uniform3f(u.eye, 0, sin_p, cos_p);
   const gc = channels(ground);
@@ -422,8 +726,9 @@ function draw_figure({ shapes, w, h, foot_x, foot_y, scale, stretch, yaw, pitch,
   gl.uniform3fv(u.ground, ground_buf);
   gl.uniform3f(u.sun_light, light.sun[0], light.sun[1], light.sun[2]);
   gl.uniform3f(u.sky_light, light.sky[0], light.sky[1], light.sky[2]);
-  for (let i = 0; i < 7; i++) {
-    const [[x, y, z], r] = balls[i], off = i * 4;
+  for (let i = 0; i < BALLS; i++) {
+    const [[x, y, z], r] = balls[i],
+      off = i * 4;
     ball_buf[off] = x * c + z * s;
     ball_buf[off + 1] = y;
     ball_buf[off + 2] = z * c - x * s;
@@ -433,26 +738,38 @@ function draw_figure({ shapes, w, h, foot_x, foot_y, scale, stretch, yaw, pitch,
   gl.uniform3fv(u.dat, dat);
   gl.uniform3fv(u.dx, dx);
   gl.uniform3fv(u.dy, dy);
-  const tex = recent(textures, face, FACES, () => {
-    const texture = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    last_tex = texture;
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, face);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
-    return texture;
-  }, (old) => {
-    if (last_tex === old) last_tex = null;
-    gl.deleteTexture(old);
-  });
+  const tex = recent(
+    textures,
+    face,
+    FACES,
+    () => {
+      const texture = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      last_tex = texture;
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, face);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(
+        gl.TEXTURE_2D,
+        gl.TEXTURE_MIN_FILTER,
+        gl.LINEAR_MIPMAP_LINEAR,
+      );
+      for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+        gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
+      return texture;
+    },
+    (old) => {
+      if (last_tex === old) last_tex = null;
+      gl.deleteTexture(old);
+    },
+  );
   if (tex !== last_tex) {
     gl.bindTexture(gl.TEXTURE_2D, tex);
     last_tex = tex;
   }
-  const level = DETAILS.findIndex(({ most }) => scale <= most), meshes = buffers[level];
+  const level = DETAILS.findIndex(({ most }) => scale <= most),
+    meshes = buffers[level];
   for (let i = 0; i < shapes.length; i++) {
     const name = shapes[i].mesh;
     meshes[name] ??= upload(own_shapes.get(name)(grid, DETAILS[level].detail));
@@ -461,7 +778,9 @@ function draw_figure({ shapes, w, h, foot_x, foot_y, scale, stretch, yaw, pitch,
   clear_buckets(twosided_buckets);
   clear_buckets(trans_buckets);
   const can_cull = stretch > 0;
-  let has_cull = false, has_twosided = false, has_trans = false;
+  let has_cull = false,
+    has_twosided = false,
+    has_trans = false;
   for (let i = 0; i < shapes.length; i++) {
     const shape = shapes[i];
     if (shape.strings) {
