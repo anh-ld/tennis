@@ -1,4 +1,4 @@
-// Everything that is heard of a match: ball, fans, umpire, weather and the music at match point.
+// All match sound: ball, fans, umpire, weather, match point music.
 import { game_point, match_over } from "../score.js";
 import {
   BOUNCE,
@@ -27,9 +27,9 @@ import { WEATHER } from "./weather.js";
 
 const APPLAUSE_ACE = 0.35,
   APPLAUSE_PER_SHOT = 0.1;
-const BREATH = 48; // steps from one breath to the next
+const BREATH = 48; // steps per breath
 const RUNS = 2,
-  SQUEAK_AGAIN = 12; // how fast a player must run for the shoes to squeak on a turn or a stop, and steps until they can again
+  SQUEAK_AGAIN = 12; // min run speed to squeak, steps between squeaks
 const NEAR_MISS = 25,
   ROAR_AFTER = 7; // court units, shots
 
@@ -47,7 +47,7 @@ export function create_sounds(
 
   if (noise) on_sound(noise, { loops: Infinity });
 
-  // At match point the stadium is so quiet that you hear yourself breathe before the serve, and the shoes on a hard court.
+  // Match point: quiet enough for breath, and shoes on hard courts.
   const shoes = players.map((mc) => ({ mc, x: mc.vx, ran: 0, rest: 0 }));
   let waited = 0;
 
@@ -77,7 +77,7 @@ export function create_sounds(
     });
   }
 
-  // An ordinary short point gets no applause, or a few faint claps.
+  // Short points: none, or faint claps.
   function applaud(share = 1) {
     const loud =
       t.rally_cnt === 1
@@ -88,7 +88,7 @@ export function create_sounds(
   }
 
   function murmur_now() {
-    if (!t.play_result && on_match_point(t)) return 0.03; // the stadium holds its breath
+    if (!t.play_result && on_match_point(t)) return 0.03; // stadium goes quiet
     const tense = game_point(t.point, 0) || game_point(t.point, 1) ? 0.08 : 0;
 
     if (t.play_result) return tense + 0.34;
@@ -107,7 +107,7 @@ export function create_sounds(
       const power = clamp((speed - 18) / 34, 0, 1);
       const hard = t.rally_cnt === 1 || players[side].stroke_type === SMASH;
 
-      // A bigger pitch change makes the recordings sound fake.
+      // More pitch change sounds fake.
       on_sound(hard ? SERVE : HIT, {
         volume: 0.75 + 0.25 * power,
         pan: pan(),
@@ -123,7 +123,7 @@ export function create_sounds(
         rate,
       });
     },
-    // Gasps for a near miss, polite applause for another ball that ends a rally outside, and a roar for a long rally.
+    // Near miss: gasp. Other outs: polite claps. Long rally: roar.
     result(res) {
       if (res === RESULT_FAULT) {
         if (t.fault_cnt === 2) on_sound(GASP, {});

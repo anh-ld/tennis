@@ -1,4 +1,4 @@
-// The television: it looks closely at a ball that decided a point near a line, and has a screen of its own to watch the last point again. After a game it shows the last point again, the winner from near by, and then the charts of the match.
+// TV: close look at near-line balls, replay screen. After a game: last point, winner, charts.
 import { STEP } from "../clock.js";
 import {
   board,
@@ -21,24 +21,24 @@ import { TALL } from "./stage.js";
 import { PS_STROKE, PS_TOSS, RESULT_VOLLEY } from "./states.js";
 import { ORANGE, YELLOW } from "../palette.js";
 
-const CHEER = 45; // steps the fans cheer in a replay
-const KEPT = 3000; // steps of the last point, more than any rally takes
-const WAIT = 10; // steps before the replay starts
-const GUARD = 20; // steps of a replay in which Space does nothing, as it was meant for what was there before
+const CHEER = 45; // steps fans cheer in a replay
+const KEPT = 3000; // max steps of a point, above any rally
+const WAIT = 10; // steps before the replay
+const GUARD = 20; // replay steps ignoring Space, meant for the last screen
 const SLOW = 0.5,
-  SLOWEST = 0.16; // steps of the point shown in one step of the replay, and around the last hit
-const CLOSE = 3; // how many steps before and after the last hit are the slowest
-const LEAD = 24; // steps before a place in the film from which the figures move up to it, more than any of their moves takes
+  SLOWEST = 0.16; // point steps per replay step: normal, around the last hit
+const CLOSE = 3; // slowest steps before and after the last hit
+const LEAD = 24; // lead-in steps for figures, longer than any move
 const TRAIL = 7;
-const CLOSE_CALL = 11; // how near a line a ball must come down for a closer look, in the court's units
+const CLOSE_CALL = 11; // max distance to a line for a close look, court units
 const REVIEW = 45,
   FLY = 20,
-  BEFORE = 6; // steps that the look takes and that the ball flies in it, and steps of the point before the bounce
-const REVIEW_GUARD = 8; // steps of it in which Space does nothing
-const WINNER = 66; // steps that the winner is shown, long enough for every celebration of src/figure/cheers.js
+  BEFORE = 6; // steps of the look, of ball flight in it, of the point before the bounce
+const REVIEW_GUARD = 8; // steps ignoring Space
+const WINNER = 66; // steps of the winner, covers all cheers.js
 
 const SPEEDS = [0.5, 1, 0.25],
-  LEAD_IN = 25; // of the replay screen, and the steps it shows before the serve
+  LEAD_IN = 25; // replay screen, steps before the serve
 
 export const ANGLES = {
   broadcast: "BROADCAST",
@@ -46,8 +46,7 @@ export const ANGLES = {
   courtside: "COURTSIDE",
 }; // its cameras
 
-// Which part of a film to show, from which place. A match point is seen again from two more.
-// Each cut is { angle, start, end, slow }, with the winner's last hit at the step `last` of the film.
+// Cuts of a film: { angle, start, end, slow }. `last`: step of the winner's last hit. Match point: 2 more angles.
 export function direct(film, big, winner) {
   const hits = film.flatMap(({ count }, i) =>
     i && count > film[i - 1].count ? [i] : [],
@@ -88,7 +87,7 @@ export function direct(film, big, winner) {
   return { cuts, last };
 }
 
-// Where the camera stands for an angle, and what it looks at. back is how far behind the net the hitter is by now. hitter and ball are places at that moment, and way is 1 if the hitter is at the bottom.
+// Camera place and target. way: 1 = hitter at the bottom. back: hitter's distance behind the net.
 export function place(angle, { hitter, ball, way, back = 0 }) {
   const side = hitter.x > 0 ? -1 : 1;
 
@@ -132,7 +131,7 @@ export function place(angle, { hitter, ball, way, back = 0 }) {
   };
 }
 
-// How the fans take it at a place in the film: they jump when the point is won, and soon sit down again. They go by the film, so they stand still with it.
+// Fans in the film: jump at the point, then sit. Film time.
 export function cheer_at(film, position) {
   const { won } = film[clamp(Math.floor(position), 0, film.length - 1)],
     since = position - film.findLastIndex(({ won }) => !(won >= 0)) - 1;
@@ -146,11 +145,10 @@ export function cheer_at(film, position) {
     : { much: 0 };
 }
 
-// The cameras of the replay screen, as at a real match: each keeps its place, and only turns and zooms. star is where the player who won the point is,
-// way is 1 if that one is at the bottom, near is the player at the bottom, and wide is the picture's width over its height.
-// The aim is below what matters, as the controls cover the bottom.
+// Replay cameras: fixed, only turn and zoom. star: winner's place. way: 1 = at the bottom. near: bottom player. wide:
+// picture width / height. Aims low, as controls cover the bottom.
 export function aim(camera, { star, way, near, ball, wide }) {
-  // Turns to x at the depth y, but never so far that the player is cut off.
+  // Turns to x at depth y, never cutting off the player.
   const turn = (from, side, [x, y], player, zoom) => {
     const to = (px, py) =>
         Math.atan2(px - from[0], Math.max(60, (from[2] - py) * side)),
@@ -173,12 +171,12 @@ export function aim(camera, { star, way, near, ball, wide }) {
       from,
       to: turn(from, 1, [ball.x * 0.1, wide < 1 ? -260 : 95], near, zoom),
       zoom,
-    }; // on a tall screen the stand below it would show
+    }; // tall screens would show the stand below
   }
 
   if (camera === "baseline") {
     const from = [way * 70, 105, way * 608],
-      zoom = Math.min(1.3, wide * 1.1); // high enough to see the other player over the net
+      zoom = Math.min(1.3, wide * 1.1); // high enough to see over the net
 
     return {
       from,
@@ -197,7 +195,7 @@ export function aim(camera, { star, way, near, ball, wide }) {
   };
 }
 
-// The place for a look at the mark at (x, y), along the line, from far to near as `near` goes from 0 to 1.
+// Look at mark (x, y) along the line. near: 0 far..1 close.
 export function place_review({ x, y }, [across], near) {
   const far = mix(230, 58, near),
     aside = across
@@ -211,12 +209,12 @@ export function place_review({ x, y }, [across], near) {
   };
 }
 
-// make_figures gives another pair of figures, and make_camera the painter of src/match/camera.js, called once it is needed.
+// make_figures: 2nd pair of figures. make_camera: camera.js painter, made on first use.
 export function create_tv(t, who, figures, make_figures, make_camera) {
   const { mcBall, mcBallShadow } = t;
   const players = [t.mcPlayer0, t.mcPlayer1];
-  const shots = []; // where each shot of the match came down: { x, y, side }
-  const momentum = [0]; // points won minus points lost, after each point
+  const shots = []; // shot landings: { x, y, side }
+  const momentum = [0]; // points won - lost, after each point
   let film = [],
     plan = null,
     cut = 0,
@@ -227,20 +225,20 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
     shown = 0,
     clock = 0,
     state = "live"; // live, review, wait, replay, winner, charts, view
-  let landed = null; // where the last shot came down
-  let call; // that shot, if it decided the point near a line, or null. Undefined until the point is over
+  let landed = null; // last shot's landing
+  let call; // that shot, if near a line and deciding, or null. undefined = point not over
   let after_review = null;
-  let decided = null; // who won the point that is over
-  let last_point = null; // { film, plan, star } of the last point that was won, by star
-  let asked = false; // whether you want to see it again
-  // The replay screen while it is open: { start, end, playing, star, back }, where back is what to go back to. The camera and the speed stay as you left them.
+  let decided = null; // winner of the last point
+  let last_point = null; // last point won: { film, plan, star: winner }
+  let asked = false; // do you want it again
+  // Open replay screen: { start, end, playing, star, back: return state }. Camera and speed persist.
   let view = null,
     angle = 0,
     speed = 0;
   let actors = null,
-    acted = null; // the figures of a replay, and the { film, position } that they are at
+    acted = null; // replay figures, and their { film, position }
 
-  // Taken at the end of a step: in the middle of one the players' clips have moved on, and the ball has not.
+  // Taken at step end: mid-step, clips have moved and the ball has not.
   let taken = null;
   const shoot = () => ({
     ball: {
@@ -297,7 +295,7 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
     };
   };
 
-  // The camera follows the ball softly, or a player.
+  // Camera follows the ball softly, or a player.
   const followed = (position, place_at = ball_at, soft = 8) => {
     const sum = { x: 0, y: 0, h: 0 };
 
@@ -324,7 +322,7 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
           : run
             ? 1
             : 0) *
-          k; // the legs run on up to the stroke
+          k; // legs run until the stroke
       const [x, y] = [mix(a.x, b.x, k), mix(a.y, b.y, k)],
         near = i === 0;
       const away = Math.atan2(ball.x - x, ball.y - y) - (near ? Math.PI : 0);
@@ -348,7 +346,7 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
     });
   }
 
-  // The players at a place in the film. How a figure moves depends on what it did before, so after a jump new ones play what leads up to it, in quarter steps as in the slowest film.
+  // Players at a film place. Poses depend on the past, so after a jump replay the lead-in, in 1/4 steps.
   function cast_at(position) {
     if (
       acted?.film !== film ||
@@ -401,13 +399,13 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
     });
   }
 
-  // The celebration goes by its own time, which starts with its first picture. By the net there is no room for the camera.
+  // Celebration runs on own time from its 1st picture. No camera room at the net.
   function draw_winner(ctx, part) {
     const way = (i) => (i ? -1 : 1),
       { game_winner } = t,
       time = clock + part;
 
-    if (acted || !actors) actors = make_figures(); // those of the replay live by the film's time
+    if (acted || !actors) actors = make_figures(); // replay figures use film time
     acted = null;
     const cast = players.map((mc, i) => {
       const { pose, kit } = actors[i].filmed(
@@ -466,7 +464,7 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
     hide(true);
   }
 
-  // Between two points, before anyone tosses the ball.
+  // Between points, before the toss.
   const between_points = () =>
     state === "live" &&
     !t.play_result &&
@@ -491,13 +489,13 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
       playing: true,
       start: Math.max(0, serve - LEAD_IN),
       end: film.length - 1,
-    }; // all of it, and not only what the replay after a game shows
+    }; // all of it, not just the after-game part
     before = at = view.start;
     state = "view";
     for (const clip of behind_view) clip._visible = false;
   }
 
-  // The controls of the replay screen. Times are steps of the film.
+  // Replay controls. Times in film steps.
   const viewer = {
     now: () =>
       view && {
@@ -543,7 +541,7 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
       line_call(landed.ball, landed.serve, t.serve_pos);
 
     if (!line || Math.abs(line.by) > CLOSE_CALL) return;
-    // The rules go by the middle of the ball, so a ball that is out is drawn clear of the line.
+    // Rules use the ball's middle, so out balls are drawn clear of the line.
     const out = line.by < 0,
       clear = out ? LINE / 2 + MARK : 0,
       [dx, dy] = line.away.map((way) => way * clear);
@@ -636,7 +634,7 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
         };
       if (t.play_result) judge();
     },
-    // Takes a closer look, if the last ball needs one, and then goes on.
+    // Close look if needed, then continues.
     review(then) {
       const from = call ? film.indexOf(call.from) : -1;
 
@@ -648,7 +646,7 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
       hide(true);
     },
     reviewing: () => state === "review",
-    // A press of Space skips it, and must not serve or swing.
+    // Space skips it, never serves or swings.
     review_takes_space() {
       if (view) return true;
       if (state !== "review") return false;
@@ -656,7 +654,7 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
 
       return true;
     },
-    // Whether the last point can be shown again: between points, while the score is called (it then comes after that), and from the charts.
+    // Replay allowed: between points, while the score is called (plays after), from charts.
     can_replay,
     replay_last() {
       if (!can_replay()) return;
@@ -669,7 +667,7 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
     },
     new_point() {
       if (decided !== null) {
-        const whole = { cuts: [{ start: 0, end: film.length - 1 }], last: 0 }; // two serves that never met the ball
+        const whole = { cuts: [{ start: 0, end: film.length - 1 }], last: 0 }; // 2 serves, no hit
 
         last_point = {
           film,
@@ -684,7 +682,7 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
       call = undefined;
       state = "live";
     },
-    // Space starts a replay that waits, and skips one that plays. Only from the charts does it go on to the next game.
+    // Space starts or skips a replay; from charts, goes to the next game.
     takes_space() {
       if (view) return true;
 
@@ -755,7 +753,7 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
       } else if (state === "winner" && ++shown > WINNER) show_charts();
     },
     paint(ctx, world, part) {
-      if (state !== "live" || call) camera ??= make_camera(); // while waiting, as a replay must not start with a pause
+      if (state !== "live" || call) camera ??= make_camera(); // while waiting: replays must not start with a pause
       if (state === "live" || state === "wait") return;
       if (state === "review") return draw_review(ctx, world, part);
 
@@ -784,13 +782,13 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
 
       ctx.setTransform(...world);
       ctx.globalAlpha = 1;
-      // Beside the score, so that both players stay in view.
+      // Beside the score, players visible.
       draw_shots(ctx, 14);
       draw_momentum(ctx, 464);
     },
   };
 
-  // The frame of a chart. Gives the place inside it: [x, y, w, h].
+  // Chart frame. Returns inner [x, y, w, h].
   function chart(ctx, x, name) {
     board(ctx, x, 194, 122, 170);
     write(ctx, name, x + 10, 211, { size: 10.5 });
@@ -799,7 +797,7 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
     return [x + 10, 218, 102, 122];
   }
 
-  // The court with you at the bottom.
+  // Court, you at the bottom.
   function draw_shots(ctx, left) {
     const [x, y, w, h] = chart(ctx, left, "SHOT MAP");
 

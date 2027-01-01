@@ -1,9 +1,9 @@
-// The boards at the top of a match, and the table after a game.
+// Top boards, and the table after a game.
 import { board, cell, choice, dots, DOTS, start, write } from "../ink.js";
 import { points_text } from "../score.js";
 import { YELLOW } from "../palette.js";
 
-const FLIP = 8; // steps the score takes to flip over
+const FLIP = 8; // steps per score flip
 
 export function create_scoreboard(t, settings) {
   const { mcStats } = t;
@@ -52,7 +52,7 @@ export function create_scoreboard(t, settings) {
       since = now && settings.effects ? 0 : FLIP;
       [old, now] = [now, next];
     },
-    // What the boards show, as a text: they need painting only when it changes.
+    // Board content as text; repaint on change.
     seen: (part) =>
       JSON.stringify([
         settings.serve_board && [t.record.serve, t.record.rally],
@@ -70,14 +70,13 @@ export function create_scoreboard(t, settings) {
   };
 }
 
-// The score at the top of the match: the server's name, games and points, then the receiver's points, games and name.
-// turn goes from 0 to 1 while the board flips over.
+// Server's name, games, points | receiver's points, games, name. turn: flip, 0..1.
 function score_strip(ctx, world, { names, games, points }, turn) {
   start(ctx, world);
   ctx.font = `18px ${DOTS}`;
   const wide = (text, most) =>
     Math.min(most, ctx.measureText(text.toUpperCase()).width);
-  const [left, right] = names.map((name) => wide(name, 92)); // so that it stays clear of the boards on both sides
+  const [left, right] = names.map((name) => wide(name, 92)); // clears both side boards
   const middle = wide(points, 84),
     GAME = 18,
     GAP = 7;

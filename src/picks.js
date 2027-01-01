@@ -1,4 +1,4 @@
-// What was picked last for a match, so that the menus start there: the names of the players, the surface and the weather (null is any).
+// Last match picks, where menus start: player names, surface, weather (null = any).
 import { SURFACES } from "./courts.js";
 import { WEATHER } from "./match/weather.js";
 import { ROSTER } from "./players.js";

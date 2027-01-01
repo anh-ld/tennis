@@ -8,14 +8,14 @@ import { ENDING_MUSIC } from "../sound/ids.js";
 import { hide_net, podium, ticks, trophy } from "./pieces.js";
 import { CYAN, EMBER, ORANGE, PINK, YELLOW } from "../palette.js";
 
-// Paper falling over a champion, `time` steps after it began.
+// Confetti on a champion, `time` steps in.
 const PAPER_COLORS = ["#ffe000", EMBER, PINK, CYAN, "#9be03c", "#ffffff"];
 
 function confetti(ctx, world, time) {
   start(ctx, world);
 
   for (let i = 0; i < 210; i++) {
-    const chance = (n) => Math.abs(Math.sin(i * n) * 9999) % 1; // the same for a piece all the way down
+    const chance = (n) => Math.abs(Math.sin(i * n) * 9999) % 1; // fixed per piece
     const speed = 1.4 + chance(3.7) * 2;
     const y = ((time * speed + chance(7.3) * 700) % 700) - 50;
 
@@ -33,7 +33,7 @@ function confetti(ctx, world, time) {
   }
 }
 
-// The champion's podium. The figure stands on it, and rows are the results shown so far.
+// Champion's podium. rows: results shown so far.
 function ending_page(
   ctx,
   world,
@@ -86,7 +86,7 @@ const next_after = (count) => (t) => after(t, count, () => t.nextFrame());
 const ROW_TIME = 242,
   LAST_ROW_TIME = 122; // steps
 
-// What the champion did, as [what, result].
+// Results as [what, result].
 function results_of(cup) {
   const { titles, rounds, draw } = cup;
 
@@ -118,7 +118,7 @@ export const ending = {
   script: {
     1: (t, { app }) => {
       hide_net(t);
-      app.on_mood(""); // the ending has its own music
+      app.on_mood(""); // ending has own music
       next_after(30)(t);
     },
     2: (t, { app: { settings } }) => {
@@ -133,7 +133,7 @@ export const ending = {
       t.stop();
       t.mcCongra._alpha = 100;
       t.rows = [];
-      t.mcMes._visible = false; // the original wrote the rows there, one at a time
+      t.mcMes._visible = false; // original wrote rows there
       const time = ticks(t.mcPage);
 
       t.mcPage.paint = (ctx, world, part) =>

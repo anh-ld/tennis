@@ -126,7 +126,7 @@ const press_space = (port) => {
   run(port, 13);
 };
 
-// Starts the replay of a game's last point, skips it once that is allowed, and goes on from the charts.
+// Starts the replay, skips it when allowed, leaves the charts.
 const press_past_replay = (port) => {
   press_space(port);
   run(port, 10);
@@ -241,7 +241,7 @@ test("deuce: a point gives the advantage, losing the next returns to deuce", () 
   assert.equal(root.mcMes.mes_txt, "DEUCE");
 });
 
-// A player one step before the racket meets the ball: 0 is you and 1 the computer.
+// Player 1 step before contact: 0 you, 1 computer.
 function mid_swing(pn, stroke_type) {
   const [hit_x1, hit_x2] = pn
     ? stroke_type === SMASH
@@ -356,7 +356,7 @@ test("a high clay bounce is not a free smash", () => {
   assert.equal(stroke(COURTS.hard, 80), 3);
   assert.equal(stroke(COURTS.clay, 80), 1);
   assert.equal(stroke(COURTS.hard, 60), 1);
-  assert.equal(stroke(COURTS.grass, 60), 3); // a low bounce is smashed lower
+  assert.equal(stroke(COURTS.grass, 60), 3); // low bounce, lower smash
 });
 
 test("Control 10 lands closer to the aim than Control 1, which can miss the court from a corner aim", () => {
@@ -371,7 +371,7 @@ test("Control 10 lands closer to the aim than Control 1, which can miss the cour
     for (let i = 0; i < 200; i++) {
       const { dx, dy } = strike(port);
 
-      miss += Math.hypot(dx + 120, dy + 1040 / 3); // the middle of the far left corner cell
+      miss += Math.hypot(dx + 120, dy + 1040 / 3); // middle of the far left cell
       if (dx < -180 || dy < -360) out++;
     }
 
@@ -447,7 +447,7 @@ const roster = (name) => {
   return { ...player, skills: player.sets[COURTS.hard.surface] };
 };
 
-// A neutral athlete with one player's trait and hand, so nothing else differs.
+// Neutral athlete + 1 player's trait and hand.
 const like = (name) => ({
   ...athlete(),
   trait: roster(name).trait,
@@ -483,7 +483,7 @@ test("a left-hander plays a forehand on the left and a backhand on the right, as
 
   const nadal = like("NADAL");
 
-  // The computer faces you, so its right hand is on your left.
+  // Computer faces you: its right is your left.
   assert.deepEqual(swing(0, athlete(), -30), {
     stroke: BACK,
     zone: [-60, 10],
@@ -558,13 +558,13 @@ test("a left-hander tosses from the other side and swaps the running poses", () 
 
 test("each court has its own ground", () => {
   const ground = (court) =>
-    situation({}, { court }).root.mcNet.tint?.("#5f9700") ?? "#5f9700"; // the net is seen through
+    situation({}, { court }).root.mcNet.tint?.("#5f9700") ?? "#5f9700"; // net is see-through
 
   assert.equal(ground(COURTS.grass), "#5f9700"); // as drawn
   assert.equal(new Set(Object.values(COURTS).map(ground)).size, 4);
 });
 
-// One shot by the user from a chosen situation. A random number near one aims wide, which shows the spread.
+// Your shot from a set situation. Random near 1 aims wide, shows spread.
 function rally_shot(you, { setup, stroke = FORE, me, ball } = {}) {
   const port = situation({}, { you, random: () => 0.9 });
 
@@ -693,14 +693,14 @@ test("Sharapova is more exact on a break point, against her or for her", () => {
   assert.deepEqual(
     against("SHARAPOVA", { setup: { point: [3, 0] } }),
     same_shot,
-  ); // a game point only
+  ); // game point only
   assert.deepEqual(
     against("SHARAPOVA", { setup: { point: [3, 3] } }),
     same_shot,
   );
 });
 
-// A serve is struck high, as a smash.
+// Serves are hit high, as a smash.
 const serve = (point, fault_cnt = 0) => ({
   setup: { rally_cnt: 0, point, fault_cnt },
   stroke: SMASH,
@@ -902,7 +902,7 @@ test("the computer gets nervous on its own serve too", () => {
     return [port.root.mcBall.dx, port.root.mcBall.dy];
   };
 
-  // 40-30 to you is its break point. A high random number lands on the far side of its aim.
+  // 40-30 to you = its break point. High random = far side of its aim.
   const [nervous, calm] = [landed([3, 2]), landed([0, 0])];
 
   assert.ok(
@@ -1020,9 +1020,9 @@ test("the computer starts its swing for any ball it can reach, volley or bounced
     [swings(athlete()), swings(net), swings(like("VENUS"))],
     [false, true, true],
   );
-  assert.equal(swings(net, { bound: 1, lift: 1 }), false); // net reach is for volleys
+  assert.equal(swings(net, { bound: 1, lift: 1 }), false); // reach is for volleys
   assert.equal(swings(like("VENUS"), { bound: 1, lift: 1 }), true);
-  assert.equal(swings(net, { vh: 5, down: 4 }), false); // it bounces before the racket meets it
+  assert.equal(swings(net, { vh: 5, down: 4 }), false); // bounces before contact
 });
 
 test("the computer tires too", () => {
@@ -1039,7 +1039,7 @@ test("the computer tires too", () => {
   assert.ok(step(20) < step(0));
 });
 
-// A ball about to bounce for the second time, so that whoever hit it wins the point.
+// About to bounce a 2nd time: the hitter wins.
 function let_bounce(port, ball) {
   Object.assign(port.root, { play_result: 0 });
   Object.assign(port.root.mcBall, {
@@ -1070,7 +1070,7 @@ test("the table after a game counts aces, winners and double faults for both pla
   let_bounce(port);
   Object.assign(root, { rally_cnt: 4 }); // your shot, untouched
   let_bounce(port);
-  Object.assign(root, { rally_cnt: 2 }); // the computer's return, untouched: not an ace
+  Object.assign(root, { rally_cnt: 2 }); // computer's return, untouched: no ace
   let_bounce(port, { side: 1, vy: 300 });
   Object.assign(root, { rally_cnt: 1 }); // the computer's serve, untouched
   let_bounce(port, { side: 1, vy: 300 });
@@ -1216,7 +1216,7 @@ test("a serve shows its speed: Serve 1 about 130 km/h, Serve 10 about 220, and t
   assert.ok(slow > 80 && slow < 150, `${slow}`);
   assert.equal(shown(athlete({ serve: 10 })), 220);
   assert.ok(shown(like("OSAKA")) > shown(athlete()));
-  // A rally shot leaves the last serve's speed alone.
+  // Rally shots keep the last serve speed.
   assert.equal(rally_shot(athlete()).port.root.record.serve, "");
 });
 
@@ -1296,7 +1296,7 @@ test("the rally counter counts shots, and the table keeps the fastest serve and 
   });
   port.step();
   assert.equal(root.record.rally, 7);
-  // A shot after the point is decided does not count.
+  // Shots after the point do not count.
   Object.assign(root, { play_result: 2, rally_cnt: 30 });
   Object.assign(root.mcPlayer0, { stat: 3, cnt: 2 });
   Object.assign(root.mcBall, {
@@ -1409,7 +1409,7 @@ test("after a game the last point is shown again, then the charts, and Space goe
       ],
     );
 
-    // Before the replay Space starts it, then it skips it, and from the charts it goes on.
+    // Space: starts the replay, skips it, leaves the charts.
     if (wait === 5) {
       press_space(port);
       assert.equal(root.mcPlayer0._visible, false);
@@ -1419,7 +1419,7 @@ test("after a game the last point is shown again, then the charts, and Space goe
     if (wait < 400) press_space(port);
     assert.deepEqual([root.server, root.mcPlayer0._visible], [0, true]);
     press_space(port);
-    // The next game starts as if nothing had been shown.
+    // Next game starts clean.
     assert.ok(root.mcPlayer0._visible && root.mcPlayer1._visible);
     assert.deepEqual(
       [root.server, root.rally_cnt, root.mcPlayer1.stat, root.mcPlayer0.stat],
@@ -1434,7 +1434,7 @@ test("after a game the last point is shown again, then the charts, and Space goe
   }
 });
 
-// A rally of the computer's and yours, and then the point that wins the game.
+// Rally, then the game-winning point.
 const game_won = (games) => {
   const port = situation({});
 
@@ -1453,7 +1453,7 @@ const game_won = (games) => {
   return port;
 };
 
-// How many steps the replay starts after the point, and how many it takes.
+// Steps from point to replay, and replay length.
 const replay_of = (games) => {
   const port = game_won(games),
     { mcPlayer0 } = port.root;
@@ -1488,7 +1488,7 @@ test("Space during any angle of a replay shows the charts, and a second one star
     run(port, from + Math.floor(part * length));
     assert.equal(root.mcPlayer0._visible, false);
     press_space(port);
-    // Right after the start of a replay a press does nothing: it was meant for what was there before.
+    // Early presses are ignored: meant for the last screen.
     assert.deepEqual(
       [root.server, root.mcPlayer0._visible],
       [0, Math.floor(part * length) + 1 >= 20],
@@ -1554,7 +1554,7 @@ test("the replay screen shows a point from the toss until the score has been cal
   }
 });
 
-// A point that you serve and somebody wins, up to the next one.
+// Your served point, to the next one.
 const point_played = (port) => {
   const { root } = port;
 
@@ -1806,7 +1806,7 @@ test("a smash shakes the picture for a moment, and a serve does not", () => {
   );
 });
 
-// The loudness of the crowd's murmur at a score.
+// Crowd murmur at a score.
 const murmur = (score) => {
   const port = situation({});
 
@@ -2004,7 +2004,7 @@ test("effects are drawing only: a match plays the same with them on and off", ()
       act();
       port.step();
       if (reviewing()) reviews++;
-      until(() => !reviewing(), port.step); // the match stands still for a closer look
+      until(() => !reviewing(), port.step); // match holds for a close look
 
       return [
         drawn,
@@ -2367,7 +2367,7 @@ test("Up is a lob over a computer at the net, deep and out of its reach, and a n
     assert.ok(shot({ keys }).speed > 0.9 * shot({ keys, com: -380 }).speed); // to pass it
 });
 
-// Your shot comes down at vx in a rally, and nobody gets to it.
+// Your rally shot lands at vx, untouched.
 const shot_down_at = (vx, settings) => {
   const port = situation({ rally_cnt: 4 }, { settings });
 
@@ -2413,7 +2413,7 @@ test("a ball that is just out gets a closer look, for a second and a half, and t
 
     assert.equal(seen > 0, looks, `${vx}`);
     assert.deepEqual(root.point, [0, 1]);
-    if (looks) assert.deepEqual([from, seen], [30, 45]); // after the call, and 45 steps are 1.5 s
+    if (looks) assert.deepEqual([from, seen], [30, 45]); // after the call; 45 steps = 1.5 s
     assert.ok(root.mcPlayer0._visible && root.mcBall._visible);
   }
 
@@ -2435,7 +2435,7 @@ test("Space skips the closer look, but neither serves nor swings", () => {
   run(port, 2);
   assert.ok(!root.reviewing());
   run(port, 40);
-  assert.equal(root.mcPlayer0.stat, PS_SERVE); // the key is still down
+  assert.equal(root.mcPlayer0.stat, PS_SERVE); // key still down
 });
 
 const press_and_hold = (port, steps) => {
@@ -2478,7 +2478,7 @@ test("a smash holds the picture for one step, and the ball goes on", () => {
   assert.ok(held.every(([, moves]) => moves));
 });
 
-// Your serve with Space at a step of the toss: what was told of the hit, and where the ball was going.
+// Your serve at a toss step: hit report and target.
 const serve_at = (
   press,
   { fault = 0, skills = { control: 1 }, seed = 7 } = {},
@@ -2488,7 +2488,7 @@ const serve_at = (
     { mcPlayer0: me, mcBall } = root;
 
   root.fault_cnt = fault;
-  if (fault) port.key(UP, true); // deep, where a serve can go long
+  if (fault) port.key(UP, true); // deep: serves can go long
   port.key(SPACE, true);
   port.step();
   port.key(SPACE, false);
@@ -2538,7 +2538,7 @@ test("a second serve at the top of the toss lands safely and bounces higher", ()
 });
 
 test("only on hard the computer dives for a ball that passes it, also further back but never for a serve, and then needs time to get up", () => {
-  // You hit to the left from the middle, with the computer further and further to the right.
+  // You hit left from the middle, computer ever further right.
   const dives = (opponent, vy, net_flg = 1, rally_cnt = 3) => {
     let count = 0;
 

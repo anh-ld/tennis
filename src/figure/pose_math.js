@@ -1,32 +1,31 @@
-// A pose is the joints of a figure in its own frame, for src/figure/hero.js: x grows towards the racket's side, y = 0 is the ground and z
-// goes the way it faces, so that one set serves both ends of the court.
+// A pose = joints for hero.js. x: racket side, y = 0: ground, z: facing. Works for both court ends.
 import { clamp } from "../util.js";
 
 export const base = {
   hip: [0, -43],
-  chest: [0, -66], // the middle of the hips and of the shoulders
+  chest: [0, -66], // middle of hips, of shoulders
   fr: [6.4, -6.2],
-  fl: [-9.4, -6.2], // the ankles, on the racket's side and on the other
+  fl: [-9.4, -6.2], // ankles: racket side, other
   r: [24, -62, 9],
   l: [-13, -46, 2],
-  turn: 0.16, // the racket hand, the free hand, and how far the racket is turned from upright
-  tip: 0.18, // how far the racket leans ahead
-  open: 0, // how far the strings look up
-  faces: 0.3, // and to the racket's side
-  twist: 0, // how far the shoulders are turned to the racket's side
-  dip: 0, // how far the shoulder of the racket hangs below the other one
-  head: 0, // how far the head leans
-  chin: 0.12, // how far the face is lifted
-  nod: 0, // how far the head hangs
+  turn: 0.16, // racket hand, free hand, racket turn from upright
+  tip: 0.18, // racket lean ahead
+  open: 0, // strings up
+  faces: 0.3, // strings to the racket side
+  twist: 0, // shoulder turn to the racket side
+  dip: 0, // racket shoulder drop
+  head: 0, // head lean
+  chin: 0.12, // face up
+  nod: 0, // head down
 };
 export const between = (a, b, k) =>
   typeof a === "number"
     ? a + (b - a) * k
     : [0, 1, 2].map((i) => (a[i] ?? 0) + ((b[i] ?? 0) - (a[i] ?? 0)) * k);
-export const stance_of = ({ stance, twist }) => stance ?? twist * 0.4; // how far the hips are turned
-// How far the head turns with the shoulders by itself, and the turn of its own that makes it look at `angle`.
+export const stance_of = ({ stance, twist }) => stance ?? twist * 0.4; // hip turn
+// Share of shoulder turn the head follows, and the extra turn to look at `angle`.
 export const FOLLOWS = 0.35;
-// A server looks up along the free arm, side-on like the chest.
+// Server looks up the free arm, side-on.
 export const gaze_at = (angle, { twist }, left, label) =>
   label === "toss"
     ? twist * (1 - FOLLOWS)
@@ -57,8 +56,7 @@ export function blend(from, to, k) {
 export const plus = (a, b, k = 1) =>
   [0, 1, 2].map((i) => (a[i] ?? 0) + (b[i] ?? 0) * k);
 
-// A value at a frame, from [frame, value] in order. The curve goes through every value without a corner, as a limb does not change its
-// speed at once, and never beyond the values on both sides (a monotone cubic).
+// Value at a frame from [frame, value] points. Smooth, no overshoot (monotone cubic).
 export function ramp(points, frame) {
   const next = points.findIndex(([at]) => at >= frame);
 
@@ -92,7 +90,7 @@ export function ramp(points, frame) {
       );
 }
 
-export const HEAD_AT = 39.6; // from the hand to the middle of the strings
+export const HEAD_AT = 39.6; // hand to middle of strings
 
 export const shaft = ({ turn, tip }) => {
   const long = Math.hypot(1, tip);
@@ -100,6 +98,6 @@ export const shaft = ({ turn, tip }) => {
   return [Math.sin(turn) / long, -Math.cos(turn) / long, tip / long];
 };
 
-// The two ends of the strings, for the trail of a swing.
+// Both ends of the strings, for the swing trail.
 export const strings = (pose) =>
   [22, 57].map((up) => plus(pose.r, shaft(pose), up));

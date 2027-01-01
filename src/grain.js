@@ -1,4 +1,4 @@
-// The fine uneven grain of the courts, and of the boards in front of them.
+// Grain of courts and boards.
 import { seeded } from "./util.js";
 import { NAVY } from "./palette.js";
 
@@ -10,13 +10,13 @@ export function blank(side) {
   return [canvas, canvas.getContext("2d")];
 }
 
-// A square of random dots, some lighter and some darker than the ground. strength is their highest alpha, from 0 to 255.
+// Random light and dark dots. strength: max alpha, 0..255.
 export function speckle(side, random, [light, dark], strength) {
   const [canvas, ctx] = blank(side);
   const image = ctx.createImageData(side, side);
 
   for (let i = 0; i < image.data.length; i += 4) {
-    const value = random() + random() - 1; // mostly weak, seldom strong
+    const value = random() + random() - 1; // mostly weak
 
     image.data.set(value > 0 ? light : dark, i);
     image.data[i + 3] = Math.abs(value) * strength;
@@ -28,7 +28,7 @@ export function speckle(side, random, [light, dark], strength) {
 }
 
 const SIDE = 640,
-  SCALE = 2; // the piece of a board that repeats, in pixels, and how many of them a unit has
+  SCALE = 2; // repeating tile in pixels, pixels a unit
 
 const TONES = [
   [150, 178, 255],
@@ -43,7 +43,7 @@ function navy_tile() {
   ctx.fillStyle = NAVY;
   ctx.fillRect(0, 0, SIDE, SIDE);
 
-  // Soft patches: a few dots enlarged in two steps. They lie three by three, so that the edges fit.
+  // Soft patches: dots enlarged twice, laid 3 x 3 so edges fit.
   for (const [cells, strength] of [
     [4, 34],
     [14, 30],
@@ -65,7 +65,7 @@ function navy_tile() {
   return tile;
 }
 
-// What boards are filled with. unit is how much of the canvas's own space one unit of the stage is.
+// Board fill. unit: canvas size of 1 stage unit.
 export function navy(ctx, unit = 1) {
   paint ??= ctx.createPattern(navy_tile(), "repeat");
   paint.setTransform(new DOMMatrix([unit / SCALE, 0, 0, unit / SCALE, 0, 0]));

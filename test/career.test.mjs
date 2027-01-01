@@ -198,7 +198,7 @@ test("a new outfit and the challenge are told before records, which the report m
   assert.equal(news.length, 5);
 });
 
-// NADAL as a rival with this memory, after the career was saved and loaded.
+// NADAL with this memory, after save and load.
 const reloaded = (memory) => {
   const career = new_career();
 

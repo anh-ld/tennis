@@ -1,4 +1,4 @@
-// What makes the match look alive, and can be switched off: the ball and its trail, dust, sparks, long shadows and a net that shakes.
+// Optional effects: ball trail, dust, sparks, long shadows, net shake.
 import { is_save } from "../figure/reach.js";
 import { lettering } from "../ink.js";
 import { multiply } from "../movie.js";
@@ -10,28 +10,27 @@ import { is_ace, PS_SERVE, PS_STROKE } from "./states.js";
 import { isEntitled } from "../systems/entitlements.js";
 import { CYAN, GOLD, PINK } from "../palette.js";
 
-// The trail of a serve or smash, and of a shot with a lot of spin.
+// Trails: serve or smash, heavy spin.
 const HOT = () => "#ffc46b",
   SPINNING = () => "#a8ecff",
   MUCH_SPIN = 8;
 const COSMIC = [GOLD, PINK, CYAN, "#b6f04a"];
 const CHALK = () => "#ffffff";
 const DOTS = 9,
-  DOTS_A_STEP = 3; // so close that they join up
+  DOTS_A_STEP = 3; // close enough to join
 const BRUSH = 7,
-  SHAKE = 24; // how closely over the net a ball makes it shake, and for how many steps
-const SEEN = 18; // steps of the mark over the computer's head that says it saw your shot coming
-const JOLT = 9; // steps that a smash shakes the picture
-const HIT_STOP = 2; // steps with the one of the hit, as the picture stands still until the last
-const SAVE = 5; // the step of a stroke at which a player at full stretch slides or lands
+  SHAKE = 24; // max ball distance to the net's top to shake it, steps of shaking
+const SEEN = 18; // steps of the "saw it coming" mark
+const JOLT = 9; // steps of smash shake
+const HIT_STOP = 2; // steps, hit included; picture frozen until the last
+const SAVE = 5; // stroke step of a full-stretch slide or landing
 
 const hide_drawing = (clip) => {
   for (const child of clip._children.values()) child._visible = false;
 };
 
-// The players' own shapes on the court, from their feet away from the sun on the left, in place of the original's discs.
-// The sun sinks from game to game, and stands high on a hot day. The lamps of a night match make a short shadow. Under clouds there
-// is only a soft one around the feet.
+// Player shadows, replacing discs. Sun on the left, sinks each game, high on hot days. Night: short. Clouds: soft, at
+// the feet.
 function lay_shadow(clip, mc, i, cast, { night, dull, high, mirror, sun }) {
   hide_drawing(clip);
   let dark = null;
@@ -68,24 +67,24 @@ function lay_shadow(clip, mc, i, cast, { night, dull, high, mirror, sun }) {
   };
 }
 
-// light is { night, dull, high, mirror, sun() }, as in src/match/picture.js.
+// light: { night, dull, high, mirror, sun() }, see picture.js.
 export function create_effects(t, court, cast, light) {
   const { mcBall, mcBallShadow, mcNet, mcTrail, mcDust, mcSpark } = t;
   const players = [t.mcPlayer0, t.mcPlayer1],
     clouds = [t.mcStep0, t.mcStep1];
   const dust = () => court.dust;
-  const path = []; // where the ball was drawn in the last steps, newest first
+  const path = []; // last ball places, newest first
   let shaking = 0,
     was_vy = 0;
   let jolt = 0;
 
   t.jolt = () => jolt / JOLT;
-  // A smash, an ace or a save holds the picture for a step. Only the picture: the match and the keys go on.
+  // Smash, ace or save: picture freezes 1 step. Match and keys go on.
   let hit_stop = 0;
 
   t.hit_stop = () => hit_stop > 0;
   let saw = 0; // steps left of that mark
-  let waiting = 0; // steps the server has bounced the ball
+  let waiting = 0; // steps of the server's ball bounce
 
   [t.mcShadow0, t.mcShadow1].forEach((clip, i) =>
     lay_shadow(clip, players[i], i, cast, light),
@@ -164,7 +163,7 @@ export function create_effects(t, court, cast, light) {
     struck({ side }) {
       const smash = players[side].stroke_type === SMASH;
 
-      if (smash && t.rally_cnt > 1) jolt = JOLT; // not a serve, which is struck in the same way
+      if (smash && t.rally_cnt > 1) jolt = JOLT; // not a serve, hit the same way
       const saved = !smash && is_save(players[side].motion);
 
       if (jolt === JOLT || saved) hit_stop = HIT_STOP;

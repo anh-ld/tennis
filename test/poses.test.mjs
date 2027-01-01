@@ -21,7 +21,7 @@ import { fake_canvas } from "./canvas.mjs";
 import game from "../assets/game.json";
 
 const { labels } = game.sprites[253];
-// A stroke at a frame that meets its ball at { x, h, z }.
+// Stroke frame meeting its ball at { x, h, z }.
 const struck = (name, frame, ball, aim = 0) =>
   swing(name, frame, { met: true, from: 0, aim, ...ball }, { save: ball.save });
 
@@ -156,7 +156,7 @@ test("the hand gets to the ball on an arm of its own length", () => {
 });
 
 test("a player in the middle of a hop comes down when the point is over", () => {
-  // In this match a point ends just as the opponent hops.
+  // Here a point ends as the opponent hops.
   const random = seeded(163),
     players = [ROSTER[9], ROSTER[26 % ROSTER.length]].map((it) => ({
       ...it,
@@ -376,7 +376,7 @@ test("a backhand has its arms out to the side, clear of the body, also for a bal
           at(frame).chest[0] - at(frame).r[0] > 8,
           `${label} ${x} ${frame}`,
         );
-      // Across the court one hand ends far out, and two hands end by the ear. A ball at the body is only blocked.
+      // Cross-court: 1 hand ends far out, 2 by the ear. Ball at the body: blocked.
       const { r, chest } = struck(label, 8, { x, h: 50, z: 15 }, 0.5);
 
       assert.ok(
@@ -627,14 +627,14 @@ test("only a smash, as the match calls it, and a serve are hit overhead, and a h
     [swing(high, 1), swing(high, 2), swing(high, 3), swing({ vh: 30 }, 3)],
     [0, 0, 1, 0],
   );
-  const [mc, motion] = make({ vh: 90 }, 5, 3); // a serve that is hit early
+  const [mc, motion] = make({ vh: 90 }, 5, 3); // early serve
 
   motion.step();
   Object.assign(mc, { stat: 3, stroke_type: 1 });
   motion.step();
   assert.equal(mc.motion.over, 1);
 
-  // The racket goes back for what is to come.
+  // Backswing fits the coming ball.
   const waits = (ball) => {
     const [mc, motion] = make(
       { vy: 300, ay: 10, up: 5, down: 5, bound: 1, ...ball },
@@ -721,7 +721,7 @@ test("a save swings on after the hit without a jump, with the back half turned o
         `${save} ${label}: the arm moves on`,
       );
       const ahead = (pose) =>
-        (pose.r[2] ?? 0) + (39.6 * pose.tip) / Math.hypot(1, pose.tip); // the strings, seen from the side
+        (pose.r[2] ?? 0) + (39.6 * pose.tip) / Math.hypot(1, pose.tip); // strings, side view
 
       assert.ok(
         ahead(at(1)) < -30 &&
@@ -807,7 +807,7 @@ test("a drive down the line goes on after its ball, and one across the court rou
   ]) {
     const x = 50 * way,
       at = (frame, aim) => struck(label, frame, { x, h: 45, z: 12 }, aim);
-    const off = (aim) => (x - strings(at(7, aim))[0]) * way; // how far the racket has left the ball's line
+    const off = (aim) => (x - strings(at(7, aim))[0]) * way; // racket distance from the ball's line
 
     assert.ok(
       off(0) < off(-0.6 * way) - 30,
@@ -1102,7 +1102,7 @@ test("a forehand drive is hit with the legs, and moves smoothly", () => {
   for (const label of ["fore", "fore_lasso", "fore_jump", "fore_wide"]) {
     const at = (frame) => struck(label, frame, { x: 54, h: 50, z: 14 });
 
-    // The lasso gets its force from the arm, which whips over the head.
+    // Lasso power comes from the arm, over the head.
     if (label !== "fore_lasso")
       assert.ok(
         at(1).hip[1] - at(7).hip[1] > 10 && at(7).fr[1] < -12,
@@ -1154,7 +1154,7 @@ test("a player who is tired, or whose toss clip has ended, goes on without a jum
   clip._currentframe = 3;
   clip.act = null;
 
-  // Four pictures a step, and the clip stops as it comes to its last frame.
+  // 4 pictures a step; clip stops at its last frame.
   for (let step = 1; step < 12; step++)
     for (let part = 1; part <= 4; part++) {
       Object.assign(drawing, {
@@ -1226,7 +1226,7 @@ test("a forehand drive is as strong on a low ball hit straight ahead, the most u
               ),
             ) < (joint === "r" ? 6 : 5),
             `${label} ${joint} jumps at ${f}`,
-          ); // the hand is fastest just after the hit
+          ); // hand fastest right after the hit
         }
   }
 });
@@ -1328,9 +1328,9 @@ test("the four forehands can be told apart, straight ahead and across the court"
         },
         aim,
       );
-    const ends = (label) => at(label, 10).chest[1] + strings(at(label, 10))[1]; // how far above the chest the racket ends
+    const ends = (label) => at(label, 10).chest[1] + strings(at(label, 10))[1]; // racket end height above the chest
     const off = (label) =>
-      -6.2 - Math.max(at(label, 7).fr[1], at(label, 7).fl[1]); // how high the lower foot is
+      -6.2 - Math.max(at(label, 7).fr[1], at(label, 7).fl[1]); // lower foot's height
 
     assert.ok(
       ends("fore_wide") < 0 && ends("fore") > 20,
@@ -1450,7 +1450,7 @@ test("the arm holds the racket as a real wrist could, all through every stroke",
 
       all++;
       if (strain(unit(sub(elbow, shoulder)), along, shaft, palm, side) > 0.1)
-        bad++; // some 18 degrees too far
+        bad++; // ~18° too far
     }
 
   assert.ok(bad / all < 0.05, `${bad} of ${all} moments`);

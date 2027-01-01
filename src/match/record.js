@@ -1,8 +1,8 @@
-// Counts what a match is remembered by, in t.record.
+// Match stats, in t.record.
 import { is_ace, RESULT_FAULT, RESULT_MISS } from "./states.js";
 import { clamp } from "../util.js";
 
-// The serve speed shown is the ball's real speed scaled: a typical Serve 1 reads about 130 km/h and Serve 10 about 220.
+// Shown speed: Serve 1 ~130 km/h, Serve 10 ~220.
 const KMH_PER_SPEED = 20 / 3,
   KMH_OFFSET = -53,
   KMH_FLOOR = 50,
@@ -15,7 +15,7 @@ export function create_record(t) {
     winners: 0,
     fastest: 0,
   }));
-  // serve and rally are the last serve's speed and the length of this rally.
+  // serve: last serve speed. rally: length now.
   const record = (t.record = {
     you,
     them,
@@ -32,7 +32,7 @@ export function create_record(t) {
       record.rally = "";
     },
     struck({ side, speed }) {
-      if (t.play_result) return; // shots played after the point is decided do not count
+      if (t.play_result) return; // shots after the point do not count
 
       if (t.rally_cnt === 1) {
         record.serve = clamp(

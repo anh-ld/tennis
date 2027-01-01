@@ -20,8 +20,8 @@ import { NIGHT, YELLOW } from "../palette.js";
 const NAME = "TENNIS GAME",
   NAME_SIZE = 74,
   NAME_Y = 92;
-const HOP = 11; // steps the ball takes from letter to letter
-// Each item has a button in game.json. The title music plays on in the settings, to set its volume by.
+const HOP = 11; // steps per letter hop
+// 1 game.json button each. Settings keep title music, for its volume.
 const MENU = [
   {
     id: 629,
@@ -68,9 +68,9 @@ function ball(ctx, x, y, r) {
   ctx.stroke();
 }
 
-// over() is the button under the mouse, if any.
+// over(): hovered button, if any.
 function title_page(over) {
-  let time = -1; // steps so far; the name stands still until the first
+  let time = -1; // steps so far; name is still until 1
 
   return {
     step() {
@@ -88,7 +88,7 @@ function title_page(over) {
           return { c, x, y: NAME_Y + ((x - 300) / 100) ** 2 * 1.6 };
         })
         .filter(({ c }) => c !== " ");
-      // The ball hops to the last letter and back, and a letter gives way where it lands.
+      // Ball hops to the last letter and back; letters dip on landing.
       const now = Math.max(0, time) + (time < 0 ? 0 : part),
         round = 2 * (letters.length - 1);
       const stop = (n) =>
@@ -157,7 +157,7 @@ const screen = {
     if (!app.settings.effects) return;
     const demo = create_demo(movie.game, app.settings);
 
-    demo.step(); // so that the first picture has it, and not the menu on white
+    demo.step(); // in the 1st picture, not a white menu
     scenery_of(t)._visible = false;
     t.onUnload = demo.end;
     t.secret = demo.all_for_vietnam;
@@ -172,7 +172,7 @@ const screen = {
       page.step();
     };
   },
-  // A click plays on to here, which ends the picture above.
+  // A click ends up here and ends the picture above.
   2: (t, { app }) => {
     t.stop();
     t.go(t._parent, app);

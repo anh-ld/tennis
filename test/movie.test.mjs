@@ -84,7 +84,7 @@ test("a title button bounces on hover, hits on press, and only reacts inside its
     app: { settings: {}, on_sound: (id) => sounds.push(id) },
   });
   const place = child(movie.root, 24)._m;
-  // The hit area is as large as the menu cell: 260 x 38.
+  // Hit area = menu cell, 260 x 38.
   const [left, top] = [place[4], place[5]];
 
   movie.mouse_move(left + 259 * place[0], top + 37 * place[3]);
@@ -114,7 +114,7 @@ test("letting go outside a pressed button does not click it", () => {
   assert.equal(button.state, "up");
 });
 
-// Stands in for the canvas, which the tests do not have, and records what gets filled.
+// Canvas stub, records fills.
 function painted(movie) {
   const fills = [];
   const gradient = () => ({

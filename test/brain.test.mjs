@@ -5,11 +5,11 @@ import { create_brain, habit_text, STRENGTHS } from "../src/match/brain.js";
 import { STYLES } from "../src/styles.js";
 import { seeded } from "../src/util.js";
 
-const SLOW = { timeout: 30_000 }; // thousands of shots, which take over 5 seconds on a busy computer
+const SLOW = { timeout: 30_000 }; // 1000s of shots, > 5 s on a busy computer
 const brain = (opponent = "normal", style) =>
   create_brain({ opponent, style, court: COURTS.hard, random: seeded(5) });
 
-// A hit from the middle of its baseline, a little simpler than the match's own.
+// Hit from its baseline middle, simplified.
 const try_shot = (x, y, pace) => {
   const [vx, vy, vh] = [0, -360, 40];
   const steps = Math.hypot(x - vx, y - vy) / (23 * pace);
@@ -117,7 +117,7 @@ test(
       );
     }
 
-    // Hard nearly always hits past you from there anyway.
+    // Hard nearly always passes you there.
     assert.ok(past("normal", 380, 150) > past("normal", 380, 380) + 0.08);
     assert.ok(past("hard", 380, 150) >= past("hard", 380, 380));
     assert.equal(past("easy", 380, 150), past("easy", 380, 380));
@@ -139,7 +139,7 @@ test("it learns where you like to hit and to serve, and leans that way", () => {
 
     for (let i = 0; i < times; i++) {
       mind.watch(you(), -150);
-      mind.watch(you(), -20, 1); // the right part of the left service box
+      mind.watch(you(), -20, 1); // right part of the left box
     }
 
     return {

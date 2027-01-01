@@ -23,7 +23,7 @@ const game = JSON.parse(
 
 const { page, texts, made, count } = fake_canvas();
 
-// A match of two players of the roster, from the number `first` on, with the bot on the near side.
+// 2 roster players from number `first`, bot near.
 function a_match(
   court,
   { first = 0, slowness = 8, settings, ...fixture } = {},
@@ -249,7 +249,7 @@ test("in a replay the racket is at the ball when the ball turns around", (t) => 
       seen = shown;
     },
   );
-  const rules = root.onEnterFrame; // as in a match, the film is made in the middle of a step
+  const rules = root.onEnterFrame; // filmed mid-step, as in a match
 
   root.onEnterFrame = () => {
     tv.before_step();
@@ -312,7 +312,7 @@ test("in a replay the racket is at the ball when the ball turns around", (t) => 
 
 test("what stands still in a match is painted once, and its picture is given back at the end", () => {
   const { movie, step } = a_match(COURTS.hard);
-  const grain_laid = () => count.sizes[2520]; // how often the picture of the court's grain was used, by its width
+  const grain_laid = () => count.sizes[2520]; // uses of the court grain picture, by width
   const window_sized = () =>
     made.filter(({ width, height }) => width === 1400 && height === 900).length;
   const before_it = window_sized();
@@ -328,7 +328,7 @@ test("what stands still in a match is painted once, and its picture is given bac
   movie.draw(page, 1.6, 250, 0); // another size
   assert.equal(texts.filter((text) => text === "ANH-LD").length, 2);
   assert.equal(window_sized(), before_it + 1);
-  // The boards are painted again when they show something new, as here the length of the rally.
+  // Boards repaint on change, here the rally length.
   const boards = () => texts.filter((text) => text === "RALLY").length;
   const { record } = movie.root;
 
@@ -341,11 +341,11 @@ test("what stands still in a match is painted once, and its picture is given bac
   movie.draw(page, 1.6, 250, 0);
   assert.equal(boards(), painted + 1);
   assert.ok(texts.includes("99"));
-  // A cheer paints the walls again with the fans, but not the court or the net.
+  // Cheers repaint walls and fans, not court or net.
   Object.assign(movie.root, { point: [3, 0], play_winner: 0, play_result: 3 }); // wins the game
   movie.root.start_score();
   movie.step();
-  movie.draw(page, 1.6, 250, 0); // the sun sinks after a game, which paints everything
+  movie.draw(page, 1.6, 250, 0); // sun sinks after a game: repaints all
   const { mcNet } = movie.root,
     { tint } = mcNet,
     laid = grain_laid();

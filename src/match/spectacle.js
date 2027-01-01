@@ -1,6 +1,4 @@
-// Effects drawn over the match: a flash at the start, words for special shots, particles and shockwaves,
-// a pulse when a point is won, and a gold edge on match point.
-// They only draw: the ball, the players, the score and the number of steps stay the same.
+// Overlay effects: opening flash, shot words, particles, shockwaves, point pulse, match point gold edge. Drawing only.
 import { is_save } from "../figure/reach.js";
 import { lettering, start, write } from "../ink.js";
 import { game_point } from "../score.js";
@@ -12,7 +10,7 @@ import { CYAN, EMBER, GOLD } from "../palette.js";
 
 const SPECTACLE = Object.freeze({
   SAFE_TOP: 64,
-  CALLOUT_X: 155, // from the middle, to a corner behind the far baseline
+  CALLOUT_X: 155, // from middle, to a far corner
   CALLOUT_Y: 84,
   MAX_PARTICLES: 60,
   MAX_RINGS: 6,
@@ -201,7 +199,7 @@ function create_ring_pool(max) {
 }
 
 export function create_spectacle(t) {
-  // The particles have random numbers of their own, so that the match plays the same with effects on or off.
+  // Own random numbers: same match with effects on or off.
   const random = seeded(1337);
   const players = [t.mcPlayer0, t.mcPlayer1];
   const particles = create_particle_pool(SPECTACLE.MAX_PARTICLES, random);
@@ -215,7 +213,7 @@ export function create_spectacle(t) {
   let lastCallout = "";
   let pointBannerShown = false;
 
-  // The corner away from the opponent, so that play goes on clear of the words.
+  // Corner away from the opponent.
   const corner_x = () =>
     SCREEN.x + (t.mcPlayer1._x > SCREEN.x ? -1 : 1) * SPECTACLE.CALLOUT_X;
 
@@ -254,7 +252,7 @@ export function create_spectacle(t) {
 
   let started = false;
 
-  // An effect as the match starts, so that promo clips do not begin on a still picture.
+  // Opening effect, so promo clips start moving.
   show_banner("PLAY!", {
     x: SCREEN.x,
     y: 215,
@@ -292,7 +290,7 @@ export function create_spectacle(t) {
   return {
     new_point() {
       if (started) {
-        // A replay holds the match still, so what it interrupted would go on in the next game.
+        // A replay would carry it into the next game.
         banner = null;
         pulseSteps = 0;
         particles.clear();
@@ -430,7 +428,7 @@ export function create_spectacle(t) {
       check_point_tension();
     },
 
-    // Behind the players and the ball, so that no word ever hides the ball.
+    // Behind players and ball: never hides the ball.
     paint_words(ctx, world, part) {
       const showBanner =
         banner &&

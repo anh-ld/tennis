@@ -1,4 +1,4 @@
-// A match on its clip: puts the rules, the sounds and the picture together.
+// Joins rules, sounds and picture of a match.
 import { after, SPACE_KEY, stop, wait_for_space } from "../clips.js";
 import { create_announcer } from "./announcer.js";
 import { create_picture } from "./picture.js";
@@ -9,12 +9,12 @@ import { in_weather } from "./weather.js";
 
 export const MATCH = 282; // its clip in game.json
 
-// The fixture has:
-//   players: you and the computer, as in src/players.js, each with the skills for this match
-//   court, weather (or null), city (what its stadium looks like, if it is a particular one)
-//   opponent: the computer's strength, or undefined for the original's own computer
-//   memory: what the computer remembers of you
-//   on_end(result): what comes after the match
+// fixture:
+// players: [you, computer], see players.js, with this match's skills
+// court, weather (or null), city (or none)
+// opponent: strength, undefined = original computer
+// memory: what it remembers of you
+// on_end(result)
 function start_match(t, { app }, fixture) {
   const { court, weather } = fixture;
   const listeners = [];
@@ -44,7 +44,7 @@ function start_match(t, { app }, fixture) {
   const picture = create_picture(t, app, fixture, played);
 
   t.replay_takes_space = picture.takes_space;
-  // The title's match has no closer look, as its menu is in front.
+  // Title match: no close looks, menu in front.
   if (!app.demo) Object.assign(t, picture.reviews);
   listeners.push(
     create_record(t),
@@ -87,17 +87,17 @@ const reviewed = (t, then) => (t.review ? t.review(then) : then());
 
 const stroke_end = (pn) => (t) => t._parent._parent.start_wait(pn);
 
-// The scripts of a match and of the clips inside it. fixture_of(t) gives the match to play.
+// Match and clip scripts. fixture_of(t): match to play.
 export const match_scripts = (fixture_of) => ({
   [SPACE_KEY]: wait_for_space,
   [MATCH]: { 1: (t, movie) => start_match(t, movie, fixture_of(t)) },
-  // The players' animations. 153 is the computer, 253 is you.
+  // Player animations: 153 computer, 253 you.
   153: { 1: stop },
   253: { 1: stop },
   150: { 8: stop },
   250: { 8: stop },
-  574: { 1: stop }, // the dust of a bounce
-  575: { 1: stop }, // the spark of a hit
+  574: { 1: stop }, // bounce dust
+  575: { 1: stop }, // hit spark
   104: { 21: stroke_end(1) },
   122: { 21: stroke_end(1) },
   139: { 17: stroke_end(1) },

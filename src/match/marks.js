@@ -1,16 +1,16 @@
-// What a match leaves on the court: ball marks and slides on clay, worn grass at the baselines. Drawing only.
+// Court wear: ball marks, clay slides, worn grass. Drawing only.
 import { burst } from "./stage.js";
 
 const SCALE = 2,
   MARGIN = 100,
-  STAGE = 600; // the marks are kept in a picture of the stage and a margin around it
-const KEPT = 600; // marks waiting while nothing is drawn, as in tests and hidden tabs
+  STAGE = 600; // picture of stage + margin
+const KEPT = 600; // max marks queued while nothing draws (tests, hidden tabs)
 
 export function create_marks(t, { surface }) {
   const { mcBall } = t;
   const clay = surface === "clay",
     grass = surface === "grass";
-  // ran is how many steps in a row they have run, and dx and dy the last of them on the screen.
+  // ran: steps run in a row. dx, dy: the last, on screen.
   const feet = [t.mcPlayer0, t.mcPlayer1].map((mc, i) => ({
     mc,
     cloud: t[`mcStep${i}`],

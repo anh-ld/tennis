@@ -1,8 +1,8 @@
-// This project's own lint rules. bunfig.toml turns them on.
+// Local lint rules, enabled in bunfig.toml.
 const DECLARES = ["const", "let"];
 const STANDS_APART = ["function", "class"];
 
-// Blank lines set apart imports, groups of declarations, functions, classes, blocks of several lines, and a return.
+// Blank line around imports, declaration groups, functions, classes, multi-line blocks, and before return.
 const blank_lines = {
   meta: {
     type: "layout",
@@ -18,7 +18,7 @@ const blank_lines = {
     const is_import = ({ type }) => type === "ImportDeclaration";
     const declares = (node) => DECLARES.includes(first_word(node));
 
-    // Also `t.step = () => { ... };`, which ends in a block.
+    // Also `t.step = () => { ... };`.
     function ends_in_block(node) {
       const last = sourceCode.getLastToken(node, {
         filter: ({ value }) => value !== ";",
@@ -65,7 +65,7 @@ const blank_lines = {
           )
         )
           return;
-        // A comment at the end of the line stays with the statement before it.
+        // End-of-line comments stay with their statement.
         const beside = parts.findLast(
           (part, k) =>
             k < parts.length - 1 &&

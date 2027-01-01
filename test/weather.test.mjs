@@ -34,7 +34,7 @@ test("the wind carries the ball its own way, further the harder it blows", () =>
     still.vx === 0 && soft.vx > 5 && hard.vx > 2 * soft.vx,
     [soft.vx, hard.vx].join(),
   );
-  assert.ok(hard.vx < 90, `${hard.vx}`); // never half the court
+  assert.ok(hard.vx < 90, `${hard.vx}`); // never 1/2 the court
   assert.ok(
     lands({ kind: "windy", kmh: 40, angle: -Math.PI / 2 }).vy < still.vy,
   );

@@ -1,6 +1,6 @@
 import { read, write } from "./storage.js";
 
-// What the player can change on the settings screen. Volumes go from 0 to 10.
+// Settings. Volumes 0..10.
 export const DEFAULTS = {
   music: 10,
   sound: 10,
@@ -11,11 +11,11 @@ export const DEFAULTS = {
   smooth: true,
   tips: true,
 };
-// The computer's strength, as set in src/match/brain.js.
+// Computer strengths, see brain.js.
 export const OPPONENTS = ["easy", "normal", "hard"];
 const KEY = "tennis-settings";
 
-// Anything missing or odd in the browser's storage falls back to the default. Who has played before the tips came does not need them.
+// Missing or odd = default. No tips for earlier players.
 export function load_settings(storage, played = 0) {
   const saved = read(storage, KEY);
 

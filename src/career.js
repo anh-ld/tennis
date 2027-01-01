@@ -5,7 +5,7 @@ import { is_memory } from "./match/brain.js";
 import { read, write } from "./storage.js";
 import { isEntitled } from "./systems/entitlements.js";
 
-// What stays between visits: records, rivals, titles, outfits and the challenge of the day.
+// Saved between visits: records, rivals, titles, outfits, daily challenge.
 const KEY = "tennis-career";
 
 export const new_career = () => ({
@@ -122,7 +122,7 @@ const BONUS_OUTFITS = [
 export const available_outfits = () =>
   isEntitled("premium_outfits") ? [...OUTFITS, ...BONUS_OUTFITS] : OUTFITS;
 
-// Everyone gets the same challenge all day. Most of them count only if you win the match.
+// Same for everyone all day. Most need a win.
 const CHALLENGES = [
   {
     text: "Win a match with 2 aces or more",
@@ -164,7 +164,7 @@ export function challenge_of(day) {
 
 const count = (value) => (Number.isInteger(value) && value >= 0 ? value : 0);
 
-// Anything missing or odd in the browser's storage starts from nothing.
+// Missing or odd data starts from 0.
 export function load_career(storage) {
   const saved = read(storage, KEY);
   const career = new_career();
@@ -197,7 +197,7 @@ export const save_career = (storage, career) => write(storage, KEY, career);
 export const rivalry = (career, name) =>
   career.rivals[name] ?? { won: 0, lost: 0 };
 
-// What a rival takes home from a match: the result, and your habits.
+// A rival remembers the result and your habits.
 export function remember(career, { won, opponent, memory }) {
   const rival = (career.rivals[opponent] ??= { won: 0, lost: 0 });
 
@@ -205,7 +205,7 @@ export function remember(career, { won, opponent, memory }) {
   if (memory) rival.memory = memory;
 }
 
-// Runs a change and returns the names of the outfits it opened.
+// Runs a change, returns newly unlocked outfits.
 function opening(career, change) {
   const shut = OUTFITS.filter(({ open }) => !open(career));
 
@@ -216,7 +216,7 @@ function opening(career, change) {
     .map(({ name }) => `New outfit: ${name}`);
 }
 
-// Counts a match and returns what is worth telling about it, the best first, as the report shows only three lines. day is as from today() in src/app.js.
+// Counts a match, returns its news, best first (the report shows 3). day: today() in app.js.
 export function record_match(career, match, day) {
   const news = [],
     records = [];
@@ -249,7 +249,7 @@ export function record_match(career, match, day) {
   return [...news, ...opened, ...records];
 }
 
-// event is the number of a Grand Slam event, or null for a tournament. slam: it was the fourth of one season.
+// event: Grand Slam number, null = tournament. slam: 4th title of the season.
 export function record_title(career, event, slam) {
   return opening(career, () => {
     if (event === null) career.cups++;
@@ -258,7 +258,7 @@ export function record_title(career, event, slam) {
   });
 }
 
-// The player as they walk on court, in the outfit chosen in the trophy room.
+// The player in the chosen outfit.
 export function dressed(player, career) {
   const outfits = available_outfits();
   const { id, outfit, racket, shorts } =

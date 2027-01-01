@@ -1,11 +1,11 @@
-// The ground of the match as the TV camera sees it: the same picture, laid flat on the court and looked at from anywhere.
+// Ground for the TV camera: same picture, seen from anywhere.
 import { MARGIN, SCREEN, SIZE } from "./stage.js";
 
-const SHARP = 2048; // pixels of the picture, which shows the stage and a margin around it
+const SHARP = 2048; // picture pixels, stage + margin
 
 const VERTEX =
   "attribute vec2 corner; void main() { gl_Position = vec4(corner, 0.0, 1.0); }";
-// Where the line of sight through a pixel meets the ground, and what the picture shows there.
+// Ground point under a pixel, and its color.
 const FRAGMENT = `precision highp float;
 uniform sampler2D ground;
 uniform vec3 from, right, up, ahead;
@@ -66,7 +66,7 @@ function start(canvas, picture) {
   );
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  const fine = gl.getExtension("EXT_texture_filter_anisotropic"); // keeps the far end from blurring
+  const fine = gl.getExtension("EXT_texture_filter_anisotropic"); // sharp far end
 
   if (fine) gl.texParameterf(gl.TEXTURE_2D, fine.TEXTURE_MAX_ANISOTROPY_EXT, 8);
 
@@ -81,8 +81,8 @@ function start(canvas, picture) {
   };
 }
 
-// paint(ctx, world) paints the ground of the stage, and room is how far it goes from the middle. Gives draw(ctx, lens), which
-// says whether it could, and left(), which gives the graphics card back, as a page may have only a few.
+// paint(ctx, world): stage ground. room: extent from the middle. Returns draw(ctx, lens) -> could it, and left(): frees
+// the GPU context (few per page).
 export function create_turf(paint, room) {
   let canvas, card;
 
@@ -96,7 +96,7 @@ export function create_turf(paint, room) {
     card = start(canvas, picture);
   }
 
-  prepare(); // now, as a replay must not start with a pause
+  prepare(); // now: replays must not start with a pause
 
   function draw(ctx, { from, right, up, ahead, focal }) {
     const { width, height } = ctx.canvas;

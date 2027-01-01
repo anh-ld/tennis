@@ -1,5 +1,4 @@
-// Connects the game to the Play.fun (OpenGameProtocol) browser SDK without holding the game up.
-// Does nothing unless both <meta name="x-ogp-key"> and window.__PLAYFUN_GAME_ID__ are set.
+// Play.fun (OpenGameProtocol) SDK, never blocks the game. Needs <meta name="x-ogp-key"> and window.__PLAYFUN_GAME_ID__.
 import { Events } from "../events.js";
 
 export const PLAYFUN_POINTS = Object.freeze({
@@ -38,7 +37,7 @@ export async function initPlayFun(bus, env = globalThis) {
     sdk.savePoints?.();
   };
 
-  // Points are only added during play. Never call savePoints() in a rally.
+  // Only adds points. Never savePoints() in a rally.
   bus.on(Events.MATCH_POINT, ({ winner }) => {
     if (winner === 0) add(PLAYFUN_POINTS.POINT_WON);
   });
@@ -50,7 +49,7 @@ export async function initPlayFun(bus, env = globalThis) {
   });
   bus.on(Events.MATCH_OVER, ({ won }) => {
     if (won) add(PLAYFUN_POINTS.MATCH_WON);
-    // savePoints() may open a window that blocks the game, so it waits for the end of the match.
+    // savePoints() may open a blocking window, so only after the match.
     save();
   });
 

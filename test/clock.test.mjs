@@ -57,7 +57,7 @@ test("part() runs from 0 to 1 between two steps and never leaves that range", ()
   assert.ok(Math.min(...parts) < 0.1 && Math.max(...parts) > 0.7);
 });
 
-// What happens to a device whose pictures take this many ms at [ms, time since the last one].
+// Device whose pictures take x ms at [ms, time since the last].
 const watched = (...parts) => {
   const events = [];
   const watch = create_adaptive_watch({

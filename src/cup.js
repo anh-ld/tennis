@@ -1,16 +1,16 @@
-// A tournament: 16 players and four rounds, with you in the first place of the draw. A season is four tournaments on tour.
-// Both are the same plain data, which is also how a season is saved. Everything here returns a new cup.
-//   surface: of a tournament's court, or null for a season
-//   event: which of its events is on, and titles: the ones you won
-//   draw: the players' names by place
-//   rounds: the results of this event, for each round a list of { win, lose, low }: two places, and the loser's games
-//   rival: who you met last
+// Tournament: 16 players, 4 rounds, you first. Season: 4 tournaments. Plain data, saved as is. All functions return a
+// new cup.
+// surface: tournament court, null = season
+// event: current season event. titles: those won
+// draw: player names by place
+// rounds: per round, [{ win, lose, low }]: 2 places, loser's games
+// rival: last opponent
 import { court_name, COURTS, EVENTS } from "./courts.js";
 import { player_named, ROSTER } from "./players.js";
 
 export const ROUNDS = ["1st MATCH", "2nd MATCH", "SEMI FINAL", "FINAL MATCH"];
-const LUCK = 20; // the most that luck can add to a player's 80 points of skill
-const REVENGE = 14; // points added for your rival, so that you are likely to meet again
+const LUCK = 20; // max luck added to 80 skill points
+const REVENGE = 14; // bonus for your rival, so you meet again
 
 const NAMES = ROSTER.map(({ name }) => name);
 const PLACES = NAMES.map((_, place) => place);
@@ -31,12 +31,12 @@ export const events_of = (cup) =>
 export const event_of = (cup) => events_of(cup)[cup.event];
 export const is_over = (cup) => cup.event === events_of(cup).length;
 
-// The places still in, from the top of the draw down. Yours is the first, as nobody plays on after your loss.
+// Places still in, in draw order. You first: play ends when you lose.
 export const still_in = ({ rounds }) =>
   rounds.length ? rounds.at(-1).map(({ win }) => win) : PLACES;
 export const opponent_of = (cup) => still_in(cup)[1];
 
-// Draws the places of an event, with `you` in the first.
+// Draws an event, `you` first.
 export function enter(cup, you, random) {
   const draw = [...cup.draw],
     at = draw.indexOf(you);
@@ -52,7 +52,7 @@ export function enter(cup, you, random) {
   return { ...cup, draw, rounds: [] };
 }
 
-// yours is your own result, if you play in this round.
+// yours: your result, if you play this round.
 function play_round(cup, random, yours) {
   const { surface } = event_of(cup).court;
 
@@ -89,8 +89,7 @@ function play_round(cup, random, yours) {
   return { ...cup, rounds: [...cup.rounds, results] };
 }
 
-// The cup after your match. others are the round's other matches, as [winner, loser's games, loser], and champion
-// is who won the event, once it is over for you.
+// Cup after your match. others: [winner, loser's games, loser]. champion: set once it is over for you.
 export function after_match(before, yours, random) {
   let cup = play_round(before, random, yours);
   const { draw, event, titles } = cup;
@@ -119,7 +118,7 @@ export function after_match(before, yours, random) {
   };
 }
 
-// A season as saved, or null if anything about it is odd.
+// A saved season, null if odd.
 export function check_season(saved) {
   const whole = (value, end) =>
     Number.isInteger(value) && value >= 0 && value < end;

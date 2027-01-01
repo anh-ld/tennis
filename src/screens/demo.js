@@ -1,9 +1,9 @@
 import { bot_match } from "../match/bot.js";
 import { next_scene, this_scene } from "./backdrop.js";
 
-const FIRST_BOARD = 62; // from this depth up there are only boards, messages and buttons
+const FIRST_BOARD = 62; // from this depth: boards, messages, buttons only
 
-// The match behind the title: two of the players, played by the computer, and then the next two.
+// Title match: 2 computer players, then the next 2.
 export function create_demo(game, settings) {
   let movie,
     step,
@@ -12,7 +12,7 @@ export function create_demo(game, settings) {
 
   function begin() {
     end();
-    const scene = movie ? next_scene() : this_scene(); // back from another screen, the court stays the same
+    const scene = movie ? next_scene() : this_scene(); // same court when returning
 
     ({ movie, step, end } = bot_match(game, scene, {
       random: Math.random,

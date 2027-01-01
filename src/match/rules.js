@@ -1,7 +1,5 @@
-// The rules of a match, the computer player and what the keys do. It only tells what happens: how that looks and sounds
-// is for the others in this folder.
-// Ported function by function from the original Flash game, quirks included.
-// State lives on the clip `t`, as it did in Flash.
+// Match rules, computer player, keys. Logic only; other files show and sound it. Ported 1:1 from the Flash game, quirks
+// included. State is on clip `t`.
 import { how_far } from "../figure/reach.js";
 import { DOWN, LEFT, RIGHT, SPACE, UP } from "../keys.js";
 import { game_point, match_over, points_text } from "../score.js";
@@ -44,33 +42,33 @@ import {
   RESULT_VOLLEY,
 } from "./states.js";
 
-// A neutral skill changes nothing, so a neutral match repeats the original's arithmetic.
+// Neutral skills = the original's arithmetic.
 const SPREAD_PER_CONTROL = 0.12;
 const REACH_PER_NET = 3,
   POWER_PER_NET = 0.03;
 const TIRED_PER_SHOT = 0.02,
-  TIRED_FLOOR = 0.7; // running lost per shot once a rally is longer than the stamina
-const LOB = 0.55; // how fast your lob is, next to a normal shot
-const LOB_OVER = 250; // how near the net the computer must be for it
-const TURN = 14; // steps the computer needs to turn round and run back after a lob
-const DIVE = 60; // how much further to the side a dive gets the computer
+  TIRED_FLOOR = 0.7; // speed lost per shot past stamina
+const LOB = 0.55; // lob speed / normal shot
+const LOB_OVER = 250; // computer's max distance to the net for a lob
+const TURN = 14; // steps to turn back after a lob
+const DIVE = 60; // extra dive reach
 const GET_UP = 4,
-  SLOW = 48; // after the stroke it needs these steps to stand up, and then these to run at full speed again
-const BARELY = 18; // it also dives for a ball that is this near the end of its reach
-const SAVED = 0.45; // the speed a shot loses in a save at full stretch
-const NERVES = 1.25; // the server's spread on a break point
+  SLOW = 48; // steps to stand up, then to full speed
+const BARELY = 18; // also dives this near the end of reach
+const SAVED = 0.45; // speed lost in a full-stretch save
+const NERVES = 1.25; // server's spread on break points
 
 const TOSS_H = 50;
-const TOP_H = 114; // a serve hit this high is at the top of the toss, which goes up to 118: 7 of the 21 steps in which Space serves
-// What that gives: more speed on a first serve, and on a second one a safe place and a high bounce for a little speed.
+const TOP_H = 114; // min height for a top-of-toss serve; toss peaks at 118, 7 of 21 steps
+// Top bonus. 1st serve: faster. 2nd: safe, high bounce, slightly slower.
 const FIRST_PACE = 1.08,
   SECOND_PACE = 0.94,
   SECOND_KICK = 1.2,
   SECOND_SPREAD = 0.4;
 const WM_WAIT = 1,
-  WM_MOVE = 2; // the computer standing or running
+  WM_MOVE = 2; // computer standing, running
 
-// skills are eight numbers, from 1 to 10. The original's ran from 0 to 9.
+// 8 skills, 1..10. Original: 0..9.
 function prepare_player(mc, { skills, trait = {}, left, look }, more_stamina) {
   const [forehand, backhand, serve, speed, net, control, spin, stamina] =
     skills;
@@ -91,16 +89,25 @@ function prepare_player(mc, { skills, trait = {}, left, look }, more_stamina) {
     spin,
     stamina: stamina + more_stamina,
   });
-  mc.as_forehand = (20 + (backhand - 1)) / mc.backhand; // what counting it like a forehand would add
+  mc.as_forehand = (20 + (backhand - 1)) / mc.backhand; // factor to count it like a forehand
 }
 
-// players, opponent and memory are the fixture's (src/match/match.js). court is the court as it plays in the weather,
-// from in_weather() in src/match/weather.js. held() says whether a replay or a closer look holds the match still.
-// tell(event, ...) is called with
-//   new_point; struck, { side, speed, perfect, aimed }, where perfect is a serve at the top of the toss, and aimed yours with an arrow held; whiffed: you swung and hit nothing; expected: the computer saw your shot coming; dived: it throws itself at a ball that passes it; bounced;
-//   result, res: a ball decided it, before anyone gets the point; point, or game in its place: the winner has got it; match_over;
-//   before_step; moved: the match has gone on by a step; step: a step is over, also one that was held.
-// src/match/match.js adds left: the match is taken off the stage.
+// players, opponent, memory: see match.js. court: from in_weather().
+// held(): replay or close look holds the match
+// tell(event, ...):
+// new_point
+// struck, { side, speed, perfect: top-of-toss serve, aimed: your arrow held }
+// whiffed: you missed
+// expected: computer saw it coming
+// dived: computer dives
+// bounced
+// result, res: decided, point not given yet
+// point | game: point given
+// match_over
+// before_step
+// moved: match advanced 1 step
+// step: step over, held or not
+// left (from match.js): match removed
 export function create_rules(
   t,
   { players: who, court, opponent, memory },
@@ -113,12 +120,12 @@ export function create_rules(
   const calm = { ...court, wind: null };
   const keydata = {};
   let pad_vart, pad_hori, pad_trig;
-  let expected = false; // the computer saw your last shot coming
-  let leaving = false; // your ball is going out, so it lets it go
+  let expected = false; // computer saw your last shot coming
+  let leaving = false; // your ball is going out, it leaves it
   let lobbed = false; // your last shot was a lob
-  let dives; // whether it dives for your last shot: undefined until that is needed
+  let dives; // dives for your last shot? undefined = not decided
   let running = 0,
-    last_x = 0; // which way you run
+    last_x = 0; // your run direction
 
   players.forEach((mc, i) => prepare_player(mc, who[i], stamina));
   const brain =
@@ -184,7 +191,7 @@ export function create_rules(
 
   const break_point = () => game_point(t.point, t.receiver);
 
-  // What a trait can depend on, for the player about to run or hit.
+  // Trait conditions for the player about to run or hit.
   function situation(pn) {
     const mc = players[pn];
     const serve = t.rally_cnt === 0;
@@ -219,7 +226,7 @@ export function create_rules(
     return mc.spread * effect(pn, "spread") * (nervous ? NERVES : 1);
   }
 
-  // The share of its speed a player has left.
+  // Share of speed left.
   function freshness(pn) {
     const tired = Math.max(0, t.rally_cnt - players[pn].stamina);
 
@@ -305,13 +312,13 @@ export function create_rules(
   function start_toss(pn) {
     const mc = players[pn];
 
-    if (pn === 1) mc.on_top = !!brain && random() < brain.top_serves; // the computer always hits at the same moment, so this stands for it
+    if (pn === 1) mc.on_top = !!brain && random() < brain.top_serves; // computer's hit moment is fixed, so this stands in
     mc.stat = PS_TOSS;
     mc.gotoAndStop("toss");
     mc.cnt = 0;
   }
 
-  // side is 1 when the racket arm is towards +x.
+  // side: 1 = racket arm to +x.
   function start_stroke(mc, side) {
     mc.stat = PS_STROKE;
     mc.cnt = 0;
@@ -330,8 +337,7 @@ export function create_rules(
     plan_user();
   }
 
-  // A plan is where a shot is meant to go, and the ball that would leave for there. Only the figures read it (src/match/motion.js).
-  // Yours is where the arrows point now, and soft with Down.
+  // Plan: target and the ball's launch, read only by motion.js. Yours: current arrows, soft with Down.
   function plan_shot(side, { x, y, pace, kick, soft = false }) {
     const mc = players[side],
       met = flight(mcBall, court, SWING - mc.cnt + 1).at(-1);
@@ -371,8 +377,7 @@ export function create_rules(
   const check_hit = (pn) =>
     meets(mcBall, players[pn], reach_of(players[pn], volleying()));
 
-  // A random point in cell (cx, cy) of the target area, split 3 x 3, for a player shooting up the screen.
-  // A spread above 1 can miss the cell, and the court.
+  // Random point in cell (cx, cy) of the 3 x 3 target, shooting up. spread > 1 can miss it.
   function land_in(cx, cy, spread) {
     const [x1, x2, near, far] = target_area(t.rally_cnt === 0, t.serve_pos, 0);
     const w = (x2 - x1) / 3;
@@ -393,7 +398,7 @@ export function create_rules(
     const cy = Math.sign(pad_vart) + 1;
     const [x, y] = land_in(cx, cy, spread_of(0) * serve_spread(0, mcBall));
 
-    // A deep shot goes high over a computer that has come to the net.
+    // Deep shot lobs a computer at the net.
     lobbed =
       !!brain &&
       t.rally_cnt > 0 &&
@@ -416,7 +421,7 @@ export function create_rules(
 
     mc.stat = PS_WAIT;
     mc.gotoAndStop("wait");
-    if (pn === 1 && mcBall.vy < mc.vy) mc.stat = PS_AFTER; // the ball is past it, and whose point that is comes later
+    if (pn === 1 && mcBall.vy < mc.vy) mc.stat = PS_AFTER; // ball is past it; point comes later
 
     if (pn === 1 && brain) {
       mc.net_flg =
@@ -523,7 +528,7 @@ export function create_rules(
     }
   }
 
-  // Not for a serve, so that an ace stays an ace, nor for a ball above its head or one that bounces twice before the racket is there.
+  // Not for serves (aces stay aces), balls overhead, or 2 bounces before contact.
   function may_dive(mc, volley) {
     const chance = brain?.dives[mc.net_flg ? 0 : 1];
 
@@ -583,7 +588,7 @@ export function create_rules(
     if (leaving) Object.assign(mc, { dest_x: mc.vx, dest_y: mc.vy });
   }
 
-  // Whether your shot will land clearly out. A close one counts as in.
+  // Clearly out? Close ones count as in.
   function lands_out({ vx, vy }) {
     const sure = 8,
       [x1, x2, far] = landing_box(t.rally_cnt <= 1, t.serve_pos, 0);
@@ -594,7 +599,7 @@ export function create_rules(
   function start_stroke_com() {
     const mc = players[1];
 
-    start_stroke(mc, -mc.hand); // the computer faces the other way
+    start_stroke(mc, -mc.hand); // computer faces the other way
     mc.dive = 0;
     mc.hit_y1 = -HIT_Y2;
     mc.hit_y2 = -HIT_Y1;
@@ -607,14 +612,14 @@ export function create_rules(
     );
   }
 
-  // Its aim: straight from the brain, with a spread around it as yours, wider under strain.
+  // Brain's aim + spread, wider under strain.
   function set_ball_dest_brain() {
     const { x, y, pace, kick } = brain.aim(choice(mcBall));
 
     start_move_ball(x, y, 1, pace, kick);
   }
 
-  // Safe when it is behind, most of all when you need one point for the game, and brave when it has points to spare for its own.
+  // Safe when behind, most at your game point. Brave when well ahead.
   function boldness() {
     const ahead = t.point[1] - t.point[0];
 
@@ -623,7 +628,7 @@ export function create_rules(
     return game_point(t.point, 1) && ahead > 1 ? 1 : Math.min(0, ahead / 3);
   }
 
-  // What it picks a shot by, with the ball where it hits it.
+  // Input for its shot choice at contact.
   function choice(ball) {
     const mc = players[1];
     const you = players[0];
@@ -733,7 +738,7 @@ export function create_rules(
     mcBallShadow._visible = true;
   }
 
-  // A ball at the end of the reach is only blocked back. It goes by the same measure as the dives and slides that are drawn.
+  // End-of-reach balls are blocked, same measure as drawn saves.
   function save_pace(mc, ball) {
     if (!brain || t.rally_cnt === 0 || mc.stroke_type === SMASH) return 1;
 
@@ -748,7 +753,7 @@ export function create_rules(
     );
   }
 
-  // How the ball would leave for (dx, dy). pace below 1 is a softer shot, and kick changes how high it bounces.
+  // Launch for (dx, dy). pace < 1: softer. kick: bounce height.
   function shot_to(dx, dy, side, pace = 1, kick = 1, from = mcBall) {
     const mc = players[side];
     const max_speed = {
@@ -784,7 +789,7 @@ export function create_rules(
   function start_move_ball(dx, dy, side, pace, kick) {
     const perfect = top_serve(side, mcBall);
     const { speed, ...ball } = shot_to(dx, dy, side, pace, kick);
-    const touched = t.rally_cnt === 1 && mcBall.bound === 0; // a serve must bounce first
+    const touched = t.rally_cnt === 1 && mcBall.bound === 0; // serve must bounce first
 
     Object.assign(mcBall, { side, dx, dy, bound: 0, ...ball });
     t.rally_cnt++;
@@ -799,11 +804,11 @@ export function create_rules(
 
   function move_ball() {
     if (mcBall.moving !== 1) return;
-    // On a plain copy: once move() has seen a clip, browsers run it at half the speed, also for the thousands of steps the computer thinks ahead.
+    // Plain copy: move() runs 2x slower on clips, and the computer runs it 1000s of steps ahead.
     const { vx, vy, vh, ax, ay, up, down, bound, moving, spin, kick, lift } =
         mcBall,
       ball = { vx, vy, vh, ax, ay, up, down, bound, moving, spin, kick, lift };
-    const bounced = move(ball, t.rally_cnt ? court : calm); // the wind leaves a toss alone
+    const bounced = move(ball, t.rally_cnt ? court : calm); // no wind on a toss
 
     Object.assign(mcBall, ball);
     place_ball(mcBall, mcBallShadow);
@@ -813,7 +818,7 @@ export function create_rules(
     mcBound.gotoAndStop(2);
     if (mcBall.bound === 1) {
       const serve = t.rally_cnt <= 1,
-        side = serve ? t.server : mcBall.side; // a toss that nobody hit still counts as the other side's ball
+        side = serve ? t.server : mcBall.side; // untouched toss = other side's ball
 
       if (is_out(mcBall, side, serve, t.serve_pos))
         set_result(serve ? RESULT_FAULT : RESULT_OUT);
@@ -849,7 +854,7 @@ export function create_rules(
 
     tell("result", res);
     if (res === RESULT_FAULT || res === RESULT_OUT)
-      mcMes.gotoAndStop("mes"); // it calls start_score after a while
+      mcMes.gotoAndStop("mes"); // calls start_score later
     else start_score();
   }
 

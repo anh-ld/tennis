@@ -1,4 +1,4 @@
-// A real Chrome without a window or sound, for what the fake canvas of the other tests cannot show.
+// Real Chrome, no window or sound, for what the fake canvas misses.
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,7 +16,7 @@ export const options = {
 
 let built = null;
 
-// Builds the game once for all tests, and gives the folder it is in.
+// Builds once for all tests, returns the folder.
 export const build = () =>
   (built ??= Bun.spawn(["bun", "run", "build"], {
     cwd: ROOT,
@@ -28,8 +28,7 @@ export const build = () =>
     return join(ROOT, "dist");
   }));
 
-// Serves the files of root, opens what open(url) gives, and ends both once use({ url, profile }) is done.
-// answer(request, pathname) may answer a request itself.
+// Serves root, opens open(url), closes after use({ url, profile }). answer(request, pathname) may reply itself.
 export async function with_chrome({ root, answer, args, open }, use) {
   const profile = mkdtempSync(join(tmpdir(), "tennis-chrome-"));
   const server = Bun.serve({

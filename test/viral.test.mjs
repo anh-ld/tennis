@@ -144,7 +144,6 @@ test("spectacle triggers opening hook, smash, ace and line-clip", () => {
   spec.new_point();
   assert.equal(t.spectacle_state().lastCallout, "PLAY!");
 
-  // Smash and particles
   t.rally_cnt = 5;
   t.mcPlayer0.stroke_type = SMASH;
   spec.struck({ side: 0, speed: 42 });
@@ -152,27 +151,24 @@ test("spectacle triggers opening hook, smash, ace and line-clip", () => {
 
   assert.ok(particles > 0);
 
-  // Paint safely with fake canvas
   const { page, texts } = fake_canvas();
 
   spec.paint(page, [1, 0, 0, 1, 0, 0], 1);
 
-  // The words are painted apart, behind the ball
+  // Words are painted apart, behind the ball.
   assert.deepEqual(texts, []);
   spec.paint_words(page, [1, 0, 0, 1, 0, 0], 1);
   assert.ok(texts.includes("SMASH!"));
 
-  // Line clip
   t.rally_cnt = 3;
   spec.bounced();
   assert.equal(t.spectacle_state().lastCallout, "ON THE LINE!");
 
-  // Ace
   t.rally_cnt = 1;
   spec.result(RESULT_MISS);
   assert.equal(t.spectacle_state().lastCallout, "ACE!");
 
-  // A replay may hold the match while ACE! is still up: the next point starts without it
+  // Replay may hold while ACE! shows: next point starts without it.
   const written = () => {
     const { page: next, texts } = fake_canvas();
 

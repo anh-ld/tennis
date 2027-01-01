@@ -7,7 +7,7 @@ const game = JSON.parse(
   readFileSync(new URL("../assets/game.json", import.meta.url)),
 );
 
-// The page, as far as src/main.js needs it. on holds its listeners, and log what reaches the game.
+// Page stub for main.js. on: listeners. log: game input.
 const on = {},
   frames = [],
   log = [],
@@ -78,7 +78,7 @@ const page = {
     on[event] = listener;
   },
   requestAnimationFrame: (frame) => frames.push(frame),
-  setTimeout() {}, // which starts the sound
+  setTimeout() {}, // starts the sound
   speechSynthesis: {
     getVoices: () => [{ localService: true, lang: "en-GB", name: "Daniel" }],
     speak: ({ text }) => said.push(text),
@@ -116,7 +116,7 @@ swap(Movie.prototype, methods);
 await import("../src/main.js");
 const first_saved = [...saved];
 
-// The browser's next picture, 40 ms after the last.
+// Next picture, +40 ms.
 let now = 0;
 
 const picture = () => {
@@ -127,14 +127,14 @@ const picture = () => {
 picture();
 const { in_match } = movie;
 
-movie.in_match = () => true; // in the menus the keys move a ring instead
+movie.in_match = () => true; // in menus keys move a ring
 after(() => {
   movie.in_match = in_match;
 });
 const key = (code, more) => ({ code, preventDefault() {}, ...more });
 
 test("a key let go anywhere is let go in the game, and shortcuts are not for it", () => {
-  log.length = 0; // the match behind the title presses keys too
+  log.length = 0; // title match presses keys too
   on.keydown(key("ArrowRight"));
   on.keydown(key("Space"));
   on.keyup(key("Space"));
@@ -167,7 +167,7 @@ test("a match waits when the window loses the focus, and the Space that goes on 
   assert.ok(!pause.hidden && still());
   log.length = 0;
   on.keydown(key("Space"));
-  on.keydown(key("Space")); // the keyboard repeats it
+  on.keydown(key("Space")); // key repeat
   assert.deepEqual([pause.hidden, log.includes("+32")], [true, false]);
   on.keyup(key("Space"));
   assert.ok(!still());
@@ -175,7 +175,7 @@ test("a match waits when the window loses the focus, and the Space that goes on 
   log.length = 0;
   on.keydown(key("ArrowLeft"));
   on.keyup(key("ArrowLeft"));
-  assert.deepEqual([pause.hidden, ...log], [true, "+37", "-37"]); // an arrow runs at once
+  assert.deepEqual([pause.hidden, ...log], [true, "+37", "-37"]); // arrows run at once
   on.blur();
   on["pause click"]();
   assert.ok(!still());
@@ -261,7 +261,7 @@ test("the tips slow the match, stop it until their key is pressed, and can be sk
   speed = 0.5;
   log.length = 0;
   on.keydown(key("Space"));
-  on.keydown(key("Space")); // the keyboard repeats it
+  on.keydown(key("Space")); // key repeat
   on.keyup(key("Space"));
   assert.deepEqual(pressed, [32]);
   assert.equal(
@@ -335,7 +335,7 @@ test("R and its button show the last point again, but not while the match is pau
 
   movie.replay_last = () => asked++;
   on.keydown(key("KeyR", { key: "r" }));
-  on.keydown(key("KeyR", { key: "r", metaKey: true })); // reloads the page
+  on.keydown(key("KeyR", { key: "r", metaKey: true })); // page reload
   on["replay click"]();
   assert.equal(asked, 2);
   elements["#pause"].hidden = false;
@@ -396,7 +396,7 @@ test("while the replay screen is open the keys are for its controls", () => {
       key: " ",
       target: { closest: () => elements["#viewer-box"] },
     }),
-  ); // the browser clicks that control
+  ); // browser clicks it
   on["viewer-angle click"]();
   assert.deepEqual(did, [
     "toggle",

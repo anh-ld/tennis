@@ -13,7 +13,7 @@ const match = () => ({
   ),
 });
 
-// What marks paints: how often each thing is drawn on its picture.
+// Draw counts per thing.
 const painted = (marks) => {
   const drawn = { ellipse: 0, lineTo: 0 };
   const ctx = new Proxy(

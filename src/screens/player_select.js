@@ -7,13 +7,13 @@ import { choose_player, court_of, leave_players } from "./flow.js";
 import { lit_up, music, part_of, podium, SETTLE, UNLIT } from "./pieces.js";
 import { AMBER, YELLOW } from "../palette.js";
 
-const FIRST_BUTTON = 283; // the first player's; the others follow
-const TAB_STEP = 74; // from one court on the ratings board to the next, as placed in game.json
-const MARK_X = 17; // the ball that marks the chosen court
-const REST = 4; // steps the mouse rests on a player before their skills show
+const FIRST_BUTTON = 283; // 1st player; others follow
+const TAB_STEP = 74; // ratings tab gap, as in game.json
+const MARK_X = 17; // ball marking the chosen court
+const REST = 4; // hover steps before skills show
 
-// The names to pick from. lit is the number of the one under the mouse or shown, and taken of the one you picked while you
-// pick an opponent. figure is the player on the podium and since when, in steps. The names light up in turn as the page ages.
+// Names. lit: hovered or shown. taken: your pick, while picking an opponent. figure: player on the podium, since when
+// (steps). Names light up in turn.
 function names_page(
   ctx,
   world,
@@ -54,13 +54,13 @@ export const player_select = {
         { quick } = main,
         picks = quick?.picks ?? [],
         court = court_of(main);
-      const bars = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => t[`mcBar${i}`]); // the last is stability
+      const bars = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => t[`mcBar${i}`]); // last = stability
       const { mcBoard, mcTabs } = t;
-      let surface = court.surface; // the tabs switch it, which changes nothing but what is shown
+      let surface = court.surface; // tabs change only the view
       let shown = null,
         age = 0;
       let over = null,
-        rested = 0; // the player last under the mouse, and for how long
+        rested = 0; // last hovered player, and for how long
 
       t.figure = { player: null, time: 0 };
 
@@ -83,7 +83,7 @@ export const player_select = {
         t.trait_txt = trait.text;
       };
 
-      // Whom you picked the last time for what is asked now, or -1.
+      // Your last pick for this question, or -1.
       const last = () =>
         ROSTER.findIndex(
           (player) =>
@@ -115,9 +115,9 @@ export const player_select = {
         rested = 0;
       };
 
-      // Only a player the mouse rests on shows, so that those crossed on the way to the tabs do not.
+      // Shows only players the mouse rests on, not crosses.
       t.onEnterFrame = () => {
-        if (++age === 1 && shown !== null) show(); // by now the bars have their parts
+        if (++age === 1 && shown !== null) show(); // bars have their parts now
         t.figure.time++;
         if (++rested !== REST || movie.hovered?._id !== FIRST_BUTTON + over)
           return;

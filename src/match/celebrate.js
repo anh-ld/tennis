@@ -1,5 +1,4 @@
-// What the players feel after a point: a fist or a hanging head, a winner's celebration after a game, and tired shoulders.
-// The figures (src/match/figures.js) draw it.
+// Moods: fist or hung head, celebration after a game, tired shoulders. Drawn by figures.js.
 import { clamp } from "../util.js";
 
 export const cheer_of = ({ look }) => look?.cheer ?? "fist";

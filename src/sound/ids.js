@@ -1,4 +1,4 @@
-// The sounds of game.json that the code plays itself. Its timelines and buttons play the others.
+// game.json sounds played by code. Timelines and buttons play the rest.
 export const MATCH_APPLAUSE = 1,
   POINT_APPLAUSE = 2,
   HIT = 3,

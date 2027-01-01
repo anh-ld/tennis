@@ -1,4 +1,4 @@
-// Flash's key codes, which the ported scripts use.
+// Flash key codes, used by ported scripts.
 export const LEFT = 37,
   UP = 38,
   RIGHT = 39,

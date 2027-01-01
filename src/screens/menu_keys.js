@@ -1,10 +1,9 @@
-// The menus with the keyboard: the arrows move a ring from one thing to click to the next, and Space clicks it. The ring takes the
-// place of the mouse, so that a screen does not know the difference. A screen may tell more about its clips:
-//   screen.focus() is the clip where the ring starts, and turn() changes when the screen asks something new
-//   screen.chooses(clip) is told where the ring is, and says whether Space goes on from there instead of clicking
-//   screen.row(clip) is where the ring lands when it comes to clip from above or below
-//   clip.cells are the parts of a clip that is more than one thing, as [x, y, w, h], at() is the one in use, and slides says that
-//   moving along them already picks one
+// Keyboard menus: arrows move a ring, Space clicks. The ring acts as the mouse. Optional on a screen:
+// screen.focus(): start clip
+// turn(): changes with each new question
+// screen.chooses(clip): ring is here; true = Space continues, no click
+// screen.row(clip): landing clip when coming from above or below
+// clip.cells: parts [x, y, w, h]. at(): current one. slides: moving picks
 import { SPACE_KEY } from "../clips.js";
 import { start } from "../ink.js";
 import { DOWN, LEFT, RIGHT, SPACE, UP } from "../keys.js";
@@ -16,7 +15,7 @@ const WAYS = {
   [RIGHT]: [0, 1],
   [UP]: [1, -1],
   [DOWN]: [1, 1],
-}; // along x or y, and which way
+}; // x or y, and direction
 
 const around = (boxes) =>
   [0, 1, 2, 3].map((i) =>
@@ -29,9 +28,9 @@ const placed = ([x0, y0, x1, y1], m) => [
   m[5] + m[3] * y1,
 ];
 
-// point, press and pass are what the movie does with a place of the mouse or null (quiet: without a sound), a click, and a key.
+// point: mouse place or null (quiet: silent). press: click. pass: key.
 export function create_menu_keys({ root, game }, { point, press, pass }) {
-  let in_use = true; // the keyboard was used last, and not the mouse
+  let in_use = true; // keyboard used last, not mouse
   let ring = null; // { clip, cell }
   let asked = null,
     focus = null;
@@ -95,7 +94,7 @@ export function create_menu_keys({ root, game }, { point, press, pass }) {
 
     const from = box_of(ring);
 
-    // The nearest one that way. One further to the side counts as further off.
+    // Nearest that way; sideways counts as further.
     const far = (to) => {
       const gap =
         way > 0 ? to[axis] - from[axis + 2] : from[axis] - to[axis + 2];
@@ -121,7 +120,7 @@ export function create_menu_keys({ root, game }, { point, press, pass }) {
     screen()?.chooses?.(ring.clip);
   }
 
-  // Another screen, or another question on the same one, has its own start.
+  // Each screen or question has its own start.
   function update() {
     const asks = screen(),
       now = `${root._currentframe} ${asks?.turn?.()}`;
@@ -151,7 +150,7 @@ export function create_menu_keys({ root, game }, { point, press, pass }) {
         )
           press();
         else if (ring || go_on || !focus) pass(code);
-        else put(focus); // the mouse was in use, so first show what Space would pick
+        else put(focus); // mouse was used: first show Space's target
       } else if (code in WAYS) {
         if (ring) move(code);
         else if (focus) put(focus);

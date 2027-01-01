@@ -1,12 +1,12 @@
-// Text, boards and plain shapes, as every picture of the game uses them.
+// Shared text, boards and shapes.
 import { navy } from "./grain.js";
 import { EMBER, NIGHT, YELLOW } from "./palette.js";
 
 export const LABEL = "f1",
   DOTS = "f258"; // fonts of game.json
-const SHADED = 14; // labels from this size up have a shadow
+const SHADED = 14; // min size with a shadow
 
-// Colors from the top of the letters to the bottom. cold is for a lost match, and flash for the blinking text of a won one.
+// Letter gradient, top to bottom. cold: lost. flash: won, blinking.
 const LETTERS = {
   true: [
     [0, "#fff27a"],
@@ -52,7 +52,7 @@ export function cell(ctx, x, y, w, h, color = "#000000") {
   ctx.fillRect(x, y, w, h);
 }
 
-// Text in capitals, and no wider than `width`, if given.
+// Capitals, max `width` if given.
 export function write(
   ctx,
   text,
@@ -76,7 +76,7 @@ export function write(
 export const dots = (ctx, text, x, y, look) =>
   write(ctx, text, x, y, { color: YELLOW, font: DOTS, ...look });
 
-// A cell with a name in it. lit fills it with that color.
+// Named cell. lit: fill color.
 export function choice(ctx, text, x, y, w, h, lit, size = h * 0.74) {
   cell(ctx, x, y, w, h, lit || undefined);
   dots(ctx, text, x + w / 2, y + h / 2 + size * 0.32, {
@@ -95,7 +95,7 @@ function sunrise(ctx, y, size, kind = true) {
   return paint;
 }
 
-// The logo's letters. parts are { c, x, y } with the baseline y, painted as one, so that no outline covers a neighbour.
+// Logo letters. parts: { c, x, y }, y = baseline. Painted as one, so outlines never overlap.
 export function lettering(
   ctx,
   parts,
@@ -121,7 +121,7 @@ export function lettering(
   draw("fillText");
 }
 
-// A key of the keyboard. label is its name, or an arrow that points up, turned clockwise by `label` quarter turns.
+// Keyboard key. label: name, or 90° clockwise turns of an up arrow.
 export function key(ctx, x, y, w, h, label, color = "#ffffff") {
   for (const [paint, dy] of [
     ["#8d93b8", 3],
@@ -151,7 +151,7 @@ export function key(ctx, x, y, w, h, label, color = "#ffffff") {
   ctx.restore();
 }
 
-// The logo's colors without its outlines. A board is plain enough for the text to stand out without them.
+// Logo colors, no outlines: boards are plain.
 export function heading(ctx, text, x, y, size, align = "center") {
   write(ctx, text, x, y, { size, align, color: sunrise(ctx, y, size) });
 }

@@ -22,7 +22,7 @@ const pair = (seed, surface) =>
     skills: player.sets[surface],
   }));
 
-// A beginner who knows nothing but what the tips show and have taught, and sees each of them `slow` steps late.
+// Beginner: knows only the tips, sees steps `slow` late.
 function beginner({ seed, surface = "hard", slow = 8, weather = null }) {
   const app = create_app({ random: seeded(seed) });
   const fixture = {
@@ -79,7 +79,7 @@ function beginner({ seed, surface = "hard", slow = 8, weather = null }) {
         t.mcBall.side === 1 &&
         t.tips.now().spot?.left >= 3
       )
-        found.reachable++; // steps left to press in, once there
+        found.reachable++; // steps left to press, once there
       was = t.rally_cnt;
     }
   };
@@ -105,7 +105,7 @@ for (const surface of ["hard", "clay", "grass"]) {
       reachable += found.reachable;
       back += found.back;
       if (knows_all(app.lesson)) learned++;
-      assert.equal(app.settings.tips, !knows_all(app.lesson)); // who still misses keeps them for the next match
+      assert.equal(app.settings.tips, !knows_all(app.lesson)); // missed = tips stay next match
     }
 
     assert.ok(back / reachable > 0.8, `${back} of ${reachable} balls`);

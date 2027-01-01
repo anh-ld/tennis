@@ -25,10 +25,10 @@ const KEYS = {
   Space: SPACE,
 };
 
-// With fn held, a Mac reports letting go of an arrow as one of these.
+// Mac with fn: arrow releases arrive as these.
 const FN_ARROWS = { Home: LEFT, PageUp: UP, End: RIGHT, PageDown: DOWN };
 const MUTE_KEY = "tennis-muted";
-const TOUCH_TRAY_CSS_PX = 176; // room for #touch-controls of index.html
+const TOUCH_TRAY_CSS_PX = 176; // room for #touch-controls in index.html
 const MAX_DPR = 2;
 
 const canvas = document.querySelector("canvas");
@@ -78,8 +78,7 @@ await Promise.all(
     },
   ),
 );
-// Starting the sound takes a browser up to half a second in which it draws nothing, so it comes after the first picture.
-// Until then the calls to it are queued.
+// Sound start can freeze 0.5 s, so it follows the 1st picture. Calls queue until then.
 let audio = null;
 const early = [];
 
@@ -95,7 +94,7 @@ const [unlock, set_volumes, set_muted] = [
   "set_volumes",
   "set_muted",
 ].map(sound);
-// Whether the player has done what a browser wants to see before it allows sound.
+// Has the player done what browsers require for sound?
 const active = () => navigator.userActivation?.hasBeenActive ?? true;
 
 function start_audio() {
@@ -103,15 +102,15 @@ function start_audio() {
   for (const [name, args] of early) audio[name](...args);
   setTimeout(() => {
     start.hidden = audio.running() || active();
-  }, 300); // a browser that allows sound needs a moment to start it
+  }, 300); // browser needs a moment to start sound
 }
 
-const storage = () => localStorage; // reading it can already fail, so it is read where that is caught
+const storage = () => localStorage; // even reading can fail, so read inside try
 const career = load_career(storage);
 const picks = load_picks(storage);
 const settings = load_settings(storage, career.played);
 
-save_settings(storage, settings); // so that a new player still gets the tips after a first match and a reload
+save_settings(storage, settings); // keep tips for new players after 1 match and a reload
 let muted = Boolean(read(storage, MUTE_KEY));
 
 set_volumes(settings);
@@ -126,7 +125,7 @@ function update_mute_ui() {
 function toggle_mute() {
   muted = !muted;
   set_muted(muted);
-  if (muted) say(""); // the umpire does not speak through the audio
+  if (muted) say(""); // umpire bypasses the audio
   write(storage, MUTE_KEY, muted);
   update_mute_ui();
 }
@@ -153,7 +152,7 @@ const game = create_game(file, {
   },
 });
 
-const ctx = canvas.getContext("2d", { alpha: false }); // black from here on, so not while loading
+const ctx = canvas.getContext("2d", { alpha: false }); // black from here, not while loading
 const stage = { scale: 1, x: 0, y: 0 };
 let resized = true;
 const touch = create_touch_controls({
@@ -174,7 +173,7 @@ const touch = create_touch_controls({
   },
 });
 
-// On an upright screen the touch controls have a tray of their own below the court.
+// Upright screen: touch controls in a tray below.
 const needs_tray = () =>
   touch.active() && game.in_match() && innerHeight > innerWidth * 1.15;
 let has_tray = false;
@@ -200,7 +199,7 @@ function resize() {
 addEventListener("resize", resize);
 resize();
 
-// Any key, click or tap may start the sound, once the browser counts it: a tap only when the finger is lifted, and never Escape.
+// Any key, click or tap starts sound, once the browser counts it: taps on release, never Escape.
 for (const name of ["keydown", "pointerdown", "pointerup", "click"]) {
   addEventListener(
     name,
@@ -209,7 +208,7 @@ for (const name of ["keydown", "pointerdown", "pointerup", "click"]) {
       unlock();
       if (start.hidden) return;
       start.hidden = true;
-      event.stopPropagation(); // it only starts the game
+      event.stopPropagation(); // only starts the game
     },
     true,
   );
@@ -218,9 +217,9 @@ for (const name of ["keydown", "pointerdown", "pointerup", "click"]) {
 const held = new Set();
 const SECRET = "anhld";
 let typed = "";
-let reading = false; // the window about the game is open, and the game waits
+let reading = false; // info open, game waits
 const uiButtons = [leave, replay, skip, mute, fullscreen, info];
-// With one of these a key is a shortcut of the browser.
+// Browser shortcuts.
 const is_shortcut = ({ metaKey, ctrlKey, altKey }) =>
   metaKey || ctrlKey || altKey;
 
@@ -257,19 +256,19 @@ addEventListener("keydown", (event) => {
     is_shortcut(event)
   )
     return;
-  event.preventDefault(); // no page scrolling
-  if (held.has(code)) return; // the keyboard repeats a held key, which must not skip a replay or a screen
+  event.preventDefault(); // no scrolling
+  if (held.has(code)) return; // held keys repeat; must not skip screens
   game.tips()?.pressed(code);
   held.add(code);
 
   if (!pause.hidden) {
     pause.hidden = true;
-    if (code === SPACE) return; // it only goes on, and does not swing
+    if (code === SPACE) return; // continues, no swing
   }
 
   press(code);
 });
-// While the tips slow the match down, a quick tap can be over before the next step. It is let go after that step instead.
+// Slow tips: a tap can end before the next step, so release after it.
 const fresh = new Set(),
   late = new Set();
 
@@ -281,7 +280,7 @@ function press(code) {
 
 function let_go(code) {
   if (fresh.has(code) && pace() > 0 && pace() < 1)
-    late.add(code); // not while it waits: a wrong key must not count later
+    late.add(code); // not while waiting: wrong keys must not count later
   else game.key_up(code);
 }
 
@@ -299,7 +298,7 @@ addEventListener("keyup", (event) =>
   release(KEYS[event.code] ?? FN_ARROWS[event.code]),
 );
 
-// The page is not told about keys let go in another window, in the browser's menu or while a Mac's Cmd is down.
+// Key releases are lost in other windows, browser menus, or under Cmd.
 function release_all() {
   held.forEach(release);
   touch.releaseAll();
@@ -307,7 +306,7 @@ function release_all() {
 
 addEventListener("blur", () => {
   release_all();
-  if (game.in_match() && !game.viewer()) pause.hidden = false; // no point is lost to another window
+  if (game.in_match() && !game.viewer()) pause.hidden = false; // switching windows costs no point
 });
 pause.addEventListener("click", () => {
   pause.hidden = true;
@@ -325,8 +324,8 @@ const pointer = (event) => {
 
 addEventListener("pointermove", pointer);
 canvas.addEventListener("pointerdown", (event) => {
-  if (reading) return; // this click only closes the window
-  if (event.button || event.ctrlKey) return; // opens the browser's menu, not a click in the game
+  if (reading) return; // click only closes the window
+  if (event.button || event.ctrlKey) return; // browser menu, not a game click
   if (event.pointerType === "touch") touch.enable();
   pointer(event);
 
@@ -348,7 +347,7 @@ addEventListener("pointerup", () => game.mouse_up());
 const on_click = (button, act) =>
   button.addEventListener("click", () => {
     act();
-    button.blur(); // so that Space plays tennis again
+    button.blur(); // so Space plays again
   });
 
 on_click(mute, toggle_mute);
@@ -363,14 +362,14 @@ on_click(fullscreen, () => {
 about.addEventListener("toggle", (event) => {
   reading = event.newState === "open";
   if (reading) release_all();
-  else info.blur(); // so that Space plays tennis again
+  else info.blur(); // so Space plays again
 });
 
-// A press that slides off a button must not leave it focused, or the next Space would click it.
+// A press that slides off must not keep focus, or Space clicks it.
 for (const button of document.querySelectorAll("button"))
   button.addEventListener("mousedown", (event) => event.preventDefault());
 
-// The replay screen. Its keys: Space plays, the arrows go a step back or on and change the camera, and R or Escape closes it.
+// Replay keys: Space plays, arrows step and change camera, R/Escape closes.
 const VIEW = {
   back: (it) => it.nudge(-1),
   play: (it) => it.toggle(),
@@ -393,7 +392,7 @@ const VIEW_KEYS = {
 
 function viewer_key(event) {
   const act = VIEW_KEYS[event.code],
-    own = event.target?.closest?.("#viewer-box"); // a control reached with Tab has keys of its own
+    own = event.target?.closest?.("#viewer-box"); // Tab-focused controls have own keys
 
   if (!act || is_shortcut(event) || (own && /^(Space|Arrow)/.test(event.code)))
     return;
@@ -408,7 +407,7 @@ for (const [name, act] of Object.entries(VIEW))
 viewer.time.addEventListener("input", () =>
   game.viewer()?.seek(Number(viewer.time.value)),
 );
-viewer.time.addEventListener("pointerup", () => viewer.time.blur()); // so that the arrows go by steps again
+viewer.time.addEventListener("pointerup", () => viewer.time.blur()); // so arrows step again
 
 function sync_viewer() {
   const now = game.viewer()?.now();
@@ -421,7 +420,7 @@ function sync_viewer() {
   viewer.angle.textContent = now.angle;
 }
 
-// The state of the game as plain data, for tests and AI agents to read from the page.
+// Game state as data, for tests and AI agents.
 function build_game_state() {
   const screen = game.screen_name();
 
@@ -465,11 +464,11 @@ console.info(`   .-""-.
   \\  /   /    https://github.com/anh-ld
    \`-..-'`);
 
-game.step(); // the original's first frame is empty
+game.step(); // original 1st frame is empty
 const clock = create_clock(),
   wanted = create_thinner();
 let capped = false,
-  last_frame = 0; // capped: a fast screen gets 60 pictures a second, as the device cannot do more
+  last_frame = 0; // capped: max 60 pictures a second, device is slow
 const watch = create_adaptive_watch({
   on_antialias_off: draw_faster,
   on_cap_60: () => {
@@ -477,7 +476,7 @@ const watch = create_adaptive_watch({
   },
 });
 const pace = () => game.tips()?.pace() ?? 1;
-let stale = true; // a step has not been drawn yet
+let stale = true; // step not drawn yet
 
 function sync_overlays() {
   touch.sync(game.in_match() && !reading && pause.hidden && !game.viewer());
@@ -485,7 +484,7 @@ function sync_overlays() {
 }
 
 function frame(now) {
-  requestAnimationFrame(frame); // first, so that one bad picture does not end the game
+  requestAnimationFrame(frame); // first: a bad picture must not stop the game
   const gap = last_frame && now - last_frame;
 
   last_frame = now;
@@ -506,7 +505,7 @@ function frame(now) {
   skip.hidden = !game.tips();
   sync_overlays();
   sync_viewer();
-  const slow = pace() < 1; // so few steps a second would jerk
+  const slow = pace() < 1; // slow steps would jerk
   const smooth = settings.smooth || slow,
     draws = !capped || wanted(now);
 
@@ -524,7 +523,7 @@ function frame(now) {
       if (problem.hidden) console.error(error);
       problem.textContent = error.message;
       problem.hidden = false;
-      resize(); // a clean canvas for the next try
+      resize(); // clean canvas to retry
     }
 
     canvas.style.cursor = game.hovered ? "pointer" : "default";

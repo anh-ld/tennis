@@ -1,11 +1,11 @@
-// Says why a point ended: by how much a ball was out, or what was wrong with your swing.
+// Why a point ended: cm out, or what was wrong with your swing.
 import { lettering } from "../ink.js";
 import { clamp } from "../util.js";
 import { HIT_Y1, HIT_Y2, HIT_Z, landing_box, past_net } from "./physics.js";
 import { RESULT_FAULT, RESULT_MISS, RESULT_OUT } from "./states.js";
 
 const CM_ALONG = 3.3,
-  CM_ACROSS = 2.3; // to a court unit, as on a real court of 8.23 by 23.77 metres
+  CM_ACROSS = 2.3; // per court unit; real court 8.23 x 23.77 m
 
 export function out_by({ mcBall: { vx, vy, side }, rally_cnt, serve_pos }) {
   const forward = past_net(side, vy);
@@ -28,8 +28,7 @@ function miss_of({ mcBall, mcPlayer0: { vy } }) {
   return mcBall.vh > HIT_Z ? "TOO HIGH" : "TOO FAR";
 }
 
-// How far inside the lines a ball came down, in the court's units, where below 0 is out, and which way out is from the nearest line.
-// Null for a ball that did not cross the net.
+// Distance inside the lines, court units (< 0 = out), and nearest side. null = did not cross the net.
 export function line_call({ vx, vy, side }, serve, serve_pos) {
   const forward = past_net(side, vy),
     [x1, x2, far] = landing_box(serve, serve_pos, side);
@@ -46,7 +45,7 @@ export function line_call({ vx, vy, side }, serve, serve_pos) {
 }
 
 export function create_reasons(t) {
-  let missed = null; // your last swing that met no ball
+  let missed = null; // your last swing and miss
   let why = null;
 
   const say_at = (text, { _x, _y }, below) => {
@@ -61,7 +60,7 @@ export function create_reasons(t) {
       missed = { shot: t.rally_cnt, text: miss_of(t) };
     },
     result(res) {
-      if (!t.rally_cnt) return; // a toss that nobody hit
+      if (!t.rally_cnt) return; // untouched toss
       if (res === RESULT_OUT || res === RESULT_FAULT)
         say_at(out_by(t), t.mcBallShadow, 20);
       else if (

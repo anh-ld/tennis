@@ -1,4 +1,4 @@
-// The built page in a real Chrome: the keys, the buttons and the touch controls around the game.
+// Built page in real Chrome: keys, buttons, touch controls.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,7 +16,7 @@ async function wait_for(what, check) {
   throw new Error(`no ${what} in time`);
 }
 
-// Opens the built game in a window of this size and runs use(page) in it.
+// Runs use(page) in a window of this size.
 async function visit({ width, height, touch = false }, use) {
   const chrome = {
     root: await build(),

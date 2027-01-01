@@ -1,9 +1,9 @@
-// What comes after what: from the title to the court, and from a match to its report and the next one.
-// The state of a visit is on the root clip, `main`:
-//   quick: { picks, sky }, the players picked for a quick match and the kind of weather or null for any. Otherwise it is null
-//   cup: the tournament or season, as in src/cup.js
-//   fixture: the match being played, as in src/match/match.js, with each player's form and the name of the place
-//   report: what the newspaper shows of the match just played
+// Flow: title -> court -> match -> report -> next.
+// State on the root clip `main`:
+// quick: { picks, sky }, quick match players, weather (null = any); else null
+// cup: see cup.js
+// fixture: current match, see match.js, + forms and place name
+// report: last match in the newspaper
 import {
   dressed,
   record_match,
@@ -40,7 +40,7 @@ export function begin_quick_match(main, { picks }) {
   main.gotoAndStop("tournament_init");
 }
 
-// The court comes first, and the title music plays on until it is chosen.
+// Court first; title music until chosen.
 export const begin_tournament = (main) => main.gotoAndStop("court");
 export const begin_grand_slam = (main, { career }) =>
   career.season ? main.gotoAndStop("resume") : begin_season(main);
@@ -90,11 +90,11 @@ export function back_to_opponent(main) {
 
 export function leave_players(main) {
   if (main.quick || is_season(main.cup)) return main.gotoAndStop("title");
-  music(main, "title"); // the court step has no music of its own
+  music(main, "title"); // court step has no music
   main.gotoAndStop("court");
 }
 
-// The court of the event that is on. A quick match picks its players before its court.
+// Current event's court. Quick match: players before court.
 export const court_of = ({ cup }) => (cup ? event_of(cup).court : COURTS.hard);
 
 export function choose_player(main, app, player) {
@@ -115,7 +115,7 @@ function keep(main, { career, on_career }, cup) {
   on_career();
 }
 
-// Draws the forms and the weather for the next match of the cup.
+// Draws forms and weather for the next cup match.
 export function next_match(main, app) {
   const { cup } = main,
     { court, name: place, city } = event_of(cup);
@@ -136,7 +136,7 @@ export function next_match(main, app) {
   return players;
 }
 
-// The two as they walk on court: with the skills of the day, and you in the outfit you chose.
+// Both players with today's skills, you in your outfit.
 function turn_up(pair, court, { random, career }) {
   return pair.map((player, i) => ({
     ...(i ? player : dressed(player, career)),
@@ -153,7 +153,7 @@ function set_fixture(main, app, fixture) {
   };
 }
 
-// The report comes after every match. By then the match counts and the cup is saved, so that leaving there cannot play it again.
+// After every match. Already counted and saved, so leaving cannot replay it.
 function report(main, app, result) {
   const {
       cup,

@@ -1,4 +1,4 @@
-// Lets parts of the game tell each other what happened. A handler that fails is logged, and the others still run.
+// Pub/sub. A failing handler is logged, the rest still run.
 export const Events = Object.freeze({
   MATCH_POINT: "match:point",
   MATCH_ACE: "match:ace",

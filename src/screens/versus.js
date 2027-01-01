@@ -9,9 +9,9 @@ import { play } from "./flow.js";
 import { podium, ticks } from "./pieces.js";
 import { ORANGE, YELLOW } from "../palette.js";
 
-const OFTEN = 55; // percent of first serves to one place: enough to wait for it
+const OFTEN = 55; // % of 1st serves to 1 place, enough to wait there
 
-// What to try against a player, for the VS card. It is worked out from the numbers the computer plays them with.
+// VS card tip, from the player's computer numbers.
 function tip_against({
   style,
   skills: [forehand, backhand, , , , , , stamina],
@@ -41,7 +41,7 @@ function tip_against({
   return "Learns where you like to hit: mix your shots";
 }
 
-const SLAM = 17; // the step at which VS lands
+const SLAM = 17; // step VS lands
 
 const versus_page =
   ({

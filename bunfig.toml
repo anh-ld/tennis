@@ -11,7 +11,7 @@ ignorePatterns = ["/.agents/", "/.claude/"] # installed skills
 "prefer-const" = "error"
 "no-var" = "error"
 "array-callback-return" = "error"
-# Bun's own no-focused-tests only looks at files that import from "bun:test", and these tests use "node:test".
+# Bun's no-focused-tests ignores these tests, as they import from "node:test".
 "no-restricted-properties" = [
   "error",
   { object = "test", property = "only", message = "It skips every other test in the file." },

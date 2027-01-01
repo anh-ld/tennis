@@ -12,7 +12,7 @@ const hex = (list) =>
 
 export const shaded = (color, by) => hex(parts(color).map((c, i) => c * by[i]));
 
-// A color times k. Each is worked out once, as the same few are asked for in every picture.
+// Color times k, cached.
 const known = new Map();
 
 export function dim(color, k) {

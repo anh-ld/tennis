@@ -1,4 +1,4 @@
-// The pose of a player or of the crew at any moment of an animation.
+// Pose of a player or crew at any animation moment.
 import { memo } from "../util.js";
 import { CHEERS, PROUD, cheer } from "./cheers.js";
 import { base, between, plus, ramp, stance_of } from "./pose_math.js";
@@ -43,14 +43,14 @@ const LOSE = {
   head: 0.06,
   sad: true,
 };
-const RUN = 13; // frames of a full stride of both legs
+const RUN = 13; // frames per full stride
 
-// to is the direction of the run: 0 is ahead, a quarter turn is sideways and a half turn backwards, with the eyes still on the game.
+// to: run direction, 0 = ahead, 90° = sideways, 180° = back. Eyes on the game.
 function run(frame, to) {
   const phase = ((frame - 1) / RUN) * 2 * Math.PI;
   const bounce = Math.abs(Math.sin(phase)) * 4.5;
   const [way, ahead] = [Math.sin(to), Math.cos(to)];
-  const stride = 20 - 8 * Math.max(0, -ahead); // shorter steps backwards
+  const stride = 20 - 8 * Math.max(0, -ahead); // shorter backwards
 
   const leg = (at, wide) => {
     const along = 3 * Math.abs(way) + stride * Math.cos(at);
@@ -66,7 +66,7 @@ function run(frame, to) {
     k = (way + 1) / 2,
     twist = way * 0.85 + 0.2 * swing;
   const arm = (left, right) => between(left, right, k);
-  // The elbow stays by the side, and the forearm carries the racket low, to where the run goes, or at the ball on the way back.
+  // Elbow at the side, racket low along the run, or at the ball when going back.
   const chest = [way * 10, -56 - bounce, 5 * Math.abs(ahead) + 5 * ahead],
     [px, pz] = [way + 0.25 * Math.abs(ahead), Math.abs(ahead)];
 
@@ -97,7 +97,7 @@ function run(frame, to) {
   };
 }
 
-// Each part of a stroke on its own, as ramp takes it.
+// Stroke parts, as ramp takes them.
 const tracks = memo((label) => {
   const keys = STROKES[label].map(([at, key]) => [
     at,
@@ -109,8 +109,7 @@ const tracks = memo((label) => {
   );
 });
 
-// The pose at a frame of an animation, which may lie between two steps. time counts steps, for a player who stands still.
-// heading is the direction of a run, if it is known.
+// Pose at a frame, may be between steps. time: steps, for standing still. heading: run direction, if known.
 export function pose_at(label, frame, time = 0, heading = null) {
   const breath = Math.sin(time / 13);
 
@@ -136,7 +135,7 @@ export function pose_at(label, frame, time = 0, heading = null) {
   if (label === "serve") return { ...base, ...STROKES.toss[0][1] };
   if (CHEERS[label]) return cheer(CHEERS[label], frame, time);
 
-  // The head shakes slowly, and the weight goes from foot to foot.
+  // Head shakes, weight shifts foot to foot.
   if (label === "lose") {
     const sway = Math.sin(time / 16),
       no = Math.sin(time / 5) * Math.max(0, Math.sin(time / 32));

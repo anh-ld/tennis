@@ -60,9 +60,9 @@ test("Space alone goes from the title to a quick match, and the next time with t
   assert.equal(first.over(), 283, "your own player cannot be the opponent");
   first.press(RIGHT, SPACE);
   assert.equal(first.screen(), "court");
-  first.press(RIGHT, UP, RIGHT, DOWN); // clay, the next weather, and back to the courts
+  first.press(RIGHT, UP, RIGHT, DOWN); // clay, next weather, back to courts
   assert.equal(first.over(), 426, "the court stays chosen");
-  first.press(DOWN, RIGHT, SPACE); // from the strength of the opponent Space goes on too
+  first.press(DOWN, RIGHT, SPACE); // Space goes on from the strength too
   assert.equal(first.screen(), "versus");
   assert.equal(picks.court, "clay");
   assert.deepEqual([picks.you, picks.them], [ROSTER[1].name, ROSTER[8].name]);

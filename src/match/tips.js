@@ -1,5 +1,4 @@
-// Shows a new player what to press, when, and where to stand, until they can do it. The match never knows: the page (src/main.js)
-// asks for its pace, and steps it slower or not at all.
+// Teaches what to press, when, where to stand. The match never knows: main.js asks for the pace.
 import { board, key, LABEL, lettering, start, write } from "../ink.js";
 import { DOWN, LEFT, RIGHT, SPACE, UP } from "../keys.js";
 import { gliding } from "../movie.js";
@@ -21,12 +20,12 @@ import { PS_SERVE, PS_TOSS, PS_WAIT, RESULT_MISS } from "./states.js";
 import { NIGHT, YELLOW } from "../palette.js";
 
 const GREEN = "#39ff6a";
-const REACT = 8; // steps before a new player starts to run
-const PLENTY = 15; // steps to press in: more make a spot no better
-const BEFORE_AIM = 3; // good hits before aiming comes up
-const MIDDLE = { x: 0, y: 380 }; // from where most balls can be reached
-const GOODBYE = 100; // steps that the last words stay
-const SLOWEST = 0.5; // the pace of the first rallies
+const REACT = 8; // steps before a new player runs
+const PLENTY = 15; // steps to press in; more adds nothing
+const BEFORE_AIM = 3; // good hits before aim tips
+const MIDDLE = { x: 0, y: 380 }; // reaches most balls
+const GOODBYE = 100; // steps of the last words
+const SLOWEST = 0.5; // pace of first rallies
 const CODES = {
   space: [SPACE],
   arrows: [LEFT, UP, RIGHT, DOWN],
@@ -36,22 +35,22 @@ const CODES = {
 export function create_tips(t, app, court) {
   const { mcBall: ball, mcPlayer0: me } = t,
     { lesson } = app;
-  let spot = null; // where to stand: for the ball that is coming, or for the next one. Null if it does not matter
-  let out = false; // that ball is going out
-  let ready = false; // Space pressed now hits the ball
-  let wait = 0; // steps until it does, if you stand well
+  let spot = null; // where to stand for this or the next ball, null = anywhere
+  let out = false; // ball going out
+  let ready = false; // Space now hits
+  let wait = 0; // steps until it does, if placed well
   let time = 0;
   let over = false,
     goodbye = 0; // steps left of the last words
-  let waiting = null; // the keys the match stands still for, or null
+  let waiting = null; // keys the match waits for, or null
 
-  // The steps in which a swing from (vx, vy) would do, as [first, last], or null.
+  // Steps when a swing from (vx, vy) hits: [first, last], or null.
   function chance(path, vx, vy) {
     let first = -1,
       last = -1;
 
     for (let k = 0; k + SWING < path.length; k++) {
-      // The stroke only depends on where the ball will be, so its flight is enough.
+      // Stroke depends only on the ball's flight.
       const now = {
         ...path[k],
         ax: path[k + 1].vx - path[k].vx,
@@ -77,7 +76,7 @@ export function create_tips(t, app, court) {
     return first < 0 ? null : [first, last];
   }
 
-  // The place that leaves most time to press after running there. Where you are is best if that will do.
+  // Place with most time to press, or here if fine.
   function find_spot(path) {
     let best = null;
 
@@ -109,7 +108,7 @@ export function create_tips(t, app, court) {
     return !!at && is_out(at, 1, t.rally_cnt === 1, t.serve_pos);
   }
 
-  // An arrow held as you press Space takes you one step on before the swing, so that has to do as well.
+  // Arrow + Space moves 1 more step before the swing; must still hit.
   const sure = (path) =>
     [
       [0, 0],
@@ -147,11 +146,11 @@ export function create_tips(t, app, court) {
     over = true;
     goodbye = GOODBYE;
     waiting = spot = null;
-    app.settings.tips = false; // the switch on the settings screen starts them again
+    app.settings.tips = false; // settings switch restarts them
     app.on_settings();
   }
 
-  // The first time a tip comes up the match waits for its key, so that there is time to read it.
+  // First time: wait for the key, time to read.
   function wait_for_reader() {
     const { keys, text, stops } = words() ?? {};
 
@@ -184,7 +183,7 @@ export function create_tips(t, app, court) {
     }
   }
 
-  // What the board at the bottom says: { keys, text, lit, stops }, or null. stops: the match waits for the keys the first time.
+  // Bottom board: { keys, text, lit, stops }, or null. stops: waits for keys the first time.
   function words() {
     if (over)
       return goodbye
@@ -237,7 +236,7 @@ export function create_tips(t, app, court) {
 
   return {
     running: () => !over,
-    // How fast the match goes: 1 is its real speed, which comes back hit by hit, and 0 waits for a key.
+    // Pace: 1 = real, returns hit by hit. 0 = waits for a key.
     pace() {
       if (over) return 1;
       if (waiting) return 0;
@@ -270,12 +269,12 @@ export function create_tips(t, app, court) {
         return;
       }
 
-      if (lesson.hit >= BEFORE_AIM) learn("aim", aimed ? 1 : 0.2); // it does not nag for ever
+      if (lesson.hit >= BEFORE_AIM) learn("aim", aimed ? 1 : 0.2); // stops nagging
       if (t.rally_cnt === 1) learn("serve", 1);
       else learn("hit", 1);
       spot = MIDDLE;
     },
-    // Who misses needs the tips for longer.
+    // Misses keep tips longer.
     result(res) {
       if (res === RESULT_MISS && ball.side === 1)
         learn(t.rally_cnt ? "hit" : "serve", -1);
@@ -286,7 +285,7 @@ export function create_tips(t, app, court) {
       look();
       if (!over) wait_for_reader();
     },
-    // On the ground, below the players.
+    // On the ground, below players.
     paint_spot(ctx, world) {
       if (
         over ||

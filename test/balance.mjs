@@ -1,5 +1,5 @@
-// Plays thousands of matches to check that the players are balanced: `bun run balance [rounds]`. With 0 rounds it only compares the computer's strengths.
-// A bot plays the near side through the same keys as a person, so every player is measured on both sides.
+// Balance check over 1000s of matches: `bun run balance [rounds]`. 0 = only computer strengths. A bot plays near with
+// real keys, so players are measured on both sides.
 import { readFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import {
@@ -19,9 +19,9 @@ const game = JSON.parse(
   readFileSync(new URL("../assets/game.json", import.meta.url)),
 );
 const NADAL = ROSTER.findIndex((p) => p.name === "NADAL");
-const NADAL_CLAY_ROUNDS = 20; // more of his clay matches, so that "loses at least 10%" does not hang on chance
-const BASELINE = 400; // matches between equal neutral players, to see that the bot is as strong as the computer
-const REACTION = 13.5; // steps before the bot runs to a new shot, on average; this makes it as good as the computer
+const NADAL_CLAY_ROUNDS = 20; // extra clay matches, so "loses at least 10%" is not chance
+const BASELINE = 400; // neutral matches: bot = computer?
+const REACTION = 13.5; // average reaction steps; makes the bot equal to the computer
 
 function seeded(seed) {
   return () => {
@@ -34,7 +34,7 @@ function seeded(seed) {
   };
 }
 
-// One match. Returns 0 if the near side (the bot) won. rallies collects the length of each rally.
+// 1 match. 0 = near side (bot) won. rallies: collects lengths.
 function play(near, far, court, seed, rallies, opponent) {
   const {
     movie: { root },
@@ -126,7 +126,7 @@ function report(results) {
   } of results) {
     if (i === undefined) continue;
 
-    // The extra matches count for Nadal on clay only, so every other number stays evenly drawn.
+    // Extra matches count only for Nadal on clay, keeps the rest even.
     if (extra) {
       table[NADAL].clay.games++;
       table[NADAL].clay.wins += winner === (i === NADAL ? 0 : 1);
@@ -252,11 +252,11 @@ function fixtures(rounds) {
   return list;
 }
 
-// The players meet at Easy: a stronger computer wins nearly every match, whoever plays.
+// On Easy: a stronger computer nearly always wins.
 function run({ i, j, surface, seed, extra, opponent = "easy" }) {
   const rallies = [];
   const court = COURTS[surface];
-  // Both players draw a form before the match, as the bracket has them do.
+  // Both draw a form, as in the bracket.
   const random = seeded(seed ^ 0x2545f491);
   const forms =
     i === undefined

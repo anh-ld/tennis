@@ -1,5 +1,4 @@
-// A television camera in the stadium: it draws a moment of the match from any place, with the court as a solid scene.
-// Places are [x, height, y] in the court's own units, as in src/match/physics.js: y = 0 is the net and the near baseline is at 360.
+// TV camera: draws the match from any place. [x, height, y] in court units (physics.js), net y = 0, near baseline 360.
 // Drawing only.
 import { paint_ball } from "./ball.js";
 import { dim } from "../color.js";
@@ -14,11 +13,11 @@ import { pick, seeded } from "../util.js";
 import { sub, dot, unit, cross } from "../vectors.js";
 
 const MOST = 300,
-  SHARP = 620; // the most pixels a figure is painted tall. A closer one is enlarged, as the light on it costs time for every pixel
-const NEAR = 12; // nothing closer than this is drawn
-const ALLEY_W = 230; // the outer lines, for doubles
+  SHARP = 620; // max painted figure height, pixels; closer = enlarged, as light costs per pixel
+const NEAR = 12; // nearest drawn
+const ALLEY_W = 230; // doubles lines
 const SIDE = 330,
-  END = 620; // where the walls stand
+  END = 620; // walls
 const WALL = 46,
   ROWS = 11,
   STEP = 28,
@@ -26,12 +25,12 @@ const WALL = 46,
   SEAT = 28;
 
 export const LINE = 5,
-  MARK = 3.4; // how wide the lines are, and half of the mark a ball leaves
+  MARK = 3.4; // line width, half a ball mark
 const CALM = { much: 0 };
 const CELL_W = 14,
-  CELL_H = 22; // a fan on the sheet, with a clear edge
+  CELL_H = 22; // fan on the sheet, clear edge
 
-// The lens: from where, looking at what. zoom is the picture's height over the height it shows one unit away.
+// Lens from -> to. zoom: picture height / height shown at distance 1.
 function lens({ from, to, zoom }, width, height) {
   const ahead = unit(sub(to, from)),
     right = unit(cross(ahead, [0, 1, 0])),
@@ -55,13 +54,13 @@ function lens({ from, to, zoom }, width, height) {
     up,
     ahead,
     focal: f,
-    // Where a place is in the picture, and how many pixels a unit is there, or null behind the camera.
+    // Picture place and pixels a unit, null if behind.
     at(p) {
       const v = seen(p);
 
       return v[2] < NEAR ? null : [...flat(v), f / v[2]];
     },
-    // Adds a clipped flat polygon subpath without beginning or filling, for batching.
+    // Adds a clipped polygon, no begin or fill (batching).
     path(ctx, points) {
       const all = points.map(seen),
         cut = [];
@@ -88,7 +87,7 @@ function lens({ from, to, zoom }, width, height) {
 
       ctx.closePath();
     },
-    // A flat shape, cut off where it passes the camera.
+    // Flat shape, clipped at the camera.
     shape(ctx, points) {
       ctx.beginPath();
       this.path(ctx, points);
@@ -108,7 +107,7 @@ export function create_camera({
   const random = seeded(31);
   const [light, dark] = court.walls,
     [inside, outside] = turf_of(court);
-  // The fans on a sheet of their own: small, so that they are out of focus, and paler than the players.
+  // Fan sheet: small (out of focus), paler than players.
   const large = fan_sheet();
   const place_of = new Map(
     [...large.places.values()].map((place, i) => [
@@ -143,7 +142,7 @@ export function create_camera({
   });
   own.fillRect(0, 0, sheet.width, sheet.height);
 
-  // The four stands. place(along, out, height) is a spot on one of them, out from its wall.
+  // 4 stands. place(along, out, height).
   const stands = [
     { long: SIDE, place: (a, out, h) => [a, h, -END - out] },
     { long: SIDE, place: (a, out, h) => [-a, h, END + out] },
@@ -174,7 +173,7 @@ export function create_camera({
         });
       }
 
-    // The corners of the room it takes, fans and all.
+    // Corners, fans included.
     const half = stand.long + ROWS * STEP;
     const corners = [-half, half].flatMap((a) =>
       [0, ROWS * STEP].flatMap((out) =>
@@ -197,7 +196,7 @@ export function create_camera({
         [middle, 24],
       ].map(([along, h]) => view.at(place(along, 0, h)));
 
-      if (!a || !b || !c || a[2] > ctx.canvas.height / 90) continue; // one right beside the camera is only a blur
+      if (!a || !b || !c || a[2] > ctx.canvas.height / 90) continue; // too close: a blur
       ctx.save();
       ctx.setTransform(
         (b[0] - a[0]) / 10,
@@ -309,7 +308,7 @@ export function create_camera({
         side * COURT_H - line_w,
         ALLEY_W + line_w,
         side * COURT_H + line_w,
-      ), // out to the tips of the corners
+      ), // to the corner tips
       flat(-COURT_W, side * SERVE_H - line_w, COURT_W, side * SERVE_H + line_w),
       flat(-line_w, side * (COURT_H - 20), line_w, side * COURT_H),
     ]),
@@ -325,7 +324,7 @@ export function create_camera({
       view.shape(ctx, ground_in);
     }
 
-    // The stand on the left keeps the sun off.
+    // Left stand blocks the sun.
     if (ground_shade) {
       ctx.fillStyle = "#0a103030";
       view.shape(ctx, ground_shade);
@@ -396,7 +395,7 @@ export function create_camera({
       ]);
   }
 
-  // Where a point of a pose is on the court. near is the player at the bottom.
+  // Pose point -> court. near: bottom player.
   const on_court = ({ x, y, hand, near }, [a, b, c = 0]) => [
     x + (a * hand * (near ? 1 : -1) * TALL) / 100,
     (-b * TALL) / 100,
@@ -439,7 +438,10 @@ export function create_camera({
   const stand_visible = ({ corners }, { from, ahead }) =>
     corners.some((p) => dot(sub(p, from), ahead) >= NEAR);
 
-  // now: { ball: { x, y, h, seen, trail }, players, mark, cheer, sharp }. A player's time counts the steps that its figure has lived. cheer is { whom, much, time }: whose fans jump, how high from 0 to 1, and their own time. mark is where a ball came down: { x, y }, and sharp is for a picture that is looked at closely
+  // now: { ball: { x, y, h, seen, trail }, players, mark, cheer, sharp }
+  // player time: steps lived
+  // cheer: { whom, much: 0..1, time }
+  // mark: ball landing { x, y }. sharp: close look
   function draw(ctx, where, { ball, players, mark, cheer = CALM, sharp }) {
     const { width, height } = ctx.canvas;
     const view = lens(where, width, height);

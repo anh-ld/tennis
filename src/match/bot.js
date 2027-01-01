@@ -14,8 +14,8 @@ import {
 } from "./physics.js";
 import { PS_SERVE, PS_STROKE, PS_TOSS } from "./states.js";
 
-// Runs to where the ball will be, taps Space when it can reach, and aims away from the opponent. Call the result once a step.
-// t is the match's clip. key(code, down) presses and lets go. slowness is how many steps it waits before it runs to a new shot, on average.
+// Runs to the ball, taps Space in reach, aims away from the opponent. Call once a step. key(code, down). slowness:
+// average steps of delay.
 export function create_bot(t, court, random, key, slowness) {
   let waited = 0,
     reaction;
@@ -33,7 +33,7 @@ export function create_bot(t, court, random, key, slowness) {
   const tap = () => key(SPACE, true);
 
   return () => {
-    key(SPACE, false); // a tap lasts one step
+    key(SPACE, false); // tap = 1 step
     const { mcBall: ball, mcPlayer0: me, mcPlayer1: com } = t;
     const away = com.vx > 0 ? LEFT : RIGHT;
 
@@ -65,7 +65,7 @@ export function create_bot(t, court, random, key, slowness) {
 
       if (!out && path[SWING]?.bound === 1 && can_hit(me, ball, path)) tap();
 
-      // The first place after the bounce that can be reached in time, or else the last one.
+      // First reachable place after the bounce, else the last.
       for (let k = SWING; k < path.length; k++) {
         const p = path[k];
 
@@ -90,8 +90,7 @@ export function create_bot(t, court, random, key, slowness) {
   };
 }
 
-// A match on its own, with the bot on the near side. Call step once a step.
-// random is the bot's own, fixture is as in src/match/match.js, and app is what create_app takes.
+// Automatic match, bot near. Call step once a step. random: the bot's own.
 export function bot_match(game, fixture, { random, slowness, app }) {
   const movie = new Movie(game, MATCH, {
     scripts: match_scripts(() => ({ on_end() {}, ...fixture })),
@@ -111,6 +110,6 @@ export function bot_match(game, fixture, { random, slowness, app }) {
       act();
       movie.step();
     },
-    end: () => movie.root._remove(), // gives its pictures back
+    end: () => movie.root._remove(), // frees its pictures
   };
 }

@@ -3,12 +3,12 @@ import { clamp, seeded } from "../util.js";
 import { COURT_H, COURT_W } from "./physics.js";
 import { EVERYWHERE, MARGIN, on_screen, SIZE } from "./stage.js";
 
-const SCALE = 3; // the surface is kept in a picture of the stage and a margin around it, at the size of a large sharp screen
-const TILE = 256; // the side of the piece of fine grain that repeats
+const SCALE = 3; // picture of stage + margin, for large sharp screens
+const TILE = 256; // grain tile side
 const pictures = {};
 const [OX, OY] = on_screen(0, 0);
 
-// Large soft patches: a few dots enlarged in two steps, so that they stay round.
+// Large soft patches: dots enlarged twice.
 function patches(ctx, cells, ...dots) {
   const [middle, soft] = blank(cells * 8);
 
@@ -17,8 +17,7 @@ function patches(ctx, cells, ...dots) {
   ctx.drawImage(middle, 0, 0, SIZE, SIZE);
 }
 
-// For each surface: the light and the dark tone, how strong the finest grain is, the coarser one, and the patches of
-// two sizes. Grass has blades too.
+// Per surface: light and dark tone; strength of fine grain, coarse grain, 2 patch sizes. Grass has blades.
 const LOOKS = {
   hard: {
     tones: [
@@ -76,7 +75,7 @@ function grain({ tones, fine, coarse, blades }, random) {
         lean = (random() - 0.5) * 2.2,
         long = 1.6 + random() * 2.4;
 
-      // A blade over the top edge comes back at the bottom, so that the tiles fit.
+      // Blades wrap top to bottom, so tiles fit.
       for (const at of y < 4 ? [y, y + TILE] : [y]) {
         ctx.moveTo(x, at);
         ctx.quadraticCurveTo(x, at - long * 0.6, x + lean, at - long);
@@ -93,7 +92,7 @@ function cut_lines(ctx, lines) {
   ctx.globalCompositeOperation = "destination-out";
   Object.assign(ctx, { strokeStyle: "#000000d0", lineCap: "round" });
   ctx.translate(MARGIN, MARGIN);
-  ctx.scale(1 / 20, 1 / 20); // the converted paths count in twentieths
+  ctx.scale(1 / 20, 1 / 20); // paths are in 1/20 units
 
   for (const { d, w, join = "round" } of lines) {
     ctx.lineWidth = w * 20;
@@ -102,8 +101,7 @@ function cut_lines(ctx, lines) {
   }
 }
 
-// Fine grain with soft uneven patches, faint enough for the ball to stand out.
-// lines are the painted ones, which stay nearly clean.
+// Grain and patches, faint behind the ball. lines: painted ones, nearly clean.
 function surface_picture(surface, lines) {
   if (pictures[surface]) return pictures[surface];
   const random = seeded(41);
@@ -113,7 +111,7 @@ function surface_picture(surface, lines) {
   ctx.scale(SCALE, SCALE);
   patches(ctx, 9, random, look.tones, look.patch[0]);
   patches(ctx, 34, random, look.tones, look.patch[1]);
-  // The grain is finer at the far end of the court.
+  // Finer grain at the far end.
   const pattern = ctx.createPattern(grain(look, random), "repeat");
 
   ctx.fillStyle = pattern;
@@ -131,8 +129,7 @@ function surface_picture(surface, lines) {
   return (pictures[surface] = canvas);
 }
 
-// Blots with uneven edges, as canvas. amount(noise, out) says how much there is at a place, from 0 to 1, where noise goes from 0 to 1
-// and out is how far outside the lines it is, below 0 inside them.
+// Uneven blots. amount(noise, out) -> 0..1. noise: 0..1. out: distance outside the lines, < 0 inside.
 const FINE = 560;
 
 function blots(random, cells, [r, g, b], amount) {
@@ -141,7 +138,7 @@ function blots(random, cells, [r, g, b], amount) {
   const dots = Array.from({ length: 4 * cells * cells }, random),
     soft = (v) => v * v * (3 - 2 * v);
 
-  // They look flat on the ground, so they are wider than high.
+  // Wider than high: flat on the ground.
   const noise = (x, y, size) => {
     const u = (x / FINE) * size,
       v = (y / FINE) * size * 1.9,
@@ -182,7 +179,7 @@ function blots(random, cells, [r, g, b], amount) {
   return canvas;
 }
 
-// What the weather leaves on the ground. Puddles show the sky, and hardly any are where the ball bounces. Snow is swept off the court.
+// Puddles reflect sky, mostly away from bounces. Snow is swept off the court.
 const PUDDLES = { hard: 0.4, clay: 0.26, grass: 0.1 };
 
 function cover_ground(ctx, surface, cover) {
@@ -227,7 +224,7 @@ function covered_picture(surface, lines, cover) {
   return canvas;
 }
 
-// climate is { cover, dull }, as in src/match/picture.js.
+// climate: { cover, dull }, see picture.js.
 export function paint_surface(
   ctx,
   world,

@@ -1,12 +1,10 @@
-// The weather of a match and what it does. The keys always answer the same: weather moves the ball and changes how fast
-// players run or tire, for both of them alike, but nobody ever slides.
+// Weather moves the ball, changes both players' speed and stamina. Keys answer the same, nobody slides.
 import { RAIN, WIND } from "../sound/ids.js";
 
-// height and speed are factors on the bounce, run on the running speed, and stamina is added to both players'.
-// often is its weight when one is drawn: 2 comes twice as often as 1. wind is how hard it can blow, in km/h, as [least, most].
-// sound is heard all through the match.
-// look is what changes on the picture: dull hides the sun, high puts it overhead, grade colors all of the stadium, light is the sun's and the
-// sky's on the players, sky is what the TV camera sees of it, from the top down, and cover is what lies on the court.
+// height, speed: bounce factors. run: speed factor. stamina: added for both.
+// often: draw weight. wind: km/h [min, max]. sound: plays all match.
+// look: dull = no sun, high = sun overhead, grade = stadium tint, light = sun and sky on players, sky = TV camera's,
+// top down, cover = on the court.
 export const WEATHER = {
   sunny: { name: "Sunny", often: 5, wind: [0, 12] },
   hot: {
@@ -66,7 +64,7 @@ export const WEATHER = {
     },
   },
 };
-const PUSH = 0.0023; // what a km/h of wind adds to the ball's speed at every step
+const PUSH = 0.0023; // ball speed per km/h of wind, each step
 
 export function draw_weather(random, wanted) {
   const kinds = Object.entries(WEATHER).flatMap(([name, { often }]) =>

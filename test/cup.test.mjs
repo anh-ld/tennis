@@ -110,7 +110,7 @@ test("a saved season is taken only if it is whole", () => {
   assert.deepEqual(
     check_season({ ...good, kaisen: 2, surface: undefined }),
     good,
-  ); // as saved by an older version
+  ); // saved by an older version
   const { rounds } = good;
   const long = {
     ...good,

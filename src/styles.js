@@ -1,16 +1,17 @@
-// How each player likes to play, for when the computer plays them. src/match/brain.js weighs every shot by it.
+// Player styles for the computer; brain.js weighs shots by them.
 //
-// first to grass are measured in real matches: made from the Match Charting Project by Jeff Sackmann and contributors
-// (https://github.com/JeffSackmann/tennis_MatchChartingProject), and so under CC BY-NC-SA 4.0 like it.
-//   first, second: the share of serves that go wide, at the body and down the middle, from the right and from the left
-//   fore, back: the share of forehands and backhands hit across the court, to the middle and down the line
-//   drop, lob: percent of shots from the back. slice: percent of backhands. net: percent of points at the net
-//   faults: double faults, and pressure: points won on break points, when serving and when returning. Both are compared to the tour.
-//   clay, grass: what changes there. The other numbers are for all courts.
-// The rest is our own reading of them:
-//   backhand: going after yours, and risk: going for the lines, from 0 to 1. heavy: percent of forehands that kick up high.
-//   deep: how far behind the baseline they wait, below 0 inside it. wall: keeping everything close to the baseline.
-//   plans: two shots in a row, [after, then]. They change to the other one when it loses. A third number is a new deep.
+// first..grass: measured, from the Match Charting Project by Jeff Sackmann and contributors
+// (https://github.com/JeffSackmann/tennis_MatchChartingProject), so CC BY-NC-SA 4.0 like it.
+// first, second: % serves [wide, body, middle], from right, from left
+// fore, back: % [cross-court, middle, down the line]
+// drop, lob: % of shots from the back. slice: % of backhands. net: % of points
+// faults: double faults. pressure: break points won, serving, returning. Both vs the tour.
+// clay, grass: changes there. Other numbers: all courts.
+//
+// Our own reading:
+// backhand: attacks yours. risk: goes for lines. Both 0..1.
+// heavy: % high-kicking forehands. deep: distance behind the baseline, < 0 inside. wall: stays close to it.
+// plans: [after, then, new deep?]. Switches when losing.
 export const STYLES = {
   FEDERER: {
     first: [
@@ -447,5 +448,5 @@ export const STYLES = {
   },
 };
 
-// The tour's forehands and backhands.
+// Tour forehands, backhands.
 export const TOUR = { fore: [62, 22, 16], back: [55, 32, 14] };

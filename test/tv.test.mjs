@@ -10,7 +10,7 @@ import {
   place_review,
 } from "../src/match/tv.js";
 
-// A film of a point: who hit at which step, and when it was decided.
+// Film: who hit when, and when decided.
 const film_of = (hits, over, length) =>
   Array.from({ length }, (_, i) => {
     const so_far = hits.filter(([at]) => at <= i);
@@ -41,10 +41,10 @@ test("the replay shows the winner's last hit and how the point ended, and a matc
   mine.cuts
     .slice(1)
     .forEach(({ start }, i) => assert.equal(start, mine.cuts[i].end));
-  assert.equal(direct(film, false, 1).last, 70); // the other one hit out
+  assert.equal(direct(film, false, 1).last, 70); // other player hit out
   assert.ok(direct(film, true, 0).cuts.length > mine.cuts.length);
   assert.equal(direct(film_of([], 5, 60), false, 0), null);
-  assert.equal(direct(film_of([[10, 1]], 20, 60), false, 0).last, 10); // the winner never hit
+  assert.equal(direct(film_of([[10, 1]], 20, 60), false, 0).last, 10); // winner never hit
 });
 
 test("a replay stops soon after the point is decided, and never runs long", () => {
@@ -80,7 +80,7 @@ test("a replay of an ace starts within the film", () => {
       cuts.map(({ angle }) => angle),
       ["behind", "facing", "close"],
       `hit at ${hit}`,
-    ); // no shot before it to show
+    ); // no earlier shot to show
     for (const { angle, start, end } of cuts)
       assert.ok(
         start >= 0 && end > start,

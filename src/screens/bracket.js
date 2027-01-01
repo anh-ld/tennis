@@ -5,9 +5,9 @@ import { next_match } from "./flow.js";
 import { lit_up, ticks } from "./pieces.js";
 import { AMBER, GOLD, ORANGE, YELLOW } from "../palette.js";
 
-const DOWN = () => ORANGE; // the color of a skill that the form of the day lowers
+const DOWN = () => ORANGE; // skill lowered by form
 
-// The line that a place follows through the bracket after `won` wins.
+// Bracket line of a place after `won` wins.
 export function path_of(place, won) {
   const side = place >= 8 ? -1 : 1;
   let x = place >= 8 ? 440 : 160;
@@ -27,7 +27,7 @@ export function path_of(place, won) {
   return points;
 }
 
-// The names of the bracket, you in yellow and your opponent in orange. Winners go on along the lines, and losers grow dim.
+// Bracket names: you yellow, opponent orange, losers dim. Winners follow the lines.
 function bracket_page(ctx, world, { draw, rounds }, opponent, age) {
   start(ctx, world);
   const lost = new Set(rounds.flat().map(({ lose }) => lose));
@@ -109,7 +109,7 @@ export const bracket = {
           opponent,
           app.settings.effects ? time() : Infinity,
         );
-      // The board shows what the form of the day did to each skill.
+      // Form's effect on each skill.
       const { mcBoard } = t;
 
       players.forEach(({ name, form, skills, sets }, i) => {

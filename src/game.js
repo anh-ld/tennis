@@ -1,4 +1,4 @@
-// The whole game on its clips. The page (src/main.js) draws it, steps it and hands it keys and clicks.
+// The whole game. main.js draws, steps and sends input.
 import { create_app } from "./app.js";
 import { start } from "./ink.js";
 import { MATCH } from "./match/match.js";
@@ -12,9 +12,9 @@ import {
   TAP_GOES_ON,
 } from "./screens/screens.js";
 
-const JOLT = 4; // how far a smash shakes the picture
+const JOLT = 4; // smash shake distance
 
-// file is assets/game.json, and services are what create_app takes.
+// file: assets/game.json. services: see create_app.
 export function create_game(file, services) {
   const movie = new Movie(file, ROOT, {
     scripts,
@@ -46,7 +46,7 @@ export function create_game(file, services) {
     point: (place, quiet) => movie.point(place, quiet),
   });
 
-  // The finished picture is moved a little, so that nothing in it is painted again.
+  // Moves the finished picture, no repaint.
   function shake(ctx, scale, part) {
     const left = match_clip()?.jolt?.() ?? 0;
 
@@ -84,7 +84,7 @@ export function create_game(file, services) {
       menu.paint(ctx, [scale, 0, 0, scale, x, y]);
       shake(ctx, scale, part);
     },
-    // The tips of the match (src/match/tips.js) while they teach, or undefined.
+    // Active tips (tips.js), or undefined.
     tips: () => {
       const tips = match_clip()?.tips;
 
@@ -96,14 +96,14 @@ export function create_game(file, services) {
     replay_last: () => {
       if (can_replay()) movie.act(() => match_clip().replay_last());
     },
-    // The controls of the replay screen (src/match/tv.js) while it is open, or undefined.
+    // Open replay controls (tv.js), or undefined.
     viewer: () => {
       const it = match_clip()?.viewer;
 
       return it?.now() ? it : undefined;
     },
     leave: () => movie.act(() => root.gotoAndStop("title")),
-    // After the secret word: the fans of the match behind the title.
+    // Secret word: changes the title match's fans.
     secret: () =>
       movie.act(() => {
         for (const screen of screens()) screen.secret?.();

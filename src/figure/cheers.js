@@ -1,9 +1,9 @@
-// What the players do after winning a game.
+// Celebrations after a game.
 import { clamp } from "../util.js";
 import { base, between, blend, plus } from "./pose_math.js";
 
-// What a winner does, as [frame, pose] in order, and then stands in the last one. The arm is bent, so that the forearm and the racket point at the net.
-// leap is [first frame, last frame, height] of a jump, and spin how far the whole body is turned.
+// [frame, pose], holds the last. Bent arm: racket points at the net. leap: [first frame, last frame, height]. spin:
+// body turn.
 export const PROUD = {
   ...base,
   r: [23, -46, 11],
@@ -35,7 +35,7 @@ const COCKED = {
 };
 
 export const CHEERS = {
-  // Three pulls of the fist, the last one held.
+  // 3 fist pulls, holds the last.
   fist: {
     keys: [
       [1, {}],
@@ -51,7 +51,7 @@ export const CHEERS = {
       [58, { l: [-14, -68, 15] }],
     ],
   },
-  // A leap with a punch at the sky, one knee up, and a low fist after the landing.
+  // Leap, sky punch, 1 knee up, then a low fist.
   jump: {
     leap: [7, 21, 21],
     keys: [
@@ -99,7 +99,7 @@ export const CHEERS = {
       [60, { l: [-14, -68, 15] }],
     ],
   },
-  // A deep bow to the stands, and the racket lifted to thank them.
+  // Deep bow, racket raised.
   bow: {
     keys: [
       [1, {}],
@@ -127,7 +127,7 @@ export const CHEERS = {
       [54, { r: [20, -88, 12], chin: 0.45 }],
     ],
   },
-  // A finger at the temple, and then at the sky.
+  // Finger to temple, then sky.
   point: {
     keys: [
       [1, {}],
@@ -136,7 +136,7 @@ export const CHEERS = {
       [46, { l: [-22, -97, 3], twist: -0.1, chin: 0.6 }],
     ],
   },
-  // One turn on the spot, and a wave.
+  // 1 turn and a wave.
   spin: {
     wave: 40,
     keys: [
@@ -168,7 +168,7 @@ export const CHEERS = {
       [38, { spin: 2 * Math.PI, l: [-20, -97, 8], chin: 0.3 }],
     ],
   },
-  // Gathers low, then opens up with both fists tight and a roar.
+  // Crouch, then both fists up and a roar.
   roar: {
     keys: [
       [1, {}],
@@ -211,7 +211,7 @@ export const CHEERS = {
       [54, { l: [-14, -68, 15] }],
     ],
   },
-  // As if nothing had happened: a look round and a small nod.
+  // Nothing happened: look round, nod.
   still: {
     keys: [
       [1, { happy: false }],

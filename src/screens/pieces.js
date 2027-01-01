@@ -1,11 +1,11 @@
-// Pictures that more than one screen shows, and what their scripts share.
+// Pictures and helpers shared by screens.
 import { turf_of } from "../courts.js";
 import { write } from "../ink.js";
 import { OPPONENTS } from "../settings.js";
 import { BOUNCE } from "../sound/ids.js";
 import { clamp } from "../util.js";
 
-// The scenery is behind the board of every screen.
+// Scenery depth, behind every board.
 export const BACKDROP = 16;
 const NET = 19;
 
@@ -13,12 +13,12 @@ export const part_of = (screen, id) =>
   [...screen._children.values()].find(({ _id }) => _id === id);
 export const scenery_of = (screen) => part_of(screen, BACKDROP);
 
-// The court of the scenery has a net of its own.
+// Scenery has its own net.
 export const hide_net = (screen) => {
   part_of(screen, NET)._visible = false;
 };
 
-// Counts the steps a clip has been there.
+// Steps since a clip appeared.
 export function ticks(clip) {
   let n = 0;
 
@@ -29,11 +29,11 @@ export function ticks(clip) {
   return () => n;
 }
 
-// Tells the title's and the menus' music what to do: it is a clip of its own, and cue one of its labels.
+// Controls title and menu music. cue: a label of its clip.
 export const music = (main, cue) => main.mcBGM.gotoAndStop(cue);
-export const SETTLE = 10; // steps before a menu takes a click, so a double-click does not pick on the next screen too
-export const UNLIT = () => "#5a5a00"; // the color of letters on the board that are not chosen
-// On a page that is `age` steps old, whether what comes up at `turn` is there.
+export const SETTLE = 10; // steps before a menu takes clicks, blocks double-clicks
+export const UNLIT = () => "#5a5a00"; // unchosen letters
+// Is the item of `turn` visible, on a page `age` steps old?
 export const lit_up = (age, turn) => age >= 6 + turn;
 
 export function podium(ctx, x, y, r, high, court) {
@@ -86,8 +86,7 @@ export function podium(ctx, x, y, r, high, court) {
   ctx.fill();
 }
 
-// A cup of polished gold, or of dull blue until it is won.
-// A band of light passes over it every so often if time, in steps, is given.
+// Cup: gold, dull blue until won. time (steps): adds a passing shine.
 export function trophy(ctx, x, y, won, time) {
   const metal = (from, to) => {
     const paint = ctx.createLinearGradient(x + from, 0, x + to, 0);
@@ -148,7 +147,7 @@ export function trophy(ctx, x, y, won, time) {
   };
 
   shape(metal(-22, 22), bowl);
-  // Round at the bottom, so darker there.
+  // Round bottom, darker.
   const under = ctx.createLinearGradient(0, y + 12, 0, y + 38);
 
   under.addColorStop(0, "#3a1a0000");
@@ -188,7 +187,7 @@ export function trophy(ctx, x, y, won, time) {
     size: 4.6,
     align: "center",
     color: won ? "#ffd84a" : "#8d9dd6",
-  }); // the maker's engraving
+  }); // maker's engraving
   shape(metal(-24, 24), () => ctx.ellipse(x, y, 24, 5, 0, 0, 7));
   shape(won ? "#7a4a06" : "#141c52", () =>
     ctx.ellipse(x, y - 0.3, 20.5, 3.4, 0, 0, 7),
@@ -219,8 +218,8 @@ export function trophy(ctx, x, y, won, time) {
   });
 }
 
-// The three strengths of the computer, on the settings screen and before a quick match.
-const LEVEL_STEP = 106.7; // from one strength to the next
+// 3 computer strengths, in settings and before quick matches.
+const LEVEL_STEP = 106.7; // gap between strengths
 
 export function strength_picker(clip, app) {
   const { settings } = app;

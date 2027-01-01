@@ -1,15 +1,17 @@
-// The heads of the players as solid shapes: bones, nose, lips and hair, each from a few numbers in src/players.js.
-// In head units: the middle of the head is at 0, a grown man's is some 24 wide and 28 high, x is to the right, y up and z ahead.
+// Heads as solids: bones, nose, lips, hair, from numbers in players.js.
+// Head units: 0 = middle, man ~24 wide, 28 high. x right, y up, z ahead.
 import { clamp } from "../util.js";
 import { cross, sub, unit } from "../vectors.js";
 
-// What a face is like unless a player has their own (look.face).
-// skull stretches all of the head: width, height and depth. temple, cheek, jaw and chin are how wide it is there, and point how far the chin
-// sticks out. bones are the cheekbones, hollow the cheeks under them and ridge the bone over the eyes.
-// eye is half the width and height of an eye, gap how far it is from the middle, and tilt how much its outer corner is raised.
-// brow is [thickness, height over the eye, how much its outer end is raised, arch]. nose is [width, length, how far it sticks out].
-// mouth is [half the width, thickness of the lips] and smile how far its corners are raised. A woman's lash is how long her lashes are, and tint the color
-// of her lips as parts of her skin's.
+// Default face; look.face overrides.
+// skull: scale [width, height, depth].
+// temple, cheek, jaw, chin: widths. point: chin length.
+// bones: cheekbones. hollow: cheeks below. ridge: brow bone.
+// eye: half [width, height]. gap: from middle. tilt: outer corner up.
+// brow: [thickness, height over eye, outer rise, arch].
+// nose: [width, length, depth].
+// mouth: [half width, lip thickness]. smile: corners up.
+// lash: length (women). tint: lip color, relative to skin.
 export const MAN = {
   skull: [1, 1, 1],
   temple: 1,
@@ -48,9 +50,10 @@ export const WOMAN = {
   lash: 1,
   tint: [0.86, 0.52, 0.56],
 };
-// How hair falls: front is how high the forehead goes, recede how much higher it is at the temples, burn and nape where hair ends before and behind the ears.
-// top and side are how thick it is, lift how much it stands up over the forehead, sweep how far that goes to one side, curl how curly it is and comb how deep
-// its strands are. capped keeps it flat under a cap.
+// front: forehead height. recede: extra at temples.
+// burn, nape: hair ends before, behind ears. top, side: thickness.
+// lift: rise over forehead. sweep: sideways.
+// curl: curliness. comb: strand depth. capped: flat under a cap.
 const HAIR = {
   front: 7.6,
   recede: 1.4,
@@ -70,7 +73,7 @@ const step = (from, to, v) => {
   return t * t * (3 - 2 * t);
 };
 
-// A smooth line through points of [at, value], in order.
+// Smooth line through [at, value] points.
 function through(points, at) {
   let i = 0;
 
@@ -100,9 +103,9 @@ const hill = (x, y, at_x, at_y, wide, high) =>
   Math.exp(-(((x - at_x) / wide) ** 2) - ((y - at_y) / high) ** 2);
 
 const CROWN = 13.6,
-  CHIN = 14.4; // from the middle of the head to its top and to its bottom
+  CHIN = 14.4; // middle of head to top, bottom
 
-// The bare skull at height a (-90 to 90 degrees) and b around it, 0 ahead.
+// Bare skull at height a (-90..90°), angle b around (0 = ahead).
 function bone({ temple, cheek, jaw, chin }, a, b) {
   const s = Math.sin(a),
     y = s > 0 ? CROWN * s : CHIN * s,
@@ -136,7 +139,7 @@ function bone({ temple, cheek, jaw, chin }, a, b) {
         )
       : 12.6 * (1 - 0.3 * low);
 
-  // The jaw rises towards the ears.
+  // Jaw rises to the ears.
   return [
     wide * Math.sin(b),
     y + low * low * Math.max(0, 0.45 - ahead) * 4,
@@ -145,7 +148,7 @@ function bone({ temple, cheek, jaw, chin }, a, b) {
 }
 
 const EYES = -1.2,
-  MOUTH = -9.4; // how high they are, as painted in src/figure/face.js
+  MOUTH = -9.4; // heights, as in face.js
 
 function flesh(face, a, b) {
   const [x, y, z] = bone(face, a, b),
@@ -163,7 +166,7 @@ function flesh(face, a, b) {
       mouth: [half, lips],
     } = face,
     side = Math.abs(x);
-  // All of it soft and low, as hard forms look like a mannequin's.
+  // Soft and low: hard forms look like a mannequin.
   let out =
     0.4 * ridge * hill(side, y, 4.2, EYES + 3, 3.6, 1.6) -
     0.7 * hill(side, y, gap * 0.9, EYES + 0.2, 2.9, 2.2);
@@ -175,7 +178,7 @@ function flesh(face, a, b) {
     0.7 * hill(x, y, 0, MOUTH, 4.6, 3) +
     0.35 * lips * hill(x, y, 0, MOUTH - 0.6, half * 0.8, 1);
   out += 0.9 * point * hill(x, y, 0, -12.6, 3.4 * chin, 1.8);
-  // The nose: a low bridge, a round tip and its two sides.
+  // Nose: low bridge, round tip, 2 sides.
   const tip = -5 * nose_long,
     down = clamp((EYES + 1.4 - y) / (EYES + 1.4 - tip), 0, 1);
 
@@ -192,8 +195,7 @@ function flesh(face, a, b) {
   return [x, y, z + out * front];
 }
 
-// Thick hair covers the ears, and other hair goes around them.
-// Hair grows from its edge, at height -90 degrees, up to the top of the head, so that the edge is a clean line.
+// Thick hair covers ears, other hair goes around. Grows from -90° up, for a clean edge.
 function hair_at(face, hair, a, b) {
   const {
       front,
@@ -238,7 +240,7 @@ function hair_at(face, hair, a, b) {
     (top - side) * up +
     lift * up * ahead * (1 - (0.35 * Math.abs(x)) / 12);
 
-  // A few broad locks, which run back from the forehead and down the sides.
+  // Broad locks, from forehead back and down.
   thick +=
     comb * up * Math.sin(x * 1.25 + Math.sin(z * 0.3) * 1.2) +
     comb * (1 - up) * 0.5 * Math.sin(z * 1.2 + y * 0.2);
@@ -248,7 +250,7 @@ function hair_at(face, hair, a, b) {
       (capped ? 1 - step(-1, 4, y) : 1) *
       (Math.sin(x * 0.85 + y * 0.35) * Math.sin(y * 0.8 - z * 0.3) +
         0.7 * Math.sin(z * 0.9 + x * 0.4));
-  // Round at the edge, and closed below it.
+  // Round edge, closed below.
   thick =
     part < 0.02
       ? -1.6
@@ -262,7 +264,7 @@ function hair_at(face, hair, a, b) {
   return [x * k + sweep * up * ahead, (y + 1) * k - 1, z * k];
 }
 
-// grid is as in src/figure/shapes3d.js. Points lie closer together where the face is, and each faces away from its neighbours.
+// grid: see shapes3d.js. Denser at the face; points face away from neighbours.
 function solid(grid, at, rings, round, dense) {
   const points = Array.from({ length: rings + 1 }, (_, i) =>
     Array.from({ length: round }, (_, j) => {

@@ -1,10 +1,10 @@
-// The other tests draw on a fake graphics card that accepts any 3D code. These draw the game in a real Chrome, without a window or sound.
+// Real Chrome, no window or sound: the fake graphics card accepts any 3D code.
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
 import { build, options, ROOT, with_chrome } from "./chrome.mjs";
 
-// Runs before the page: collects its errors, and every WebGL context it makes.
+// Runs first: collects errors and WebGL contexts.
 const WATCH = `<script>
   const errors = [], cards = [];
   addEventListener('error', (event) => errors.push(event.message || 'could not load ' + (event.target.src || event.target.href)), true);
@@ -27,7 +27,7 @@ const WATCH = `<script>
   const report = (found) => fetch('/report', { method: 'POST', body: JSON.stringify({ errors, cards: cards.length, gl2: gl2(), ...found }) });
 </script>`;
 
-// Opens a page made from html in Chrome, and gives what it reports.
+// Opens html in Chrome, returns its report.
 async function visit(html, root = ROOT) {
   const { promise, resolve } = Promise.withResolvers();
 

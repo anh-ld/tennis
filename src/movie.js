@@ -1,5 +1,4 @@
-// A small Flash-like movie player: just the features this game's file uses.
-// Clip properties and methods keep their Flash names (_x, gotoAndStop, ...) so the ported scripts read like the originals.
+// Small Flash-like player, only what this file uses. Flash names kept (_x, gotoAndStop, ...) for the ported scripts.
 import { navy } from "./grain.js";
 import { heading, lettering, write } from "./ink.js";
 import { clamp } from "./util.js";
@@ -26,7 +25,7 @@ function to_local(m, [x, y]) {
 const inside = ([x0, y0, x1, y1], [x, y]) =>
   x >= x0 && x <= x1 && y >= y0 && y <= y1;
 
-// What is on each depth at a frame. `key` is the tag that placed it, so the same key means the same instance.
+// Depths at a frame. `key`: placing tag; same key = same instance.
 function display_list(sprite, frame) {
   sprite.lists ??= [];
   if (sprite.lists[frame]) return sprite.lists[frame];
@@ -56,8 +55,8 @@ class Node {
     this._alpha256 = place.alpha;
     this._visible = true;
     this._removed = false;
-    this.tint = null; // a function from color to color for all that is inside. A fill it gives null is not drawn
-    this.still = false; // stays in place while its screen is entering
+    this.tint = null; // color -> color for everything inside; null = not drawn
+    this.still = false; // stays put while its screen enters
   }
   _world() {
     return this._parent ? multiply(this._parent._world(), this._m) : this._m;
@@ -80,7 +79,7 @@ class Clip extends Node {
     this._children = new Map();
     this._currentframe = 0;
     this._playing = true;
-    this._scripted = false; // once a script moves a clip, its timeline no longer does
+    this._scripted = false; // once scripted, the timeline stops moving it
   }
 
   get _x() {
@@ -97,7 +96,7 @@ class Clip extends Node {
     this._m[5] = v;
     this._scripted = true;
   }
-  // shortcut: scale setters assume an unrotated clip, revisit if a rotated clip is ever scripted
+  // shortcut: scale setters assume an unrotated clip, revisit if one is scripted
   set _xscale(v) {
     this._m[0] = v / 100;
     this._scripted = true;
@@ -106,7 +105,7 @@ class Clip extends Node {
     this._m[3] = v / 100;
     this._scripted = true;
   }
-  // Flash stores alpha in 1/256 steps rounded toward zero. The ending's fades depend on it.
+  // Flash alpha: 1/256 steps, rounded to 0. The ending's fades need it.
   get _alpha() {
     return (this._alpha256 * 100) / 256;
   }
@@ -171,7 +170,7 @@ class Clip extends Node {
       }
     }
 
-    // New children land at the end of the map, so put them back in drawing order.
+    // Restore drawing order: new children land last.
     this._children = new Map([...this._children].sort((a, b) => a[0] - b[0]));
   }
 
@@ -209,9 +208,9 @@ class Clip extends Node {
 
 export class Movie {
   // scripts: { spriteId: { frame(clip, movie) } }
-  // buttons: { buttonId: { release(clip, movie), rollOver(clip, movie) } }, where clip is the one the button is in
-  // pictures: { shapeId: draw(ctx, world, game) } draws a shape in code
-  // app is for the scripts. The movie itself needs its on_sound(id, { loops, stop }), and settings.smooth to draw between steps.
+  // buttons: { buttonId: { release(clip, movie), rollOver(clip, movie) } }, clip = the button's parent
+  // pictures: { shapeId: draw(ctx, world, game) }
+  // app: for scripts; the movie uses on_sound(id, { loops, stop }) and settings.smooth (draw between steps)
   constructor(
     game,
     root_id,
@@ -234,7 +233,7 @@ export class Movie {
     this._flush();
   }
 
-  // One 1/30 s frame, in Flash's order: newest clip first, each queueing its handler and then its frame scripts.
+  // 1 frame (1/30 s), Flash order: newest clip first, handler, then frame scripts.
   step() {
     this.clips = this.clips.filter((clip) => !clip._removed);
 
@@ -270,7 +269,7 @@ export class Movie {
   mouse_move(x, y) {
     this.point([x, y]);
   }
-  // place is null for nowhere, and quiet keeps the buttons silent.
+  // place: null = nowhere. quiet: no button sounds.
   point(place, quiet = false) {
     this.quiet = quiet;
     this.mouse = place;
@@ -305,7 +304,7 @@ export class Movie {
     this._hover();
   }
 
-  // For a button of the page. The frame scripts it sets off must run before the next step, or the movie plays past them.
+  // Page buttons. Frame scripts must run before the next step, or the movie skips them.
   act(run) {
     run();
     this._flush();
@@ -323,7 +322,7 @@ export class Movie {
     if (this.hovered?._removed) this.hovered = null;
     if (this.pressed?._removed) this.pressed = null;
     const hit = this.mouse && this._pick(this.root);
-    const target = this.pressed && hit !== this.pressed ? null : hit; // a held button keeps the mouse
+    const target = this.pressed && hit !== this.pressed ? null : hit; // held button keeps the mouse
 
     if (target === this.hovered) return;
     if (this.hovered instanceof Button)
@@ -344,7 +343,7 @@ export class Movie {
     if (sound && !this.quiet) this.app.on_sound(sound, {});
   }
 
-  // The topmost button, or clip with an onPress, under the mouse.
+  // Topmost button or onPress clip under the mouse.
   _pick(clip) {
     for (const child of [...clip._children.values()].reverse()) {
       if (!child._visible) continue;
@@ -374,15 +373,14 @@ export class Movie {
 
     return null;
   }
-  // shortcut: tests the shape's bounding box, because every clickable shape in this file is a (rounded) box
+  // shortcut: tests the bounding box, as all clickable shapes here are (rounded) boxes
   _hit_shape(id, world) {
     const shape = this.game.shapes[id];
 
     return !!shape && inside(shape.bounds, to_local(world, this.mouse));
   }
 
-  // The 600 x 600 stage starts at (x, y). The scenery goes on around it, to the edges of the canvas.
-  // part below 1 draws clips that far on their way from the step before to this one.
+  // 600 x 600 stage at (x, y), scenery fills the rest. part < 1: clips between the last step and this.
   draw(ctx, scale, x = 0, y = 0, part = 1) {
     const base = [scale, 0, 0, scale, x, y];
 
@@ -400,16 +398,16 @@ export class Movie {
   }
 }
 
-export const ENTER = 9; // steps a screen takes to come up from below. It works from the first one on.
+export const ENTER = 9; // steps for a screen to rise; works from the 1st
 
-// How far below its place a screen still is. It goes a little too far and settles.
+// Distance below its place, with a small overshoot.
 function coming_up(entering, part) {
   const left = clamp((entering + 1 - part) / ENTER, 0, 1);
 
   return 640 * (2.3 * left ** 3 - 1.3 * left ** 2);
 }
 
-const JUMP = 60; // whatever moved further than this in one step was put there, so it does not glide
+const JUMP = 60; // a bigger move per step is a jump, no glide
 
 export function gliding({ _m: to, _was: from }, part) {
   if (
@@ -478,7 +476,7 @@ function draw_clip(view, clip, world, alpha, tint) {
   clip.paint?.(ctx, below, part);
 }
 
-// A clip that never changes but for its place. It is painted once, as a picture of the part `keep` of it: [left, top, right, bottom].
+// Clip that only moves, painted once. keep: [left, top, right, bottom].
 function draw_kept(view, clip, m, alpha, tint) {
   const [x0, y0, x1, y1] = clip.keep,
     [across, , , down] = m,
@@ -491,8 +489,8 @@ function draw_kept(view, clip, m, alpha, tint) {
     [canvas.width, canvas.height] = [
       Math.ceil((x1 - x0) * across) + 1,
       Math.ceil((y1 - y0) * down) + 1,
-    ]; // also wipes it
-    const [dx, dy] = [left - Math.floor(left), top - Math.floor(top)]; // it stays sharp on whole pixels
+    ]; // also wipes
+    const [dx, dy] = [left - Math.floor(left), top - Math.floor(top)]; // sharp on whole pixels
 
     draw_clip(
       { ...view, ctx: canvas.getContext("2d") },
@@ -511,7 +509,7 @@ function draw_kept(view, clip, m, alpha, tint) {
   view.ctx.drawImage(canvas, Math.round(left - dx), Math.round(top - dy));
 }
 
-// A character with no state of its own: a shape, fixed text, or (in buttons) a one-frame sprite.
+// Stateless: shape, fixed text, or 1-frame button sprite.
 function draw_still(view, id, m, alpha, tint) {
   const { game, ctx, pictures } = view;
 
@@ -549,7 +547,7 @@ function shape_paths(game, id) {
     const path = new Path2D(p.d);
 
     if (!p.grad) return { ...p, path };
-    // Draw in the gradient's own space, so its colors follow the original transform.
+    // Gradient space, so colors follow the transform.
     const local = new Path2D();
 
     local.addPath(
@@ -570,7 +568,7 @@ function draw_shape(ctx, paths, m, alpha, tint) {
         ? gradient(ctx, p, tint)
         : p.fill === "navy"
           ? navy(ctx, 20)
-          : tint(p.fill); // paths count in twentieths
+          : tint(p.fill); // paths are in 1/20 units
 
       if (paint) {
         ctx.globalAlpha = alpha * (p.fa ?? 1);
@@ -590,7 +588,7 @@ function draw_shape(ctx, paths, m, alpha, tint) {
   }
 }
 
-// Paints a clip's shape at once, for scripts that keep a picture of it.
+// Paints a clip's shape now, for caching.
 export const paint_shape = (game, id, ctx, m, tint) =>
   draw_shape(ctx, shape_paths(game, id), m, 1, tint);
 
@@ -599,7 +597,7 @@ function gradient(ctx, p, tint) {
   let paint = paints.get(tint);
 
   if (paint) return paint;
-  // Flash gradients always span the same square, 819.2 px each way from the centre.
+  // Flash gradient square: ±819.2 px.
   paint =
     p.grad.type === "radial"
       ? ctx.createRadialGradient(0, 0, 0, 0, 0, 819.2)

@@ -1,6 +1,5 @@
-// The strokes as [frame, pose] in order, which meet the ball at frame 3. The frames are those of the original's animations, so a drawing is
-// always in step with the match. The hips (stance) turn first, then the shoulders (twist) and the arm. back is a backhand with one hand, and
-// back2 with both.
+// [frame, pose], hit at frame 3. Original frames, in step with the match. Order: hips (stance), shoulders (twist), arm.
+// back: 1 hand. back2: 2 hands.
 import { base } from "./pose_math.js";
 
 export const STAND = { ...base, akimbo: true, twist: -0.12 };
@@ -492,9 +491,8 @@ export const STROKES = {
     ],
     [17, READY],
   ],
-  // A server stands side-on: the chest, the knees and the face to the racket's side and the free shoulder to the net. The free arm goes
-  // straight up after the ball. The racket first points at the net, and swings down past the leg, back away from the net and up in one circle, and waits above the
-  // shoulder with the elbow bent. The arm goes round beside the body, in line with the shoulders, as no shoulder lets it go behind the back.
+  // Side-on, free shoulder to the net, free arm up after the ball. Racket: net, down past the leg, back, up, waits
+  // above the shoulder, elbow bent. Arm stays in line with the shoulders, never behind the back.
   toss: [
     [
       1,
@@ -613,8 +611,7 @@ export const STROKES = {
       },
     ],
   ],
-  // The serve: the legs push up and into the court, the hips and then the shoulders come round to the net, and the player lands on the
-  // front foot with the other leg kicked up behind.
+  // Serve: legs push up and in, hips then shoulders turn, lands on the front foot, other leg kicked up.
   strike: [
     [
       1,
@@ -771,17 +768,17 @@ export const STROKES = {
     [18, READY],
   ],
 };
-// How some players finish. Each starts and meets the ball as the stroke it comes from.
+// Player finishes. Start and hit as the base stroke.
 const finish = (label, ...keys) => [
   ...STROKES[label].slice(0, 2),
   ...keys,
   ...STROKES[label].slice(-2),
 ];
 
-// A serve to the racket's side: the body comes round to where the ball goes, and no further.
-// The straight arm swings the racket after the ball through half a circle, from straight up to straight down on that side, and the leg behind kicks up.
+// Serve to the racket side: body turns only to the ball's path, straight arm swings 180° down that side, back leg kicks
+// up.
 STROKES.strike_out = [
-  // The racket drops behind the back and comes up again the same way, as the back is not turned to the net.
+  // Racket drops and rises the same way: back not turned to the net.
   [
     1,
     {
@@ -929,7 +926,7 @@ STROKES.strike_out = [
   ],
   [18, READY],
 ];
-// A smash to that side is thrown after its ball: the body leans out over the front foot and stays turned.
+// Smash to that side: leans out over the front foot, stays turned.
 STROKES.smash_out = [
   ...STROKES.smash.slice(0, 2),
   [
@@ -1061,7 +1058,7 @@ STROKES.smash_out = [
   ],
   [18, READY],
 ];
-// The racket whips up and round over the head.
+// Racket whips over the head.
 STROKES.fore_lasso = finish(
   "fore",
   [
@@ -1133,7 +1130,7 @@ STROKES.fore_lasso = finish(
     },
   ],
 );
-// Both feet high off the ground, the back leg kicked up behind, with everything thrown at the ball.
+// Both feet off the ground, back leg up, full power.
 STROKES.fore_jump = finish(
   "fore",
   [
@@ -1257,7 +1254,7 @@ STROKES.back2_jump = finish(
     },
   ],
 );
-// A long, nearly straight arm sweeps far out in front and round the body, down to the other hip, as the legs drive up and the back one kicks out.
+// Near-straight arm sweeps wide to the other hip, legs drive up, back leg kicks out.
 STROKES.fore_wide = [
   [
     1,
@@ -1324,8 +1321,7 @@ STROKES.fore_wide = [
     ],
   ).slice(1),
 ];
-// A slice or a drop shot comes down from above, unlike a drive: the racket waits high by the shoulder, goes under the ball with its
-// face open, and stops low in front, where the hand holds it. The knees stay bent all the way.
+// Slice, drop shot: racket high, goes under the ball with open face, stops low in front. Knees bent.
 STROKES.fore_cut = [
   [
     1,
@@ -1537,7 +1533,7 @@ STROKES.back_cut = [
   ],
   [18, READY],
 ];
-// A volley is a short punch: the racket stays up and ahead, one foot steps in, and nothing swings round.
+// Volley: short punch, racket up and ahead, 1 step in, no swing.
 STROKES.fore_volley = [
   [
     1,
@@ -1658,9 +1654,8 @@ STROKES.back_volley = [
   [14, READY],
   [18, READY],
 ];
-// The body in a save at full stretch, with x, and every turn, towards the ball. out is the foot of the racket's side, which on a backhand
-// crosses over in front, and push the other one. hand and free are how far the racket's hand and the other one are from the chest.
-// prone is how far the body lies face down. The racket starts behind and low, swings round to the ball at frame 3, and goes on through it.
+// Full-stretch save; x and turns towards the ball. out: racket-side foot (crosses on a backhand). push: other foot.
+// hand, free: hand distances from the chest. prone: face down. Racket starts low behind, hits at frame 3.
 export const SAVES = {
   slide: {
     fore: [
@@ -2245,7 +2240,7 @@ export const REACH = [
   [3, 1],
   [4, 0.35],
   [5.5, 0],
-]; // how much of the arm in a save goes to the ball at each frame
+]; // arm share to the ball, per frame
 export const SAVED = {
   slide: [
     [1, 0.9],
@@ -2259,9 +2254,9 @@ export const SAVED = {
     [16.5, 1],
     [22, 0],
   ],
-}; // how much of a save there is at each frame
+}; // save amount per frame
 
-// The racket up and back, before the ball is there: the start of the loop that the stroke swings through.
+// Racket up and back before the ball: start of the loop.
 export const LOADED = {
   fore: {
     chest: [5, -58, 0],
@@ -2305,7 +2300,7 @@ export const LOADED = {
     grip: 1,
   },
 };
-// The same on the run: the racket trails low behind, from where it swings round to the ball.
+// On the run: racket trails low behind.
 export const TRAILED = {
   fore: { r: [23, -42, -12], l: [9, -60, 19] },
   back: { r: [-14, -47, -12], l: [-16, -52, -13], turn: -1.75, tip: -1.5 },

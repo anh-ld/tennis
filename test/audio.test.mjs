@@ -12,7 +12,7 @@ after(() => {
   delete globalThis.AudioContext;
 });
 
-// A browser that stays silent until resume(), as with autoplay rules.
+// Browser silent until resume() (autoplay rules).
 async function silent_page(broken, arrives) {
   const started = [];
   const heard = [];
@@ -98,7 +98,7 @@ test("the first click starts the waiting music, once, and is heard itself", asyn
   audio.play(HIT, once);
   assert.deepEqual(started, []);
   audio.unlock();
-  audio.play(HIT, once); // the click's own sound, before the browser has reported the start
+  audio.play(HIT, once); // click's own sound, before the browser reports the start
   await null;
   audio.unlock();
   assert.deepEqual(started, ["music", "hit"]);

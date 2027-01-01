@@ -1,6 +1,5 @@
-// The one place that says whether an extra feature is unlocked, whatever payment provider is used.
-// All of them are silver or gold tier extras, and the game MUST still work when they are locked.
-// The answer is false until a provider is connected, so the free game stays the same.
+// Is an extra unlocked? Any payment provider. Silver or gold tier; the game MUST work when locked. false until a
+// provider connects.
 
 export const GATEABLES = Object.freeze({
   premium_outfits: Object.freeze({
@@ -17,7 +16,7 @@ export const GATEABLES = Object.freeze({
 
 let resolver = () => false;
 
-// Lets a payment SDK or a test replace the check.
+// For a payment SDK or tests.
 export function setEntitlementResolver(fn) {
   resolver = typeof fn === "function" ? fn : () => false;
 }

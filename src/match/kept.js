@@ -1,5 +1,4 @@
-// Keeps a picture of what changes seldom, at the top left of the stage, w x h of its units.
-// key says what it shows, and paint(ctx, world) paints it when that is new.
+// Cached picture at the stage's top left, w x h units. paint(ctx, world) runs when key changes.
 export function create_kept(w, h) {
   let canvas = null,
     shown = null;
@@ -11,7 +10,7 @@ export function create_kept(w, h) {
     if (now !== shown) {
       shown = now;
       canvas ??= document.createElement("canvas");
-      [canvas.width, canvas.height] = [wide, high]; // also wipes it
+      [canvas.width, canvas.height] = [wide, high]; // also wipes
       paint(canvas.getContext("2d"), [scale, 0, 0, scale, 0, 0]);
     }
 

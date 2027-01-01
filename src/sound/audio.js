@@ -1,11 +1,10 @@
 import { create_band } from "./band.js";
 import { MURMUR } from "./ids.js";
 
-// How loud a volume from 0 to 10 is. Squared, because ears hear the steps as more even that way.
+// Volume 0..10 -> gain. Squared: sounds even to the ear.
 export const loudness = (volume) => (volume / 10) ** 2;
 
-// Plays the sound files. Browsers stay silent until the first key or click, and files take a while to load,
-// so a loop that is asked for earlier is remembered and starts as soon as it can.
+// Plays sound files. Loops wait for the 1st key or click, and for loading.
 export function create_audio(sounds, load) {
   const context = new AudioContext();
   const buffers = {};
@@ -18,7 +17,7 @@ export function create_audio(sounds, load) {
         await (await load(file)).arrayBuffer(),
       );
     } catch (error) {
-      console.warn(`${file} cannot be played`, error); // the others still can
+      console.warn(`${file} cannot be played`, error); // others still can
     }
 
     start_waiting();
@@ -37,9 +36,9 @@ export function create_audio(sounds, load) {
   const playing = {};
   const last_take = {};
   let unlocked = false;
-  const waiting = new Set(); // the loops that could not start yet
+  const waiting = new Set(); // loops not started yet
 
-  // volume is from 0 to 1, pan from -1 (left) to 1, and rate changes the pitch.
+  // volume: 0..1. pan: -1 left..1. rate: pitch.
   function play(id, { loops, stop, volume, pan, rate }) {
     if (stop) {
       for (const source of playing[id] ?? []) source.stop();
@@ -55,7 +54,7 @@ export function create_audio(sounds, load) {
     }
 
     const { length, takes = 1, music: is_music } = sounds[id];
-    // A file can hold several takes of a sound in a row. The same one never plays twice running.
+    // Several takes per file, never the same 2x in a row.
     const take =
       takes > 1
         ? ((last_take[id] ?? 0) + 1 + Math.floor(Math.random() * (takes - 1))) %
@@ -86,7 +85,7 @@ export function create_audio(sounds, load) {
 
     if (rate) source.playbackRate.value = rate;
     source.connect(output);
-    // MP3 and M4A add silence at both ends, so game.json says where the sound really starts and how long it is.
+    // MP3/M4A pad both ends, so game.json has the real start and length.
     if (loops > 1) {
       Object.assign(source, {
         loop: true,
@@ -101,7 +100,7 @@ export function create_audio(sounds, load) {
     source.onended = () => sources.delete(source);
   }
 
-  // The fans, who never stop: level is from 0 to 1.
+  // Fans, never stop. level: 0..1.
   let fans = null,
     now = 0;
 
@@ -129,7 +128,7 @@ export function create_audio(sounds, load) {
     fans.gain.setTargetAtTime(now, context.currentTime, 0.35);
   }
 
-  // The music made in code: groove, heart or '' for none and a fanfare over what plays.
+  // Generated music: groove, heart, '' = none, fanfare on top.
   const band = create_band(context, music);
   let tune = "";
   let muted = false;
@@ -149,11 +148,11 @@ export function create_audio(sounds, load) {
     const ids = [...waiting];
 
     waiting.clear();
-    for (const id of ids) play(id, { loops: Infinity }); // one that is not loaded yet waits again
+    for (const id of ids) play(id, { loops: Infinity }); // not loaded: waits again
     if (now) murmur(now);
   }
 
-  // Sounds played while the context is still waking up start as soon as it runs.
+  // Starts queued sounds once the context runs.
   function unlock() {
     if (context.state !== "running") context.resume();
     if (unlocked) return;
@@ -162,14 +161,14 @@ export function create_audio(sounds, load) {
     if (tune) mood(tune);
   }
 
-  // Some browsers allow sound without a click.
+  // Some browsers need no click.
   context.onstatechange = () => {
     if (context.state === "running") unlock();
   };
 
   if (context.state === "running") unlock();
 
-  // The game stands still in a hidden tab, and so does its sound.
+  // Hidden tab: game and sound pause.
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) context.suspend();
     else if (unlocked) context.resume();
@@ -190,7 +189,7 @@ export function create_audio(sounds, load) {
     apply_gains();
   }
 
-  // The title's music comes first, for it is needed at once.
+  // Title music first: needed now.
   const ids = Object.keys(sounds),
     title = ids.find((id) => sounds[id].music);
 

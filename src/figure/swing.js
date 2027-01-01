@@ -1,4 +1,4 @@
-// Fits a stroke to its ball: where it is met, where it comes from and where the shot goes.
+// Fits a stroke to its ball: contact, origin, target.
 import { clamp } from "../util.js";
 import {
   HEAD_AT,
@@ -24,11 +24,11 @@ import {
 
 export const is_overhead = (name) => name === "smash" || name === "strike";
 
-// Whether a serve or a smash swings to the racket's side. aim is as in follow. Halfway between the two the racket would point up.
+// Serve or smash to the racket side? aim: see follow. Halfway, the racket would point up.
 export const swings_out = (aim) => aim > 0.04;
 
-// A stroke at a frame, for a player whose motion is as in src/match/motion.js, or null for a stroke that does not look at its ball.
-// aim and out may still be on their way to it, and save is how the player gets to a ball at full stretch.
+// Stroke at a frame, null if it ignores the ball. motion: see motion.js. aim, out: may still be easing. save: how a
+// stretched ball is reached.
 export function swing(
   name,
   frame,
@@ -57,7 +57,7 @@ export function swing(
   );
 }
 
-// How much of the lunge, and of the arm's own reach, there is at each frame of a stroke.
+// Lunge and arm reach per frame.
 const BODY = [
   [1, 0.6],
   [3, 1],
@@ -74,13 +74,13 @@ const RISE = [
   [4.5, 0.6],
   [7, 0],
   [18, 0],
-]; // the same for bent knees that push up hard through the ball
+]; // same for bent knees pushing up
 const LEAP = [
   [1, 0],
   [3, 1],
   [4, 0.95],
   [7, 0],
-]; // the jump to a ball above the reach
+]; // jump to a high ball
 const ARM = [
   [1, 0.45],
   [3, 1],
@@ -89,7 +89,7 @@ const ARM = [
   [11, 0],
 ];
 
-// How far the body still has to go for the hand to get there, as an arm is only so long.
+// Distance the body must cover; arms are only so long.
 const REACHES = 27;
 
 function short_of(chest, twist, hand) {
@@ -105,16 +105,15 @@ function short_of(chest, twist, hand) {
     : [0, 0, 0];
 }
 
-// Bends a stroke so that the racket meets the ball at (x, z), h above the ground: a long step for a wide ball, bent knees for a
-// low one, a hop for a high one, and room for the arm when it comes at the body.
+// Racket meets the ball at (x, z), height h: long step if wide, bent knees if low, hop if high.
 function meet(pose, label, frame, { x, h, z, save = null, dive = 0 }) {
   const smash = is_overhead(label),
     way = label.startsWith("fore") || smash ? 1 : -1;
   const body = ramp(BODY, frame),
-    arm = ramp(smash ? REACH : ARM, frame); // after an overhead the arm must be free to stretch out
+    arm = ramp(smash ? REACH : ARM, frame); // arm needs room after an overhead
   const hit = { ...base, ...STROKES[label].find(([at]) => at === 3)[1] };
   const far = Math.max(0, x * way);
-  // The arms need room, so the player steps away from a ball that is too near, and points the racket ahead at one that comes at the body.
+  // Steps away from a close ball; racket ahead for one at the body.
   const room = smash
       ? 0
       : clamp((way > 0 ? 70 : 54) - far, 0, way > 0 ? 46 : 34),
@@ -126,7 +125,7 @@ function meet(pose, label, frame, { x, h, z, save = null, dive = 0 }) {
   let leap = smash
     ? -clamp(h - 148, 0, 20)
     : -9 * high - 26 * clamp((h - 112) / 45, 0, 1);
-  const jumps = label.startsWith("smash") ? clamp(x - 40, 0, 24) : 0; // a smash also jumps to a ball far out, with the legs
+  const jumps = label.startsWith("smash") ? clamp(x - 40, 0, 24) : 0; // smash: sideways jump to a far ball
   const side = smash ? clamp((x - 16) * 0.35, -9, 12) + jumps : 0;
   const hip = [
     way * ((way > 0 ? 14 : 20) * wide - 3 * tight - room) +
@@ -139,7 +138,7 @@ function meet(pose, label, frame, { x, h, z, save = null, dive = 0 }) {
     12 * wide + 24 * low * (1 - 0.6 * wide),
     9 * low + 3 * wide,
   ];
-  // The outer foot steps to a ball on the forehand. On the backhand the racket's foot crosses over in front.
+  // Forehand: outer foot steps. Backhand: racket foot crosses in front.
   const out =
     way > 0 ? [28 * wide - room, 0, -2 * wide] : [-38 * wide + room, 0, wide];
   const push =
@@ -149,13 +148,13 @@ function meet(pose, label, frame, { x, h, z, save = null, dive = 0 }) {
 
   for (const foot of [out, push]) foot[0] += jumps * 0.85;
 
-  // What is left between the racket and the ball is for the arm and the wrist.
+  // Arm and wrist cover the rest.
   const turned = {
     turn: hit.turn + (smash ? 0 : way * clamp((58 - h) / 75, -0.6, 0.45)),
     tip: hit.tip + (way > 0 ? 0 : 1.2) * jammed,
   };
 
-  // On a forehand the arm and the racket make one line from the shoulder to the ball, or nearly so.
+  // Forehand: arm and racket nearly straight to the ball.
   if (way > 0 && !smash) {
     const [dx, dy] = [
       far - hit.chest[0] - chest[0] - 12,
@@ -165,7 +164,7 @@ function meet(pose, label, frame, { x, h, z, save = null, dive = 0 }) {
     turned.turn = between(turned.turn, Math.atan2(dx, -dy), 0.7 * (1 - jammed));
   }
 
-  // Overhead the ball is met in front of the body, never behind it.
+  // Overhead: hit in front of the body.
   const hand = plus(
     [
       smash ? clamp(x, -30, 68) : way * far,
@@ -178,7 +177,7 @@ function meet(pose, label, frame, { x, h, z, save = null, dive = 0 }) {
 
   if (smash) {
     hand[1] = clamp(hand[1], hit.r[1] - 6 + leap, hit.r[1] + 14);
-    leap += Math.max(0, hand[1] - hit.r[1]); // to a lower ball the jump is lower, and the arm as long
+    leap += Math.max(0, hand[1] - hit.r[1]); // lower ball = lower jump, full arm
   }
 
   if (!smash) {
@@ -209,7 +208,7 @@ function meet(pose, label, frame, { x, h, z, save = null, dive = 0 }) {
     ? (body - ramp(RISE, frame)) * (1 - wide)
     : 0;
   const rest = plus(plus(hand, hit.r, -1), plus(chest, [0, leap]), -1);
-  // Feet that come back from a long step leave the ground.
+  // Feet lift when returning from a long step.
   const back =
     frame > 11 && frame < 20
       ? 6 * wide * Math.sin(((frame - 11) / 9) * Math.PI)
@@ -225,7 +224,7 @@ function meet(pose, label, frame, { x, h, z, save = null, dive = 0 }) {
       0,
       -chest[1] * up,
     ]),
-    // A backhand at full stretch is played with one hand.
+    // Full-stretch backhand: 1 hand.
     both: (pose.both ?? 0) * (1 - clamp(wide * 1.6 - 0.5, 0, 1) * body),
     turn: pose.turn + (turned.turn - hit.turn) * arm,
     tip: pose.tip + (turned.tip - hit.tip) * arm,
@@ -237,7 +236,7 @@ function meet(pose, label, frame, { x, h, z, save = null, dive = 0 }) {
       met[joint] = plus(met[joint], [0, jump]);
   if (jump > 0)
     for (const foot of ["fr", "fl"])
-      met[foot][1] = Math.min(met[foot][1], -6.2); // and no lower than the ground
+      met[foot][1] = Math.min(met[foot][1], -6.2); // not below ground
   const need =
     save && !smash
       ? how_far({ x: far, h, dive }) * ramp(SAVED[save], frame)
@@ -248,7 +247,7 @@ function meet(pose, label, frame, { x, h, z, save = null, dive = 0 }) {
     : met;
 }
 
-// A shot down the line, or away from the body, goes on after its ball instead of round the body: the hands, from the chest, and the turns.
+// Down the line or away from the body: follow the ball. Hands from the chest, and turns.
 const LINE = {
   fore: [
     [3, { r: [32, 9, 12], turn: 1.35, tip: 0.4, twist: 0.15, stance: -0.35 }],
@@ -266,7 +265,7 @@ const LINE = {
     ],
     [14, { r: [-5, 3, 16], turn: -1.1, tip: 0.3, twist: -0.4, stance: -0.25 }],
   ],
-  // The long arm goes far out after the ball first, and then sweeps down round the body.
+  // Arm goes out after the ball, then down round the body.
   fore_wide: [
     [3, { r: [32, 9, 12], turn: 1.35, tip: 0.4, twist: 0.15, stance: -0.35 }],
     [
@@ -315,8 +314,7 @@ const ALONG = [
   [18, 0],
 ];
 
-// aim is as in follow. A shot across the court keeps its own finish.
-// So does a ball that comes at the body, which is only blocked. x is where it is met.
+// aim: see follow. x: contact. Cross-court keeps its own finish; a ball at the body is only blocked.
 function straight(pose, name, frame, aim, x = 99) {
   const [label, style] = name.split("_"),
     keys =
@@ -363,8 +361,7 @@ function straight(pose, name, frame, aim, x = 99) {
   return out;
 }
 
-// How much of the body, and of the arms, is turned to where the shot goes at each frame of a stroke.
-// The hips point there first. The arms swing from the other side of that line, meet the ball where it is, and go on along the line.
+// Turn to the shot's direction per frame. Hips first; arms swing in from the other side, then along it.
 const HIPS = [
     [1, 0.6],
     [3, 0.85],
@@ -390,7 +387,7 @@ const HIPS = [
     [17, 0],
   ];
 
-// A serve or a smash goes after its ball at once, where it really flies: aim makes more of its direction than there is.
+// Serves and smashes follow the ball at once. AIM exaggerates direction.
 export const AIM = 1.6;
 const AFTER = [
   [1, 0.7],
@@ -405,11 +402,10 @@ const FACING = [
   [1, 0.7],
   [3, 0.3],
   [4.5, 0],
-]; // how much the body still faces the way the ball came from
+]; // how much the body still faces the incoming ball
 
-// Turns a stroke to where its shot is meant to go, and then went, and before the hit also to where the ball comes from.
-// aim and from are these directions: 0 is straight ahead, and they grow towards the racket's side.
-// In a save it is the arm that turns, as the legs are stretched out.
+// Turns a stroke to its shot (aim), and before the hit to the ball's origin (from). 0 = ahead, + = racket side. Saves
+// turn only the arm.
 function follow(pose, frame, aim, from = 0, over = false) {
   return stretched(
     aim || from ? turned_to(pose, frame, aim, from, over) : pose,
@@ -418,7 +414,7 @@ function follow(pose, frame, aim, from = 0, over = false) {
   );
 }
 
-// Right after the hit the arm goes on after the ball, and does not fold up in front of the chest.
+// After the hit the arm follows the ball, no fold at the chest.
 const LONG = 22,
   AFTER_HIT = [
     [3, 0],
@@ -477,7 +473,7 @@ function turned_to(pose, frame, aim, from, over) {
   const chest = plus(pose.chest, [7 * shoulders, 0, 0]);
   const hand = (to) =>
     plus(plus(round(plus(to, pose.chest, -1)), pose.chest), [7 * arms, 0, 0]);
-  // The racket goes round with the arm.
+  // Racket turns with the arm.
   const [x, y, z] = round(shaft(pose)),
     turn = Math.atan2(x, -y);
 
@@ -504,7 +500,7 @@ function rescue(pose, sides, frame, need, way, { hand, turn, tip }) {
       frame,
     );
   const aside = ([x, y, z]) => [x * way, y, z];
-  // The body goes on towards a ball that is out of the arm's reach.
+  // Body continues to a ball out of reach.
   const [, there] = keys.find(([when]) => when === 3),
     miss = short_of(aside(there.chest), way * there.twist, hand),
     k = ramp(LUNGES, frame);
@@ -536,7 +532,7 @@ function rescue(pose, sides, frame, need, way, { hand, turn, tip }) {
   };
 }
 
-// The racket's hand on its way from a to b, round the front of the chest and not through it.
+// Racket hand a -> b, round the chest, not through it.
 export function round_front(a, b, chest, k) {
   const [[from, near], [to, far]] = [a, b].map((hand) => {
     const [x, , z] = plus(hand, chest, -1),
@@ -545,7 +541,7 @@ export function round_front(a, b, chest, k) {
     return [
       angle < -Math.PI / 2 ? angle + 2 * Math.PI : angle,
       Math.hypot(x, z),
-    ]; // 0 is to the racket's side, and it grows over the front
+    ]; // 0 = racket side, grows over the front
   });
   const angle = between(from, to, k),
     out = between(near, far, k);
@@ -557,9 +553,8 @@ export function round_front(a, b, chest, k) {
   ];
 }
 
-// A player who waits or runs turns the shoulders and takes the racket back before the ball is there. ready is from -1, the backhand, to 1.
-// over is how sure it is that the ball comes down from above, for which the free hand points at it. For a volley the racket goes back only a little.
-// from is where the ball comes from, to which the body turns, but less on the run.
+// Early turn and backswing. ready: -1 backhand..1. over: odds of an overhead; free hand points at the ball. from: ball
+// origin, body turns there, less on the run.
 export function prepare(
   pose,
   { ready, over = 0, volley = 0, from = 0 },
@@ -584,7 +579,7 @@ function taken_back(pose, ready, backhand, over, volley) {
     { ...base, ...LOADED.smash },
     over,
   );
-  // On the run the hips stay with the legs.
+  // On the run hips follow the legs.
   const moved = plus(pose.chest, to.chest, -1),
     stance = between(
       stance_of(pose),

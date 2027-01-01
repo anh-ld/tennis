@@ -1,9 +1,9 @@
 import { memo } from "./util.js";
 
-// surface picks the set of skills. height and speed are what the ball keeps at its first bounce, as [numerator, denominator].
-// bounce is how the ball sounds on it: rate changes the pitch.
-// walls are the light and the dark of the stadium, and note describes the bounce on the court step.
-// ground replaces the colors that the grass court is drawn in. #6cac00 is its mown stripes, which no other court has.
+// surface: skill set.
+// height, speed: kept at 1st bounce, [numerator, denominator].
+// bounce.rate: sound pitch. walls: stadium light and dark. note: text on the court step.
+// ground: replaces grass colors. #6cac00 = mown stripes, grass only.
 const hard = {
   name: "Hard",
   note: "Medium, even bounce",
@@ -67,8 +67,8 @@ export const BY_DAY = Object.values(COURTS).filter(({ night }) => !night);
 export const SURFACES = BY_DAY.map(({ surface }) => surface);
 export const court_name = (court) => `${court.name.toUpperCase()} COURT`;
 
-// crowd is what the fans of neither player wear, hats how many of them have one, and wall what grows along the walls.
-// boards are the names painted on the walls between the city's own.
+// crowd: neutral fans' clothes. hats: how many wear one. wall: plants on the walls.
+// boards: names between the city's own.
 export const EVENTS = [
   {
     name: "MELBOURNE",
@@ -114,14 +114,14 @@ export const EVENTS = [
   },
 ];
 
-// The names on the walls. Every court belongs to a city, also outside a season.
+// Names on the walls. Every court has a city, even outside a season.
 export function signs_of(court) {
   const { name, boards } = EVENTS.find((event) => event.court === court);
 
   return [name, ...boards];
 }
 
-// For the clips of the ground and the net, which are drawn in the greens of grass.
+// For ground and net clips, drawn in grass greens.
 export const ground_tint = memo((court) =>
   memo((color) => (color in court.ground ? court.ground[color] : color)),
 );

@@ -1,11 +1,11 @@
-// The ball and its shadow, drawn over those of the original.
+// Ball and shadow, over the original's.
 
-export const BALL_UP = 3.6; // from the ground to the middle of a ball that lies on it
+export const BALL_UP = 3.6; // ground to ball middle
 
 const ball_grads = new WeakMap(),
   shadow_grads = new WeakMap();
 
-// A felt ball with a seam that turns as it flies. It covers the original's drawing exactly.
+// Felt ball, turning seam. Covers the original exactly.
 export function paint_ball(ctx, world, turn) {
   ctx.save();
   ctx.setTransform(...world);
@@ -39,7 +39,7 @@ export function paint_ball(ctx, world, turn) {
   ctx.restore();
 }
 
-// height is from 0 on the ground. The shadow stays right under the ball, and is smaller and paler the higher it is.
+// height: 0 = ground. Higher = smaller, paler.
 export function paint_ball_shadow(ctx, world, height) {
   const far = Math.min(1, Math.max(0, height) / 120);
   const size = 6.2 - 1.6 * far;

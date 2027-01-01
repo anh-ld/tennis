@@ -8,10 +8,10 @@ import { back_to_opponent, choose_court } from "./flow.js";
 import { music, part_of, SETTLE, strength_picker, ticks } from "./pieces.js";
 import { NIGHT, YELLOW } from "../palette.js";
 
-const FIRST_BUTTON = 425; // the first court's; the others follow
+const FIRST_BUTTON = 425; // 1st court; others follow
 const SKIES = [null, ...Object.keys(WEATHER)];
 
-// The kinds of weather to choose from for a quick match, and the name of the choice below the courts. null is any weather.
+// Quick match weathers, choice named below. null = any.
 const SKY_STEP = 75;
 
 function skies_page(ctx, world, chosen, over) {
@@ -34,7 +34,7 @@ function skies_page(ctx, world, chosen, over) {
       ctx.translate(x + 36, 113);
 
       if (lit) {
-        ctx.fillStyle = NIGHT; // white clouds and snow need a dark ground
+        ctx.fillStyle = NIGHT; // dark ground for white clouds and snow
         ctx.beginPath();
         ctx.roundRect(-20, -15, 40, 29, 5);
         ctx.fill();
@@ -118,7 +118,7 @@ export const court_select = {
         const { mcGround, mcNet } = t[`mcPic${i}`];
 
         mcGround.tint = mcNet.tint = ground_tint(court);
-        // The bars exaggerate the small differences between the courts, so that they can be seen, and end on a whole light.
+        // Bars exaggerate court differences, end on a whole light.
         const [speed, height] = [court.speed, court.height].map(
           ([n, d]) => n / d,
         );

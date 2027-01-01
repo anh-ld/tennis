@@ -1,10 +1,8 @@
 export const STEP = 1000 / 30; // ms
-const EARLY = 4; // accept a step this many ms early, so uneven 60 Hz ticks still give an even rhythm
+const EARLY = 4; // ms a step may come early, evens out 60 Hz ticks
 const LONGEST_GAP = 250;
 
-// Returns a function that takes the time in ms and says how many 1/30 s steps are due.
-// pace below 1 makes the steps rarer, and 0 stops them.
-// Its part() is how far the time is from the last step to the next, from 0 to 1.
+// ms -> number of 1/30 s steps due. pace < 1 slows, 0 stops. part(): progress to the next step, 0..1.
 export function create_clock() {
   let last;
   let due = 0;
@@ -14,7 +12,7 @@ export function create_clock() {
 
     last = now;
     if (gap > LONGEST_GAP)
-      due = 0; // the tab was hidden: carry on from here
+      due = 0; // tab was hidden: resume here
     else due += gap * pace;
     let steps = 0;
 
@@ -31,9 +29,9 @@ export function create_clock() {
   return tick;
 }
 
-const DENSE = 10; // ms: screens with less than this between pictures are faster than 60 a second needs
+const DENSE = 10; // ms between pictures; less = faster than 60 Hz
 
-// Returns a function that says whether to draw at this time: every other one on a fast screen, which halves the work.
+// Whether to draw now. Skips every 2nd picture on fast screens.
 export function create_thinner() {
   let last = -Infinity,
     skipped = false;
@@ -48,13 +46,11 @@ export function create_thinner() {
   };
 }
 
-const WATCHED = 60; // pictures looked at together
-const HEAVY = 12; // ms to draw one, of the 16.7 there are at 60 a second
+const WATCHED = 60; // pictures judged together
+const HEAVY = 12; // ms per picture, of 16.7 at 60 Hz
 
-// Adaptive watcher for 120+ Hz displays:
-// Tier 1 disables WebGL antialiasing if >50% of 60 frames exceed 72% of the frame interval.
-// Tier 2 caps rendering to ~60 Hz (on_cap_60) only if a high-refresh screen still misses budget after Tier 1.
-// The interval is the shortest that was usual so far, as a screen that misses pictures looks like a slower one.
+// For 120+ Hz. Tier 1: antialiasing off if > 50% of 60 frames take > 72% of the interval. Tier 2: cap at ~60 Hz if
+// still slow. Interval = shortest usual one, as dropped pictures mimic a slower screen.
 export function create_adaptive_watch({ on_antialias_off, on_cap_60 }) {
   let tier = 0,
     screen = 16.67,

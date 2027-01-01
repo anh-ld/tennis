@@ -1,13 +1,11 @@
-// Stands in for the browser's canvas and graphics card until the tests of a file are over. It draws nothing, but takes no number
-// that is not finite, no empty picture and no figure without a size.
+// Fake canvas and GPU for 1 test file. Rejects non-finite numbers, empty pictures, figures without size.
 import assert from "node:assert/strict";
 import { after } from "node:test";
 
-// The game keeps one graphics card for all the files of a test run, so they share its count.
+// 1 GPU per test run, so files share its count.
 const count = { sizes: {}, figures: 0, faces: 0 };
 
-// page is a window to draw on, texts what was written, made every canvas the game made, and count the figures drawn and the faces
-// kept on the graphics card.
+// page: window. texts: written text. made: canvases. count: figures drawn, faces on the GPU.
 export function fake_canvas() {
   const texts = [],
     made = [];
@@ -22,7 +20,7 @@ export function fake_canvas() {
           Math.abs(v) === Infinity,
       );
 
-    if (odd) assert.fail(`${name}(${args})`); // written only when needed, as a shape has thousands of numbers
+    if (odd) assert.fail(`${name}(${args})`); // only when needed: shapes have 1000s of numbers
   };
 
   const make_gl = (it, kind) => {
@@ -46,7 +44,7 @@ export function fake_canvas() {
                     );
                   if (name === "getExtension") return gl;
                   if (name === "createTexture" && kind === "webgl2")
-                    count.faces++; // the ground of a replay has a card of its own
+                    count.faces++; // replay ground has its own GPU context
                   if (name === "deleteTexture") count.faces--;
 
                   if (args[0] === "view") {

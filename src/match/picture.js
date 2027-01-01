@@ -1,4 +1,4 @@
-// Everything that is seen of a match, from the stands to the replay. The parts of it listen to the match, as src/match/rules.js tells it.
+// All match visuals, stands to replay. Parts listen to rules.js.
 import { ground_tint, signs_of, turf_of } from "../courts.js";
 import { create_camera } from "./camera.js";
 import { create_celebrations } from "./celebrate.js";
@@ -18,15 +18,15 @@ import { create_tv } from "./tv.js";
 import { create_sky } from "./sky.js";
 import { WEATHER } from "./weather.js";
 
-const NET = [-215, -60, 225, 30]; // all of the net with its posts, in its own units
+const NET = [-215, -60, 225, 30]; // whole net with posts, own units
 const NO_TV = {
   on: () => false,
   replaying: () => false,
   takes_space: () => false,
 };
 
-// played is the court as it plays in this weather. Returns the parts, holds(), which says that a replay needs the match to stand still,
-// takes_space(), which offers a press of Space to the replay, and reviews, what a closer look at a ball and a second look at a point add to the match's clip.
+// played: court in this weather. Returns parts, holds() (replay stops the match), takes_space() (replay takes the
+// press), reviews (close looks).
 export function create_picture(
   t,
   app,
@@ -38,8 +38,8 @@ export function create_picture(
   const { mcBall, mcGround } = t;
   const { look = {} } = weather && effects ? WEATHER[weather.kind] : {},
     night = !!court.night;
-  const climate = night ? { cover: look.cover } : look; // at night the lamps shine in every weather
-  // The sun sinks with every game, unless clouds or the night hide it.
+  const climate = night ? { cover: look.cover } : look; // night lamps in any weather
+  // Sun sinks each game, unless cloudy or night.
   const sun = () =>
     effects && !night && !climate.dull
       ? Math.min(5, t.gpoint[0] + t.gpoint[1])
@@ -94,7 +94,7 @@ export function create_picture(
       })
     : null;
   const motions = effects ? create_motions(t, played) : null;
-  // The words and flashes are for who plays, and the title's match is only looked at.
+  // Not for the title match.
   const spectacle = effects && !app.demo ? create_spectacle(t) : null;
   const marks = effects ? create_marks(t, court) : null;
   const feelings = effects ? create_celebrations(t, who, tv) : null;
@@ -106,7 +106,7 @@ export function create_picture(
   const ground = (t.mcNet.tint = ground_tint(court));
 
   t.mcNet.keep = NET;
-  mcGround._visible = false; // it is part of the stadium's picture
+  mcGround._visible = false; // part of the stadium picture
   t.mcStep0.tint = t.mcStep1.tint = () => court.dust;
   const { game } = t._movie,
     whole = game.shapes[mcGround._id],
@@ -118,7 +118,7 @@ export function create_picture(
         paths: whole.paths.filter(({ stroke }) => !stroke),
       },
     },
-  }; // the TV camera draws its own lines, sharp from close by
+  }; // TV camera draws its own sharp lines
 
   const paint_ground = (own, world, from = game) => {
     paint_shape(from, mcGround._id, own, world, ground);
@@ -126,7 +126,7 @@ export function create_picture(
   };
 
   t.mcStadium.paint = (ctx, world, part) => {
-    if (tv.replaying()) return; // the TV camera covers it
+    if (tv.replaying()) return; // TV camera covers it
     stadium.paint(ctx, world, (own) => paint_ground(own, world));
     sky?.splashes(ctx, world);
     marks?.paint(ctx, world);

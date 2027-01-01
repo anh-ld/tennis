@@ -7,7 +7,7 @@ import { ticks, trophy } from "./pieces.js";
 import { AMBER, ORANGE, YELLOW } from "../palette.js";
 
 const OUTFIT_X = 45,
-  OUTFIT_STEP = 73; // the row of outfits
+  OUTFIT_STEP = 73; // outfit row
 const outfit_step = (count) =>
   count <= 7 ? OUTFIT_STEP : Math.floor(510 / count);
 
@@ -35,7 +35,7 @@ function shirt(ctx, x, y, color, lit) {
   ctx.globalAlpha = 1;
 }
 
-// over is the number of the outfit under the mouse, or -1.
+// over: hovered outfit, or -1.
 function trophies_page(
   ctx,
   world,

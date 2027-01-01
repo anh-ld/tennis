@@ -1,10 +1,10 @@
-// The court behind every screen. The title plays a match on it, and the other screens show it empty.
+// Court behind every screen. Title: with a match. Others: empty.
 import { BY_DAY } from "../courts.js";
 import { bot_match } from "../match/bot.js";
 import { ROSTER } from "../players.js";
 import { pick } from "../util.js";
 
-let scene = null; // the court and who plays on it, as a fixture of src/match/match.js
+let scene = null; // court and players, a match.js fixture
 
 export function next_scene() {
   const court = pick(BY_DAY, Math.random),
@@ -27,7 +27,7 @@ export function next_scene() {
 
 export const this_scene = () => scene ?? next_scene();
 
-// Nothing moves on it, so it is painted once for each scene and size.
+// Static: painted once per scene and size.
 let picture = null,
   seen = null,
   seen_at = "";

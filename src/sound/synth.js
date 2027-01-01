@@ -1,5 +1,5 @@
-// Turns notes into sound, sample by sample. Each note takes computing time only for its own length, unlike with the browser's audio nodes.
-const ATTACK = 0.012; // seconds a note takes to come up
+// Notes -> samples. Costs only each note's length, unlike audio nodes.
+const ATTACK = 0.012; // seconds of attack
 const NOISE = Float32Array.from({ length: 48000 }, () => Math.random() * 2 - 1);
 
 const WAVES = {
@@ -8,7 +8,7 @@ const WAVES = {
   sawtooth: (at, step) => 2 * at - 1 - corner(at, step),
 };
 
-// Rounds the jump of a wave, which would whistle otherwise.
+// Rounds a wave's jump, which would whistle.
 function corner(at, step) {
   if (at < step) return -((at / step - 1) ** 2);
   if (at > 1 - step) return ((at - 1) / step + 1) ** 2;
@@ -16,7 +16,7 @@ function corner(at, step) {
   return 0;
 }
 
-// The usual second-order filter: b0, b1, b2, a1, a2.
+// Biquad filter: b0, b1, b2, a1, a2.
 function filter({ hz, cut }, rate) {
   const w = (2 * Math.PI * Math.min(cut, rate * 0.45)) / rate;
   const cos = Math.cos(w),
@@ -28,8 +28,7 @@ function filter({ hz, cut }, rate) {
   return [b0, b1, b2, -2 * cos, 1 - alpha].map((v) => v / (1 + alpha));
 }
 
-// What rings on past the end of a loop is heard at its start. volume is applied to the whole before it is limited, so it never clips.
-// It pauses after each note, so that a long tune can be made without holding up the game.
+// Loop tail wraps to its start. volume before the limiter: no clipping. Yields per note, so the game never stalls.
 function* rendering({ notes, length, loop, volume = 1 }, rate) {
   const out = new Float32Array(Math.round(length * rate));
 
@@ -42,7 +41,7 @@ function* rendering({ notes, length, loop, volume = 1 }, rate) {
       count = Math.ceil((ATTACK + long * 1.8) * rate);
     const fade = 0.0001 ** (1 / (long * 1.8 * rate)),
       slide = to ? (to / hz) ** (1 / (long * rate)) : 1;
-    const start = Math.floor(Math.random() * NOISE.length); // no two noises alike
+    const start = Math.floor(Math.random() * NOISE.length); // unique noise
     let phase = 0,
       step = hz / rate,
       level = note.volume;

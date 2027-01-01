@@ -25,7 +25,7 @@ const without_form = ({ skills, form, ...player }) => player;
 
 const { page, texts } = fake_canvas();
 
-// What a clip writes when it is painted.
+// Text a clip writes.
 function texts_of(clip) {
   texts.length = 0;
   clip.paint(page, [1, 0, 0, 1, 0, 0], 1);
@@ -75,7 +75,7 @@ function start(seed = 1, options) {
       movie.mouse_down();
       movie.mouse_up();
     },
-    // Clicks a button through the mouse, like a person would. The court step and the player select first settle.
+    // Mouse click. Court step and player select settle first.
     click: (screen, id) => {
       if (screen === 420 || screen === 316) run(10);
       const { _m: m } = child(g.child(screen), id);
@@ -106,10 +106,10 @@ function start(seed = 1, options) {
       run(1);
       g.press_space();
     },
-    // Ends the match that is on, and goes on to its report. low is the loser's games.
+    // Ends the match, opens its report. low: loser's games.
     to_report: (winner = 0, low = 0) => {
       const match = g.child(282),
-        games = low < 2 ? 2 : low + 1; // of the winner, before the last one
+        games = low < 2 ? 2 : low + 1; // winner's, before the last
 
       Object.assign(match, {
         gpoint: winner ? [low, games] : [games, low],
@@ -133,7 +133,7 @@ function start(seed = 1, options) {
       match.start_score();
       run(1);
       g.space();
-      run(winner ? 32 : 1); // the losing message fades in first
+      run(winner ? 32 : 1); // losing message fades in first
       g.space();
     },
   };
@@ -153,7 +153,7 @@ test("quick match: you, an opponent, the weather and the court, then the match a
   assert.equal(select.mcTabs._visible, true);
   g.click(316, 283 + 6);
   assert.equal(select.logo608, "SELECT OPPONENT");
-  g.click(316, 283 + 6); // nobody plays themselves
+  g.click(316, 283 + 6); // no playing yourself
   assert.equal(g.screen(), "tournament_init");
   g.click(316, 283 + 1);
   assert.equal(g.screen(), "court");
@@ -187,7 +187,7 @@ test("quick match: you, an opponent, the weather and the court, then the match a
     g.cues.filter((c) => [13, 14, "stop 13", "stop 14"].includes(c)),
     [13, "stop 13", 14, "stop 14", 13],
   );
-  g.enter(24); // a tournament after it is a tournament again
+  g.enter(24); // next tournament is one again
   assert.deepEqual(
     [g.screen(), g.child(316).mcTabs._visible],
     ["tournament_init", false],
@@ -247,7 +247,7 @@ test("tournament: four wins lead to the ending with four results", () => {
   assert.equal(g.screen(), "ending");
   assert.equal(g.app.career.cups, 1);
 
-  // The fades are uneven because Flash rounds alpha down.
+  // Uneven fades: Flash rounds alpha down.
   const ending = g.child(351);
 
   const stay = (frame) => {
@@ -357,7 +357,7 @@ test("the roster has 16 players with three sets of eight skills, stability, rati
     assert.match(p.outfit + p.racket, /^(#[0-9a-f]{6}){2}$/, p.name);
   }
 
-  // The ratings the user approved.
+  // User-approved ratings.
   const ratings = Object.fromEntries(
     ROSTER.map((p) => [p.name, SURFACES.map((surface) => p.ratings[surface])]),
   );
@@ -418,7 +418,7 @@ test("each title item leads to its screens, and the court step of a Tournament h
   assert.equal(g.screen(), "tournament_init");
 });
 
-// The match that the title draws, or null.
+// Title match, or null.
 function match_behind(g) {
   let match = null;
   const { draw } = Movie.prototype;
@@ -739,7 +739,7 @@ test("a double-click does not pick on the next screen too", () => {
   assert.deepEqual(g.root.quick.picks, [ROSTER[0]]);
   g.click(316, 284);
   g.run(1);
-  g.press_space(); // the second press of a double one
+  g.press_space(); // 2nd press of a double
   assert.equal(g.screen(), "court");
   g.press_space();
   assert.equal(g.screen(), "versus");
@@ -761,7 +761,7 @@ test("the season tabs start at hard and change only what is shown", () => {
   const nadal = ROSTER[NADAL_PN];
 
   assert.equal(select.mcTabs._visible, true);
-  tab(2); // before any player is shown
+  tab(2); // before a player shows
   assert.equal(select.mcBar0._visible, false);
   tab(0);
   hover(g, select, 283 + NADAL_PN);
@@ -789,7 +789,7 @@ test("the season tabs start at hard and change only what is shown", () => {
   assert.equal(g.screen(), "tournament_init");
   assert.equal(g.court, COURTS.hard);
   g.click(316, 283);
-  assert.equal(g.court, COURTS.hard); // Melbourne, whatever tab was open
+  assert.equal(g.court, COURTS.hard); // Melbourne, whatever the tab
 });
 
 test("steady players are nearly always Normal and unstable ones often swing", () => {
@@ -838,7 +838,7 @@ test("a form moves the right number of skills the right way, within 1 to 10", ()
   const steps = new Set();
 
   for (const flat of [1, 2, 5, 9, 10]) {
-    // 2 and 9 are where a change can pass the limit
+    // 2 and 9: a change can pass the limit
     const player = { stability: 1, sets: { hard: EIGHT.map(() => flat) } };
 
     for (let i = 0; i < 300; i++) {
@@ -903,7 +903,7 @@ test("each tournament match draws a fresh form for both players, shows it, and g
         const form = Object.values(FORMS).find(
           (f) => f.name.toUpperCase() === shown_form.txt,
         );
-        // A skill already at 10 cannot rise.
+        // 10 cannot rise.
         const room = base.filter((n) =>
           form.by[0] > 0 ? n < 10 : n > 1,
         ).length;
@@ -944,7 +944,7 @@ test("the match plays with the formed set of the court being played", () => {
 
   g.enter(24, CLAY);
   g.run(1);
-  g.app.random = () => 0.001; // both are on fire
+  g.app.random = () => 0.001; // both on fire
   g.click(316, 283);
   g.run(1);
   g.space();
@@ -985,7 +985,7 @@ test("the settings screen changes and shows each setting, keeps the music on, an
   g.press(screen.mcUmpire);
   g.app.lesson.hit = 7;
   g.press(screen.mcTips);
-  assert.equal(g.app.lesson.hit, 0); // switched on again, the tips start from the beginning
+  assert.equal(g.app.lesson.hit, 0); // tips restart
   assert.equal(settings.opponent, "normal");
   const levels = [8, 100, 125, 215, 230, 320].map((x) => {
     g.press(screen.mcOpponent, x);
@@ -1022,7 +1022,7 @@ test("the settings screen changes and shows each setting, keeps the music on, an
   g.press(screen.mcEffects);
   assert.equal(settings.effects, true);
   assert.ok(!g.cues.includes("stop 13"));
-  assert.equal(g.cues.filter((id) => id === 13).length, 1); // the title music never restarts
+  assert.equal(g.cues.filter((id) => id === 13).length, 1); // title music never restarts
   g.space();
   assert.equal(g.screen(), "title");
   g.enter(QUICK, CLAY);
@@ -1170,7 +1170,7 @@ test("a match plays behind the title, except with effects off", () => {
   };
 
   const before = now();
-  // At any one moment the players can stand as they did at first, so look at all of them.
+  // Players can stand as at the start at any moment, so check all.
   const moments = Array.from({ length: 60 }, () => (g.run(1), String(now())));
 
   assert.ok(moments.some((moment) => moment !== String(before)));
@@ -1214,7 +1214,7 @@ test("every screen before and after a match has a way back", () => {
   g.enter(QUICK, CLAY);
   assert.equal(back(g, 601), "court");
   g.run(10);
-  g.press(g.child(420).mcSpace, 60); // the same court again, with a click on the picture of Space
+  g.press(g.child(420).mcSpace, 60); // same court, via the Space picture
   g.run(14);
   assert.deepEqual([g.screen(), g.court], ["versus", COURTS.clay]);
   g.leave();
@@ -1251,7 +1251,7 @@ test("every screen before and after a match has a way back", () => {
   assert.equal(back(g, 602), "title");
 });
 
-// Plays the match on the bracket as far as its report, and leaves there.
+// Plays to the report, leaves there.
 function leave_at_report(g, winner, low = 0) {
   g.run(1);
   g.space();
@@ -1263,7 +1263,7 @@ function leave_at_report(g, winner, low = 0) {
   assert.equal(g.screen(), "title");
 }
 
-// Another visit, which goes on with the saved season.
+// New visit, saved season.
 function come_back(g) {
   const next = start(9, {
     career: load_career(() => ({
@@ -1312,7 +1312,7 @@ test("a season match left at its report has been played, however long it was", (
     [[0, 1, 0, 0], 6],
   );
   play(london, 1);
-  leave_at_report(london, 1); // the season's last match
+  leave_at_report(london, 1); // season's last match
   assert.equal(come_back(london).screen(), "tournament_init");
 });
 

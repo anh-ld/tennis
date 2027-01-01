@@ -1,4 +1,4 @@
-// Places and directions in space, as [x, y, z].
+// 3D vectors, [x, y, z].
 export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 export const add = (a, b, k = 1) => [
   a[0] + b[0] * k,

@@ -1,4 +1,4 @@
-// Draws the weather of src/match/weather.js. Falling things are few and faint, so that the ball stands out.
+// Draws weather.js. Few, faint drops, so the ball stands out.
 import { board, cell, dots } from "../ink.js";
 import { YELLOW } from "../palette.js";
 
@@ -9,7 +9,7 @@ export function create_sky(weather, effects) {
   };
   let clock = 0;
   const wrap = (v, size) => ((v % size) + size) % size;
-  // Spread over the window by golden steps, as (x, y, a number of its own from 0 to 1). count is for a window of 1300 by 640.
+  // Golden-step spread: (x, y, own random 0..1). count: for 1300 x 640.
   let left, top, wide, high;
 
   function fill({ canvas }, [scale, , , , x, y]) {
@@ -44,7 +44,7 @@ export function create_sky(weather, effects) {
     ctx.globalAlpha = 1;
 
     if (weather.kind === "rain") {
-      // Far drops are short and faint, and near ones long and fast.
+      // Far drops: short, faint. Near: long, fast.
       for (const [count, speed, long, width, color] of [
         [90, 17, 12, 0.8, "#dcecff50"],
         [44, 30, 30, 1.3, "#e6f2ff70"],
@@ -102,7 +102,7 @@ export function create_sky(weather, effects) {
     }
   }
 
-  // Rings where drops hit the ground, each at a new place every time.
+  // Splash rings, new place each time.
   const RINGS = 26,
     RING_TIME = 11;
 
@@ -178,7 +178,7 @@ export function create_sky(weather, effects) {
   };
 }
 
-// About 22 by 26, around the middle.
+// ~22 x 26, centered.
 export function icon(ctx, kind) {
   const sun = (x, y, r, color) => {
     Object.assign(ctx, {

@@ -1,24 +1,24 @@
-// Where things on the court are on the screen. What is further away is smaller.
+// Court -> screen. Farther = smaller.
 import { COURT_H } from "./physics.js";
 
 const OX = 300,
   OY = 300;
-const SCALE = 60; // percent of a player's clip at the net
+const SCALE = 60; // % clip size at the net
 
-// src/match/rules.js also weakens stretched shots by TALL and LIFT.
-export const CLIP_TALL = 90; // how tall a player is, in a clip's own units
-export const TALL = (CLIP_TALL * SCALE) / 100; // and in court units
-export const LIFT = 10; // the height added to a ball for the figures, in their units, so that the racket meets it where it is drawn
-export const FOOT = 9; // where a player's feet stand in their clip
+// TALL and LIFT also weaken stretched shots in rules.js.
+export const CLIP_TALL = 90; // player height, clip units
+export const TALL = (CLIP_TALL * SCALE) / 100; // player height, court units
+export const LIFT = 10; // ball height offset for figures, their units, so the racket meets it as drawn
+export const FOOT = 9; // feet in the player clip
 export const NET_Y = OY;
-export const PITCH = 0.42; // how far from above the court is seen
-export const SCREEN = { x: OX, y: OY, far: COURT_H * 10 }; // the middle, and how far away everything would be a point
-export const MARGIN = 120; // around the stage in a picture of the ground
-export const SIZE = 2 * OX + 2 * MARGIN; // and that picture's side
-export const EVERYWHERE = [-1000, -700, 2600, 2000]; // past the edges of any window
+export const PITCH = 0.42; // view from above
+export const SCREEN = { x: OX, y: OY, far: COURT_H * 10 }; // middle, vanishing distance
+export const MARGIN = 120; // ground picture margin
+export const SIZE = 2 * OX + 2 * MARGIN; // ground picture side
+export const EVERYWHERE = [-1000, -700, 2600, 2000]; // past any window's edges
 const depth = (vy) => 1 + vy / SCREEN.far;
 
-// The shader of src/match/turf.js and the blots of src/match/court.js go by the same formula.
+// Same formula in turf.js's shader and court.js's blots.
 export const on_screen = (vx, vy) => [OX + vx * depth(vy), OY + vy / 2];
 
 export function place_player(mc) {

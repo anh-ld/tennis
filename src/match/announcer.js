@@ -1,4 +1,4 @@
-// Tells the rest of the page what happened in a match, over the bus of src/events.js.
+// Sends match events to the bus (events.js).
 import { Events } from "../events.js";
 import { is_ace } from "./states.js";
 

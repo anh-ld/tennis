@@ -1,5 +1,4 @@
-// All the screens, by the ids of game.json. Each has a file here that says what it shows, what its keys and clicks do, and
-// where `back` leads if not to the title.
+// Screens by game.json id. Each file: content, keys, clicks, and `back` if not to the title.
 import { stop } from "../clips.js";
 import { match_scripts } from "../match/match.js";
 import { ENTER } from "../movie.js";
@@ -19,7 +18,7 @@ import { versus } from "./versus.js";
 
 export const ROOT = 352;
 
-// The board of a screen comes up from below, in front of the scenery. Keys and clicks work from the start.
+// Board rises in front of the scenery. Input works at once.
 function entering(t, { app }) {
   scenery_of(t).still = true;
   hide_net(t);
@@ -68,8 +67,8 @@ export const scripts = {
     ].map(with_scenery),
   ),
   [ending.id]: ending.script,
-  15: { 1: stop }, // the music, which waits to be told a label
-  54: blinking, // your line through the bracket
+  15: { 1: stop }, // music, waits for a label
+  54: blinking, // your bracket line
 };
 
 export const buttons = {
@@ -79,7 +78,7 @@ export const buttons = {
   ...player_select.buttons,
 };
 
-// The screens with nothing to choose, where a tap anywhere goes on like Space.
+// Nothing to choose: a tap = Space.
 export const TAP_GOES_ON = [bracket, versus, news, ending].map(({ id }) => id);
 
 export const pictures = { [BACKDROP]: paint_backdrop };

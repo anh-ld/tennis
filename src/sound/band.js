@@ -1,14 +1,14 @@
 import { make_buffer } from "./synth.js";
 
-// Music made in code, so it needs no sound files: a soft groove for the quiet screens, a heartbeat for match points and a
-// fanfare for a win. Each is made once, ahead of its use. The two loops never stop, only their volume changes.
+// Generated music: groove (quiet screens), heartbeat (match point), fanfare (win). Each made once, ahead. Loops never
+// stop, only fade.
 const BEAT = 60 / 96;
-const hz = (note) => 440 * 2 ** ((note - 69) / 12); // a MIDI note number
+const hz = (note) => 440 * 2 ** ((note - 69) / 12); // MIDI note -> Hz
 
 function groove() {
   const notes = [];
 
-  // F major 7, D minor 7, G minor 7 and C 9, two bars of eight half beats each.
+  // Fmaj7, Dm7, Gm7, C9: 2 bars of 8 half beats each.
   [
     [53, [64, 69, 72]],
     [50, [65, 69, 72]],
@@ -145,7 +145,7 @@ export function create_band(context, output) {
   }
 
   return {
-    // Fades to groove, heart or, for '', silence.
+    // Fades to groove, heart or '' (silence).
     mood(name) {
       if (name) part(name);
       for (const [key, gain] of Object.entries(parts))

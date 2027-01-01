@@ -20,7 +20,7 @@ function wrap(ctx, text, width, size) {
   return lines;
 }
 
-// The report after a match. news are the titles, challenge, outfits and records just earned, and others the round's other matches.
+// Match report. news: just earned titles, challenge, outfits, records. others: round's other matches.
 const report_page =
   ({
     headline,

@@ -1,4 +1,4 @@
-// The browser's storage, which can be blocked. `storage` is a function, as only reading `localStorage` can already fail.
+// Can be blocked. `storage` is a function: even reading `localStorage` can fail.
 export function read(storage, key) {
   try {
     return JSON.parse(storage().getItem(key));

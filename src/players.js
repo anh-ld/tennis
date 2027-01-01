@@ -8,21 +8,22 @@ const returning = (s) => s.returning;
 const groundstroke = (s) => s.ground;
 const break_point = (s) => s.break_point;
 
-// sets are the skills on each surface, from 1 to 10: forehand, backhand, serve, speed, net, control, spin, stamina.
-// stability, 1 to 10, is how rarely their form strays. ratings only sum the sets up for the player select.
-// The men have shorts, the women play in a dress, or in a top with a skirt of another color. left is a left-hander.
+// sets: skills per surface, 1..10: forehand, backhand, serve, speed, net, control, spin, stamina.
+// stability: 1..10, high = steady form. ratings: sums of sets, for player select.
+// left: left-hander. style: computer's play.
 //
-// A trait may have speed, spread, bounce and run, each a factor for the situation src/match/rules.js describes, a reach in
-// court units, and calm (no nerves on break points).
+// trait: speed, spread, bounce, run = factors by situation (rules.js); reach, court units; calm = no break point
+// nerves.
 //
-// style is how the computer plays them.
-//
-// look is what tells them apart, after photographs of them. band, cap and visor are the colors of what they wear. cut is how their hair falls and face
-// what their face is like, both in the terms of src/figure/heads.js. tail is hair tied back, braid if it is plaited, and frizz a tail of curls with ends of
-// another color. beard is its thickness (0 to 1), skin below 1 is darker, and build is width and height.
-// eyes are their color. top is a man's shirt ('polo', 'crew' or 'tank'), print where it has its second color, long its shorts, and sleeves a woman's.
-// one_hand plays the backhand with one hand. cheer is what they do after winning a game (src/figure/cheers.js).
-// fore and back are how they finish a stroke, and save is how they get to a ball they can hardly reach (src/figure/strokes.js).
+// look: from photographs.
+// Men: shorts. Women: dress, or top + skirt color.
+// band, cap, visor: colors.
+// cut, face: see heads.js.
+// tail: tied hair. braid: plaited. frizz: curly tail, end color.
+// beard: thickness 0..1. skin: < 1 darker. build: [width, height].
+// top: 'polo' | 'crew' | 'tank'. print: 2nd color place. long: shorts. sleeves: women.
+// one_hand: 1-handed backhand. cheer: see cheers.js.
+// fore, back: finishes. save: reach for far balls. See strokes.js.
 export const ROSTER = [
   {
     name: "FEDERER",

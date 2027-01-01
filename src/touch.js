@@ -1,11 +1,11 @@
-// The joystick and the button for touch screens, which work at the same time.
+// Touch joystick and button, usable together.
 import { DOWN, LEFT, RIGHT, SPACE, UP } from "./keys.js";
 
 const DEADZONE = 14,
-  MAX_RADIUS = 44, // how far the knob goes from the middle of the stick, by their sizes in index.html
-  AXIS_RATIO = 0.42; // how much of the longer side the shorter one needs to count as well
+  MAX_RADIUS = 44, // max knob distance, by index.html sizes
+  AXIS_RATIO = 0.42; // short side / long side to count both
 
-// Converts joystick displacement (dx, dy) from center into active directional key codes.
+// Joystick offset (dx, dy) -> arrow key codes.
 export function joystick_directions(dx, dy) {
   const dist = Math.hypot(dx, dy);
   const dirs = new Set();
@@ -21,7 +21,7 @@ export function joystick_directions(dx, dy) {
   return dirs;
 }
 
-// Whether a finger is the main pointer. A laptop with a touch screen gets the controls at its first touch instead, through enable().
+// Finger = main pointer? Touch laptops get controls at 1st touch, via enable().
 export function detect_touch_device(env = globalThis) {
   return Boolean(env.matchMedia?.("(pointer: coarse)")?.matches);
 }

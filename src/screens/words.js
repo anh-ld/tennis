@@ -1,4 +1,4 @@
-// What the newspaper says after a match.
+// Newspaper text.
 
 const FILLER = {
   hard: [
@@ -23,7 +23,7 @@ const FILLER = {
   ],
 };
 
-// The words of the report. The same match always gets the same ones.
+// Same match, same words.
 export function match_words({
   names,
   won,

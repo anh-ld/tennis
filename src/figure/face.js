@@ -1,9 +1,9 @@
-// The face of a figure, painted on a picture that src/figure/shapes3d.js lays on the front of its head.
+// Face picture, laid on the head by shapes3d.js.
 import { dim, shaded } from "../color.js";
 import { recent } from "../util.js";
 import { FACES } from "./shapes3d.js";
 
-// who is { key, hair, eyes, beard, woman, skin, face }, where face is as in src/figure/heads.js and key is the same only for the same face.
+// who: { key, hair, eyes, beard, woman, skin, face }. face: see heads.js. key: unique per face.
 const faces = new Map();
 
 export const face_of = (who, mood, shut, side) =>
@@ -11,7 +11,6 @@ export const face_of = (who, mood, shut, side) =>
     paint_face(who, mood, shut, side),
   );
 
-// Eyes, brows, mouth and beard, painted on the front of the head.
 function paint_face(
   { hair, eyes, beard, woman, skin, face },
   mood,
@@ -62,7 +61,7 @@ function paint_face(
     ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
   };
 
-  // Shades of skin are redder than the skin itself, not only darker, which would look like dirt.
+  // Shaded skin is redder, not just darker (looks like dirt).
   const deep = (k) => shaded(skin, [k ** 0.7, k ** 1.35, k ** 1.2]),
     dark = deep(0.5);
 
@@ -79,7 +78,7 @@ function paint_face(
       );
   if (mole) oval("#3a1c14c0", ...mole, 0.34, 0.34);
 
-  // A beard is one clean soft shape, and thin stubble only a tint.
+  // Beard: 1 soft shape. Stubble: a tint.
   if (beard) {
     ctx.save();
     ctx.filter = `blur(${side * 0.011}px)`;
@@ -149,13 +148,13 @@ function paint_face(
       oval(eyes, x, y + 0.15, iris * 0.82, iris * 0.8);
       oval("#0b0a12", x, y - 0.1, iris * 0.5, iris * 0.5);
       oval("#ffffff", x - 0.55, y - 0.65, 0.46, 0.46);
-      ctx.fillStyle = "#20183030"; // the shade of the lid
+      ctx.fillStyle = "#20183030"; // lid shade
       ctx.fillRect(x - 5, y - 5, 10, 5 - h * 0.6);
       ctx.restore();
       line(lash, woman ? 0.45 + long * 0.27 : 0.5, upper);
 
       if (woman && long) {
-        // Lashes: one small wing.
+        // Lashes: 1 small wing.
         ctx.fillStyle = lash;
         ctx.beginPath();
         ctx.moveTo(corner_out[0] - side * 0.9, corner_out[1] - 0.75);
@@ -175,7 +174,7 @@ function paint_face(
       }
     }
 
-    // Round brows, thinner at their outer end.
+    // Round brows, thinner outside.
     const top =
         y -
         high -
@@ -247,7 +246,7 @@ function paint_face(
       ctx.roundRect(-half * 0.75, y - 0.7, half * 1.5, 1.6, 0.7),
     );
   } else {
-    // The lips lie on both sides of the line between them.
+    // Lips on both sides of their line.
     const smile = (drop) =>
       ctx.quadraticCurveTo(0, y + up + drop, half * 0.82, y - up * 0.55);
 

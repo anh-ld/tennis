@@ -7,7 +7,7 @@ import { begin_season, continue_season } from "./flow.js";
 import { podium, ticks, trophy } from "./pieces.js";
 import { YELLOW } from "../palette.js";
 
-// The season that waits: who, where, and the cups so far. over() is 0 on Continue and 1 on New season.
+// Waiting season: who, where, cups. over(): 0 Continue, 1 New season.
 const resume_page =
   ({ season, player, time, over }) =>
   (ctx, world, part) => {

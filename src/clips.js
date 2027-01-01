@@ -1,4 +1,4 @@
-// Scripts for clips that both the match and the screens use.
+// Clip scripts shared by match and screens.
 import { SPACE } from "./keys.js";
 
 export const stop = (t) => t.stop();
@@ -15,9 +15,9 @@ export function after(t, count, then) {
   };
 }
 
-export const SPACE_KEY = 50; // the picture of the Space key, which goes on from a screen or a message
+export const SPACE_KEY = 50; // Space key picture on screens and messages
 
-// Waits for Space, plays its little animation, and tells the clip it is in. That clip may use a press for something else (takes_space).
+// Waits for Space, animates, tells the parent clip, which may take the press (takes_space).
 export const wait_for_space = {
   1: (t) => {
     t.stop();

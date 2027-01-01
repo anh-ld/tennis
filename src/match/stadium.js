@@ -1,5 +1,4 @@
-// The stadium around the court: stands, fans, umpire and ball kids. Drawing only: nothing in the match reads
-// it, and it draws from its own random numbers, so that matches play the same with or without it.
+// Stands, fans, umpire, ball kids. Drawing only, own random numbers, so matches play the same without it.
 import { dim } from "../color.js";
 import { paint_hero } from "../figure/hero.js";
 import { CREW } from "../figure/poses.js";
@@ -12,7 +11,7 @@ import { on_match_point } from "./states.js";
 
 const ROWS = 17,
   ROW = 24,
-  SEAT = 21; // rows a side, and the space between rows and seats
+  SEAT = 21; // rows a side, row gap, seat gap
 const SKIN = ["#f0c8a0", "#d9a676", "#a86f45", "#74492c"],
   HAIR = ["#2b1a10", "#5a3a1c", "#b08a48", "#1b1b22"];
 const SHIRTS = [
@@ -24,24 +23,24 @@ const SHIRTS = [
   "#9fe08a",
 ];
 const SHARP = 1.3,
-  FADE = 0.52; // the stands are painted with this many pixels a unit on every screen, and faded this much, so that the ball stands out
+  FADE = 0.52; // stand pixels a unit, fade (keeps the ball visible)
 
 export const FAN_W = 20,
-  FAN_H = 34; // the room a picture of a fan takes
-// How much a fan cheers for the player who won: not at all for the other one, and a little without a favourite.
+  FAN_H = 34; // fan picture room
+// Cheer for the winner: rivals' fans 0, neutral a little.
 export const keen = ({ fan_of }, whom) =>
   fan_of === whom ? 1 : fan_of < 0 ? 0.3 : 0;
-const CHEER_STEP = 3; // steps between two pictures of a cheering crowd
-const WAVE = 90; // steps a wave takes around the stadium
+const CHEER_STEP = 3; // steps per cheer picture
+const WAVE = 90; // steps per wave lap
 const MAKER = "ANH-LD",
   FLAG_RED = "#da251d",
-  FLAG_YELLOW = "#ffff00"; // hidden in the stadium: a sign that looks like a sponsor's, a star on a ball kid's cap, and a fan with the star of Vietnam on the shirt, and its flag in the wave
-const ROOM = 70; // the side of a picture of one of the crew
+  FLAG_YELLOW = "#ffff00"; // easter eggs: sign, cap star, fan shirt with Vietnam's star, flag in the wave
+const ROOM = 70; // crew picture side
 const gloom_grads = new WeakMap();
 
-// The foot of the stand on one side (-1 left, 1 right) at height y. It leans like the court's own lines.
+// Stand foot at height y, -1 left, 1 right. Leans like the court lines.
 const edge = (side, y) => 300 + side * (308 + y * 0.075);
-// A place on that stand, out from its foot.
+// Place on that stand, out from its foot.
 const beside = (side) => (y, out) => edge(side, y) + side * out;
 
 function seat_fans(kits, random, { crowd = SHIRTS, hats = 0, hat }) {
@@ -110,7 +109,7 @@ export function create_stadium({
   if (day.endsWith("-09-02")) for_vietnam(fans.filter((_, i) => i % 3 === 0)); // Vietnam's National Day
   const { night } = court;
   const [light, dark] = court.walls;
-  // raise is how high above the ground they are, and shadow how long theirs is.
+  // raise: height above ground. shadow: its length.
   const cap = dim(light, 1.25);
   const kid = {
     pose: CREW.kid,
@@ -135,18 +134,18 @@ export function create_stadium({
     { ...kid, x: 566, y: 336, star: true },
   ];
   let won = false,
-    party = 0; // the match, and steps since then
+    party = 0; // match over?, steps since
   let fade = FADE;
-  let flashing = []; // fans whose cameras flash
+  let flashing = []; // fans with camera flashes
   let clock = 0,
     cheer = 0,
     cheer_for = -1,
-    wave = Infinity; // steps left of a cheer and for whom, and steps since a wave began
+    wave = Infinity; // steps left of a cheer, for whom, steps since the wave began
 
-  // The secret of the title: every fan is for Vietnam, and a wave shows the flags.
+  // Title secret: all fans for Vietnam, flags in the wave.
   function all_for_vietnam() {
     for_vietnam(fans);
-    [wave, seen, sheet, fade] = [0, "", null, 0.12]; // a true red, for there is no ball to follow
+    [wave, seen, sheet, fade] = [0, "", null, 0.12]; // true red: no ball to follow
   }
 
   function step() {
@@ -177,17 +176,17 @@ export function create_stadium({
 
   function game() {
     applaud();
-    wave = -1; // it starts with this step
+    wave = -1; // starts this step
     won = match_over(t.gpoint);
   }
 
-  // How far a fan is out of the seat, from 0 to 1. They sit still during a point.
+  // Fan's rise from the seat, 0..1. Seated during points.
   function rise(fan) {
     if (!effects) return 0;
     const hop = Math.abs(Math.sin(clock * 0.35 + fan.beat));
 
     if (wave <= WAVE) {
-      const along = (fan.side || 1) < 0 ? 640 - fan.y : 640 + fan.y; // up the left side, along the far end, down the right
+      const along = (fan.side || 1) < 0 ? 640 - fan.y : 640 + fan.y; // up left, along the far end, down right
 
       return Math.max(0, 1 - Math.abs(along - wave * 16) / 90);
     }
@@ -210,7 +209,7 @@ export function create_stadium({
       }),
     );
 
-  // A fan is only a body and a head, lit from above: no face, arms or legs.
+  // Fan = body and head, lit from above.
   function paint_fan(own, { shirt, skin, top }) {
     own.fillStyle = shirt;
     own.beginPath();
@@ -236,13 +235,13 @@ export function create_stadium({
   }
 
   const look_of = ({ shirt, skin, top }) => shirt + skin + top;
-  // Each set of colors is painted once, all on one sheet, which takes less memory and time than a picture each.
+  // 1 paint per color set, all on 1 sheet: less memory and time.
   let sheet = null;
 
   function fan_sheet() {
     if (sheet) return sheet;
     const looks = [...new Map(fans.map((fan) => [look_of(fan), fan])).values()];
-    const [wide, high] = [2 * FAN_W + 4, 2 * FAN_H + 4]; // with a clear edge
+    const [wide, high] = [2 * FAN_W + 4, 2 * FAN_H + 4]; // clear edge
     const canvas = document.createElement("canvas");
 
     [canvas.width, canvas.height] = [
@@ -366,7 +365,7 @@ export function create_stadium({
     blob(ctx, dim(dark, 0.7), [-20, -40], [620, -40], [620, 14], [-20, 14]);
   }
 
-  // The empty stands are kept as well, for the pictures of a cheering crowd.
+  // Empty stands cached too, for cheering.
   let rows = null,
     rows_at = "";
 
@@ -377,14 +376,14 @@ export function create_stadium({
     if (at !== rows_at) {
       rows_at = at;
       rows ??= document.createElement("canvas");
-      [rows.width, rows.height] = [width, height]; // also wipes it
+      [rows.width, rows.height] = [width, height]; // also wipes
       draw_rows(rows.getContext("2d"), world);
     }
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(rows, 0, 0);
     draw_fans(ctx, world);
-    // Faded towards the color of the stands, but not where there are none.
+    // Fades to the stand color, only on stands.
     ctx.globalCompositeOperation = "source-atop";
     ctx.globalAlpha = fade;
     ctx.fillStyle = dim(light, 0.62);
@@ -508,7 +507,7 @@ export function create_stadium({
       ctx.translate(x, y);
       ctx.fillStyle = "#00000055";
       ctx.beginPath();
-      // Away from the sun, like the players' own.
+      // Away from the sun, like the players'.
       if (climate.dull) ctx.ellipse(0, -2, 9, 4, 0, 0, 7);
       else ctx.ellipse(long * 0.6, -long * 0.22, long, 4, -0.38, 0, 7);
       ctx.fill();
@@ -525,7 +524,7 @@ export function create_stadium({
     }
   }
 
-  // What is behind the players and the ball stands still nearly always, so it is kept as one picture too.
+  // Background rarely moves: cached too.
   let scene = null,
     seen = "",
     crowd = "";
@@ -565,7 +564,7 @@ export function create_stadium({
     paint_flashes(ctx, world);
   }
 
-  // The light of the weather falls on everything alike.
+  // Weather light on everything.
   function grade(ctx) {
     if (!climate.grade) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -578,8 +577,7 @@ export function create_stadium({
     ctx.globalCompositeOperation = "source-over";
   }
 
-  // A cheer moves only the fans, so the court and the crew stay as they are. All inside is painted solid, for see-through
-  // paint and soft edges would grow stronger each time: it ends within the walls.
+  // Cheers repaint only fans, clipped inside the walls. Solid paint only: see-through would build up.
   function clip_to_stands(ctx, world) {
     ctx.setTransform(...world);
     ctx.beginPath();
@@ -600,7 +598,7 @@ export function create_stadium({
     ctx.clip();
   }
 
-  // Gives the memory back at once, which can be 20 MB.
+  // Frees up to 20 MB now.
   function left() {
     for (const picture of [scene, stands, rows])
       if (picture) picture.width = picture.height = 0;
@@ -631,7 +629,7 @@ export function create_stadium({
         "#0a103048",
         side < 0 && !climate.dull ? -22 - sun() * 11 : -4,
         0,
-      ); // its shadow on the ground, away from the sun and longer as it sinks
+      ); // shadow, away from the sun, longer as it sinks
     }
 
     ctx.setTransform(...world);
@@ -690,7 +688,7 @@ export function create_stadium({
           disc(ctx, flower, x(y, -3 + ((y * 7) % 5) / 2), y, 1.9);
       }
 
-      // The city in the middle. The end wall stays bare, for the score is in front of it.
+      // City in the middle. End wall bare, behind the score.
       for (const [y, name] of [
         [120, side < 0 ? signs[2] : MAKER],
         [300, signs[0]],
@@ -802,7 +800,7 @@ export function create_stadium({
     ctx.globalAlpha = 1;
   }
 
-  // Over the players: on match point the edges go a little darker.
+  // Match point: edges darken, over the players.
   let gloom = 0;
 
   function paint_over(ctx, world) {
@@ -823,7 +821,7 @@ export function create_stadium({
     ctx.fillStyle = paint;
     ctx.fillRect(...EVERYWHERE);
 
-    // The lights of the phones, which the dark does not dim.
+    // Phone lights, not dimmed.
     for (const fan of fans) {
       if (!fan.phone || rise(fan) > 0.02) continue;
       const [x, y] = [fan.x + 4 * (fan.side || 1), fan.y - 17];

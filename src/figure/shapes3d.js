@@ -1,9 +1,8 @@
-// A small 3D painter for the figures: round shapes with light, shade and depth, drawn with WebGL on a canvas of its own.
-// x is to the right, y up and z towards the viewer.
+// Small WebGL 3D painter: lit round shapes, own canvas. x right, y up, z to the viewer.
 import { recent } from "../util.js";
 import { add, dot, length, unit, cross } from "../vectors.js";
 
-const BALLS = 7; // how many [place, radius] a figure has that keep the light off the rest of it, the head first
+const BALLS = 7; // max [place, radius] shading a figure, head first
 const make_vertex = (gl2) => `${gl2 ? "#version 300 es\n" : ""}${
   gl2
     ? `layout(location = 0) in vec3 p;
@@ -107,7 +106,7 @@ void main() {
   ${gl2 ? "frag_color" : "gl_FragColor"} = vec4(sqrt(c), 1.);
 }`;
 
-// Three directions square to each other: y along one, and z as near as it can be to front.
+// 3 perpendicular axes: y along one, z nearest to front.
 export function frame(along, front = [0, 0, 1]) {
   const y = unit(along);
   let z = add(front, y, -dot(front, y));
@@ -139,7 +138,7 @@ function grid(rows, columns, point) {
   };
 }
 
-// A ball that can be drawn out into a limb, by moving its upper half away from the lower one.
+// Ball that stretches into a limb (upper half moves).
 const ball = (RINGS, ROUND) =>
   grid(RINGS + 1, ROUND, (i, j) => {
     const upper = i > RINGS / 2,
@@ -154,7 +153,7 @@ const ball = (RINGS, ROUND) =>
     return [...n, ...n, upper ? 1 : 0];
   });
 
-// An outline of [radius, height] turned around the y axis. folds are pleats that grow towards the first point.
+// [radius, height] outline around y. folds: pleats, grow to the 1st point.
 function turned(outline, ROUND, folds = 0) {
   const round = folds ? folds * (ROUND <= 20 ? 4 : 6) : ROUND;
   const radius = (i, b) =>
@@ -207,7 +206,7 @@ const ring = (thick, rings, round) =>
     ];
   });
 
-// detail is how many faces they have, of all that are ever needed, from 0 to 1.
+// detail: share of max faces, 0..1.
 function make_meshes(detail) {
   const [r10, r14, r28, r40] = [10, 14, 28, 40].map(
     (count) => 2 * Math.round((count * detail) / 2),
@@ -244,7 +243,7 @@ function make_meshes(detail) {
       ],
       r28,
     ),
-    // From a knee or an elbow to the ankle or the wrist, in one piece.
+    // Knee to ankle or elbow to wrist, 1 piece.
     calf: turned(
       [
         [0.86, 0],
@@ -319,13 +318,13 @@ function make_meshes(detail) {
   };
 }
 
-// The fewest faces that still look round, for figures of up to so many pixels a unit. Too many cost weak devices most of their time.
+// Fewest faces that look round, per pixels a unit. Extra faces are the main cost on weak devices.
 const DETAILS = [
   [1.1, 0.55],
   [2.2, 0.7],
   [Infinity, 1],
 ].map(([most, detail]) => ({ most, detail, meshes: make_meshes(detail) }));
-// Shapes of one player only, as their head. make(grid, detail) works one out when it is first drawn. Returns the name to draw it by.
+// Shapes of 1 player (head). make(grid, detail) runs on first draw. Returns the draw name.
 const own_shapes = new Map();
 
 export function own_mesh(name, make) {
@@ -349,7 +348,7 @@ const UNIFORMS = [
   "face",
 ];
 const DAYLIGHT = { sun: [1.42, 1.3, 1.1], sky: [0.52, 0.58, 0.74] };
-// What each point of a mesh has, and what each shape has. All shapes of one mesh are drawn in one call, as a call costs more than the drawing.
+// Data per mesh point, per shape. 1 draw call per mesh: calls cost more than drawing.
 const POINT = [
   ["p", 3],
   ["n", 3],
@@ -369,7 +368,7 @@ const SHAPE = [
 ];
 const FLOATS = SHAPE.reduce((sum, [, count]) => sum + count, 0);
 
-export const FACES = 40; // face pictures to keep, also on the graphics card: a screen full of players, some of them blinking
+export const FACES = 40; // max face pictures, also on the GPU: a full screen, some blinking
 
 const rgb = new Map();
 
@@ -456,7 +455,7 @@ function start() {
 
   canvas.addEventListener("webglcontextlost", () => {
     if (gl === own) gl = null;
-  }); // the next figure starts anew
+  }); // next figure starts fresh
 
   if (is_gl2) {
     many = null;
@@ -549,7 +548,7 @@ function upload({ vertices, order }) {
   return { points, faces, inst, instCap: 0, vao, count: order.length };
 }
 
-// For a device that is too slow: what costs most is smooth edges, and this does without from the next picture on.
+// Slow devices: antialiasing (top cost) off from the next picture.
 export function draw_faster() {
   if (!edges) return;
   edges = false;
@@ -666,12 +665,12 @@ function draw_all(buckets, meshes) {
   if (has_vao) bind_vao(null);
 }
 
-// How far a mesh goes from its own middle at most: round ones 1, a head in its own units, and all others.
+// Max distance from a mesh's middle: round = 1, head in head units, others.
 const REACH = { ball: 1.01, bead: 1.01, disc: 1.01 },
   HEAD_REACH = 26,
   USUAL_REACH = 1.5;
 
-// The part of the picture that shapes fill, in pixels from the feet: [left, top, right, bottom]. The rest are as for draw_figure.
+// Filled pixels from the feet: [left, top, right, bottom]. Rest: see draw_figure.
 export function bounds_of(shapes, { yaw, pitch, scale, stretch }) {
   const [c, s, sin, cos] = [
     Math.cos(yaw),
@@ -697,7 +696,7 @@ export function bounds_of(shapes, { yaw, pitch, scale, stretch }) {
     const px = across(at),
       py = down(at),
       ex = across(y) * long,
-      ey = down(y) * long; // a limb goes on to its other end
+      ey = down(y) * long; // limb to its other end
 
     left = Math.min(left, px + Math.min(0, ex) - wide);
     right = Math.max(right, px + Math.max(0, ex) + wide);
@@ -708,11 +707,10 @@ export function bounds_of(shapes, { yaw, pitch, scale, stretch }) {
   return [left, top, right, bottom];
 }
 
-// The canvas grows in steps, because each one stops the picture for a moment. What it has too much costs time as well, in every
-// picture, so it shrinks after a while of small ones.
+// Resizing stalls a picture, so grow in steps. Spare size costs time, so shrink after many small pictures.
 const GROW = 64,
   PATIENCE = 60;
-let small = 0; // pictures in a row that needed less than half of it
+let small = 0; // pictures in a row using < 1/2
 
 function fit(canvas, w, h) {
   const [wide, high] = [w, h].map((v) => Math.ceil(v / GROW) * GROW);
@@ -726,8 +724,8 @@ function fit(canvas, w, h) {
   small = 0;
 }
 
-// Draws figures next to each other in one go, as handing the picture over to another canvas takes longer than drawing it.
-// Returns the canvas, and in it where the picture is: { canvas, y, w, h }. Each figure gets its own x.
+// Draws all figures at once, as copying costs more than drawing. Returns { canvas, y, w, h }. Each figure has its own
+// x.
 export function render(figures) {
   if (!gl) start();
   const { canvas } = gl;
@@ -740,7 +738,7 @@ export function render(figures) {
   }
 
   fit(canvas, w, h);
-  // All of the canvas, as what an earlier picture left beside a figure would show at its edge.
+  // Clear all: leftovers would show at edges.
   gl.clearColor(0, 0, 0, 0);
   gl.disable(gl.BLEND);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -756,8 +754,8 @@ export function render(figures) {
   return { canvas, y: canvas.height - h, w, h };
 }
 
-// On a part of w x h pixels, where (foot_x, foot_y) is the ground under the figure and scale is pixels a unit.
-// shapes are { mesh, at, axes: [x, y, z], size, color, ... }, balls the round parts that give shade, face a picture for shapes with facing.
+// w x h pixels. (foot_x, foot_y): ground under the figure. scale: pixels a unit. shapes: { mesh, at, axes: [x, y, z],
+// size, color, ... }. balls: shading parts. face: picture for shapes with facing.
 function draw_figure({
   shapes,
   w,
