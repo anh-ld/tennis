@@ -101,13 +101,16 @@ const methods = {
     log.push("draw");
   },
 };
+
 const swap = (target, parts) => {
   const before = Object.fromEntries(
     Object.keys(parts).map((name) => [name, target[name]]),
   );
+
   Object.assign(target, parts);
   after(() => Object.assign(target, before));
 };
+
 swap(globalThis, page);
 swap(Movie.prototype, methods);
 await import("../src/main.js");
@@ -115,12 +118,15 @@ const first_saved = [...saved];
 
 // The browser's next picture, 40 ms after the last.
 let now = 0;
+
 const picture = () => {
   now += 40;
   for (const frame of frames.splice(0)) frame(now);
 };
+
 picture();
 const { in_match } = movie;
+
 movie.in_match = () => true; // in the menus the keys move a ring instead
 after(() => {
   movie.in_match = in_match;
@@ -151,8 +157,10 @@ test("a match waits when the window loses the focus, and the Space that goes on 
     still = () => {
       log.length = 0;
       picture();
+
       return !log.includes("draw");
     };
+
   pause.hidden = true;
   assert.ok(!still());
   on.blur();
@@ -193,8 +201,10 @@ test("the game stands still while the window about it is open", () => {
   const drawn = () => {
     log.length = 0;
     picture();
+
     return log.includes("draw");
   };
+
   assert.ok(drawn());
   on["about toggle"]({ newState: "open" });
   assert.ok(!drawn());
@@ -210,10 +220,12 @@ test("the tips slow the match, stop it until their key is pressed, and can be sk
     skipped = 0;
   const pressed = [];
   const step = movie.step;
+
   movie.step = () => {
     steps++;
     log.push("step");
   };
+
   movie.tips = () =>
     skipped
       ? undefined
@@ -222,12 +234,16 @@ test("the tips slow the match, stop it until their key is pressed, and can be sk
           pressed: (code) => pressed.push(code),
           skip: () => skipped++,
         };
+
   const count = () => {
     steps = 0;
     for (let i = 0; i < 50; i++) picture();
+
     return steps;
   };
+
   const half = count();
+
   assert.ok(half >= 29 && half <= 31, `${half} steps in two seconds`);
   assert.equal(skip.hidden, false);
   speed = 0;
@@ -253,9 +269,11 @@ test("the tips slow the match, stop it until their key is pressed, and can be sk
     1,
     "a held key counts once",
   );
+
   const lasts = (what) => {
     for (let i = 0; i < 3; i++) picture();
     const seen = log.splice(0).filter((it) => it !== "draw");
+
     assert.ok(
       seen.includes("+32") &&
         seen.includes("step") &&
@@ -263,13 +281,16 @@ test("the tips slow the match, stop it until their key is pressed, and can be sk
       `${what} lasts until a step: ${seen}`,
     );
   };
+
   lasts("a quick tap");
   const finger = { pointerId: 1, preventDefault() {}, stopPropagation() {} };
+
   on["hit pointerdown"](finger);
   on["hit pointerup"](finger);
   lasts("a quick touch");
   on["skip click"]();
   const full = count();
+
   assert.ok(full >= 59 && full <= 61, `${full} steps in two seconds`);
   assert.deepEqual([skipped, skip.hidden], [1, true]);
   Object.assign(movie, { tips, step });
@@ -311,6 +332,7 @@ test("M silences the umpire at once and once per press, and a call to stop still
 
 test("R and its button show the last point again, but not while the match is paused", () => {
   let asked = 0;
+
   movie.replay_last = () => asked++;
   on.keydown(key("KeyR", { key: "r" }));
   on.keydown(key("KeyR", { key: "r", metaKey: true })); // reloads the page
@@ -344,6 +366,7 @@ test("while the replay screen is open the keys are for its controls", () => {
       ),
     ),
   };
+
   movie.viewer = () => it;
   picture();
   assert.deepEqual(
@@ -355,6 +378,7 @@ test("while the replay screen is open the keys are for its controls", () => {
     [false, 3, "NET"],
   );
   log.length = 0;
+
   for (const code of [
     "Space",
     "ArrowLeft",
@@ -366,6 +390,7 @@ test("while the replay screen is open the keys are for its controls", () => {
     on.keydown(key(code, { key: code }));
     on.keyup(key(code));
   }
+
   on.keydown(
     key("Space", {
       key: " ",
@@ -393,6 +418,7 @@ test("while the replay screen is open the keys are for its controls", () => {
 test("pressing a button of the page does not focus it", () => {
   for (const name of ["leave", "skip", "fullscreen", "info"]) {
     let stopped = false;
+
     on[`${name} mousedown`]({
       preventDefault() {
         stopped = true;
@@ -404,6 +430,7 @@ test("pressing a button of the page does not focus it", () => {
 
 test("an error while drawing is shown on the page, and the game goes on", () => {
   const { error } = console;
+
   console.error = () => {};
   broken = true;
   picture();
@@ -419,11 +446,13 @@ test("an error while drawing is shown on the page, and the game goes on", () => 
 
 test("the secret word is recognised, and other words are not", () => {
   let told = 0;
+
   const { secret } = movie,
     type = (word) => {
       for (const letter of word)
         on.keydown(key(`Key${letter.toUpperCase()}`, { key: letter }));
     };
+
   movie.secret = () => told++;
   type("anhle");
   assert.equal(told, 0);
@@ -441,6 +470,7 @@ test("the click that starts the sound does nothing else, and later ones do", () 
         kept++;
       },
     });
+
   start.hidden = false;
   click();
   assert.deepEqual([start.hidden, kept], [true, 1]);

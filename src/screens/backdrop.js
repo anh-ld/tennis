@@ -5,6 +5,7 @@ import { ROSTER } from "../players.js";
 import { pick } from "../util.js";
 
 let scene = null; // the court and who plays on it, as a fixture of src/match/match.js
+
 export function next_scene() {
   const court = pick(BY_DAY, Math.random),
     near = pick(ROSTER, Math.random);
@@ -12,6 +13,7 @@ export function next_scene() {
     ROSTER.filter((player) => player !== near),
     Math.random,
   );
+
   scene = {
     court,
     players: [near, far].map((player) => ({
@@ -19,18 +21,22 @@ export function next_scene() {
       skills: player.sets[court.surface],
     })),
   };
+
   return scene;
 }
+
 export const this_scene = () => scene ?? next_scene();
 
 // Nothing moves on it, so it is painted once for each scene and size.
 let picture = null,
   seen = null,
   seen_at = "";
+
 export function paint_backdrop(ctx, world, game) {
   const { width, height } = ctx.canvas,
     at = `${width} ${height} ${world}`,
     now = this_scene();
+
   if (seen !== now || seen_at !== at) {
     [seen, seen_at] = [now, at];
     picture ??= document.createElement("canvas");
@@ -41,11 +47,13 @@ export function paint_backdrop(ctx, world, game) {
         app: {},
       }),
       { root } = movie;
+
     for (const clip of root._children.values())
       clip._visible = clip === root.mcStadium || clip === root.mcNet;
     movie.draw(picture.getContext("2d"), world[0], world[4], world[5]);
     end();
   }
+
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
   ctx.drawImage(picture, 0, 0);

@@ -20,6 +20,7 @@ const hard = {
   walls: ["#1f6db5", "#0c2f57"],
   dust: "#d4e9fb",
 };
+
 export const COURTS = {
   hard,
   clay: {
@@ -112,9 +113,11 @@ export const EVENTS = [
     },
   },
 ];
+
 // The names on the walls. Every court belongs to a city, also outside a season.
 export function signs_of(court) {
   const { name, boards } = EVENTS.find((event) => event.court === court);
+
   return [name, ...boards];
 }
 

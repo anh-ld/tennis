@@ -25,6 +25,7 @@ function entering(t, { app }) {
   hide_net(t);
   if (app.settings.effects && t._id !== title.id) t.entering = ENTER;
 }
+
 const with_scenery = ({ id, script }) => [
   id,
   {
@@ -39,7 +40,9 @@ const with_scenery = ({ id, script }) => [
 const blinking = {
   1: (t) => {
     let cnt = 0;
+
     t.stop();
+
     t.onEnterFrame = () => {
       if (++cnt < 8) return;
       cnt = 0;

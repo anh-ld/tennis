@@ -21,9 +21,11 @@ const stadium = (t, effects = true, day = "2026-09-03") =>
     signs: ["PARIS", "A", "B", "C"],
     day,
   });
+
 const run = (place, steps) => {
   for (let i = 0; i < steps; i++) place.step();
 };
+
 const up = (place, fan_of) =>
   Math.max(
     ...place.fans.filter((fan) => fan.fan_of === fan_of).map(place.rise),
@@ -32,6 +34,7 @@ const up = (place, fan_of) =>
 test("fans of the player who won the point jump, and the other fans stay down", () => {
   const t = match();
   const place = stadium(t);
+
   run(place, 5);
   assert.equal(up(place, 0), 0);
   Object.assign(t, { play_winner: 0, rally_cnt: 6 });
@@ -47,6 +50,7 @@ test("nobody in the stands moves during a point, however long or important", () 
   const place = stadium(
     match({ rally_cnt: 30, gpoint: [2, 0], point: [3, 0] }),
   );
+
   run(place, 50);
   assert.ok(place.fans.every((fan) => place.rise(fan) === 0 && !fan.flash));
 });
@@ -54,10 +58,12 @@ test("nobody in the stands moves during a point, however long or important", () 
 test("a won game starts a wave that passes and ends", () => {
   const t = match();
   const place = stadium(t);
+
   run(place, 1);
   place.game();
   run(place, 30);
   const standing = place.fans.filter((fan) => place.rise(fan) > 0.4).length;
+
   assert.ok(standing > 0 && standing < place.fans.length / 3, `${standing}`);
   run(place, 80);
   assert.ok(place.fans.every((fan) => place.rise(fan) === 0));
@@ -65,6 +71,7 @@ test("a won game starts a wave that passes and ends", () => {
 
 test("match point is one point from the last game, and not at deuce", () => {
   const at = (gpoint, point) => on_match_point(match({ gpoint, point }));
+
   assert.deepEqual(
     [
       at([2, 0], [3, 1]),
@@ -80,6 +87,7 @@ test("match point is one point from the last game, and not at deuce", () => {
 test("with effects off nobody moves", () => {
   const t = match();
   const place = stadium(t, false);
+
   Object.assign(t, { play_winner: 0, rally_cnt: 9 });
   place.result();
   run(place, 5);
@@ -93,6 +101,7 @@ test("one fan is for Vietnam, many are on its National Day, and all are after th
   const share = (it) => count(it) / it.fans.length;
   const usual = place("2026-09-03"),
     feast = place("2026-09-02");
+
   assert.equal(count(usual), 1);
   assert.ok(share(feast) > 0.3 && share(feast) < 0.4);
   usual.all_for_vietnam();

@@ -5,6 +5,7 @@ export const match_over = ([you, them]) =>
 
 const one_from_winning = (won, needed, pn) =>
   won[pn] >= needed && won[pn] > won[1 - pn];
+
 export const game_point = (points, pn) => one_from_winning(points, 3, pn);
 export const match_point = (games, points) =>
   [0, 1].some((pn) => one_from_winning(games, 2, pn) && game_point(points, pn));
@@ -17,6 +18,7 @@ export function points_text(server, receiver) {
       : server > receiver
         ? "AD - 40"
         : "40 - AD";
+
   return [server, receiver]
     .map((won) => [0, 15, 30, 40][Math.min(3, won)])
     .join(" - ");

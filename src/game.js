@@ -45,11 +45,14 @@ export function create_game(file, services) {
     },
     point: (place, quiet) => movie.point(place, quiet),
   });
+
   // The finished picture is moved a little, so that nothing in it is painted again.
   function shake(ctx, scale, part) {
     const left = match_clip()?.jolt?.() ?? 0;
+
     if (!left) return;
     const size = JOLT * scale * Math.max(0, left - part);
+
     start(ctx, [1, 0, 0, 1, 0, 0]);
     ctx.drawImage(
       ctx.canvas,
@@ -57,8 +60,10 @@ export function create_game(file, services) {
       size * Math.cos(left * 3.1),
     );
   }
+
   const can_replay = () =>
     in_match() && !movie.tips() && !!match_clip()?.can_replay?.();
+
   return Object.assign(movie, {
     in_match,
     screen_name,
@@ -82,6 +87,7 @@ export function create_game(file, services) {
     // The tips of the match (src/match/tips.js) while they teach, or undefined.
     tips: () => {
       const tips = match_clip()?.tips;
+
       return tips?.running() ? tips : undefined;
     },
     snapshot: () => match_clip()?.snapshot() ?? null,
@@ -93,6 +99,7 @@ export function create_game(file, services) {
     // The controls of the replay screen (src/match/tv.js) while it is open, or undefined.
     viewer: () => {
       const it = match_clip()?.viewer;
+
       return it?.now() ? it : undefined;
     },
     leave: () => movie.act(() => root.gotoAndStop("title")),

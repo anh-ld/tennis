@@ -57,6 +57,7 @@ export function match_words({
     `BACK TO PRACTICE FOR ${loser}`,
   ];
   const choose = (list) => list[points % list.length];
+
   return {
     headline: choose(all.length ? all : plain),
     quip: choose(FILLER[night ? "night" : surface]),

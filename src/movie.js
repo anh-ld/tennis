@@ -12,13 +12,17 @@ export const multiply = (a, b) => [
   a[0] * b[4] + a[2] * b[5] + a[4],
   a[1] * b[4] + a[3] * b[5] + a[5],
 ];
+
 function to_local(m, [x, y]) {
   const det = m[0] * m[3] - m[1] * m[2];
+
   if (!det) return [NaN, NaN];
   const dx = x - m[4],
     dy = y - m[5];
+
   return [(m[3] * dx - m[2] * dy) / det, (m[0] * dy - m[1] * dx) / det];
 }
+
 const inside = ([x0, y0, x1, y1], [x, y]) =>
   x >= x0 && x <= x1 && y >= y0 && y <= y1;
 
@@ -27,6 +31,7 @@ function display_list(sprite, frame) {
   sprite.lists ??= [];
   if (sprite.lists[frame]) return sprite.lists[frame];
   const list = new Map(frame > 1 ? display_list(sprite, frame - 1) : []);
+
   for (const op of sprite.frames[frame - 1]) {
     if (op.rm) list.delete(op.rm);
     else if (op.depth)
@@ -38,6 +43,7 @@ function display_list(sprite, frame) {
         ...(op.id && { key: op }),
       });
   }
+
   return (sprite.lists[frame] = new Map([...list].sort((a, b) => a[0] - b[0])));
 }
 
@@ -128,12 +134,14 @@ class Clip extends Node {
   _goto(frame, playing) {
     const target =
       typeof frame === "string" ? this._sprite.labels[frame] : frame;
+
     this._playing = playing;
     if (target !== this._currentframe) this._enter(target);
   }
 
   _advance() {
     const count = this._sprite.frames.length;
+
     if (this._playing && count > 1)
       this._enter(this._currentframe === count ? 1 : this._currentframe + 1);
   }
@@ -141,22 +149,28 @@ class Clip extends Node {
   _enter(frame) {
     this._currentframe = frame;
     const list = display_list(this._sprite, frame);
+
     for (const [depth, child] of this._children) {
       if (list.get(depth)?.key !== child._place.key)
         this._remove_child(depth, child);
     }
+
     const script = this._movie.scripts[this._id]?.[frame];
+
     if (script) this._movie.queue.push([this, () => script(this, this._movie)]);
     for (const op of this._sprite.frames[frame - 1])
       if (op.sound) this._movie.app.on_sound(op.sound, op);
+
     for (const [depth, place] of list) {
       const child = this._children.get(depth);
+
       if (!child) this._add_child(depth, place);
       else if (!child._scripted) {
         child._m = [...place.m];
         child._alpha256 = place.alpha;
       }
     }
+
     // New children land at the end of the map, so put them back in drawing order.
     this._children = new Map([...this._children].sort((a, b) => a[0] - b[0]));
   }
@@ -169,10 +183,13 @@ class Clip extends Node {
         : place.id in game.buttons
           ? new Button(this, place)
           : new Node(this, place);
+
     this._children.set(depth, child);
     if (place.name) this[place.name] = child;
     const field = game.fields[place.id];
+
     if (field) this[field.v] ??= field.text;
+
     if (child instanceof Clip) {
       clips.push(child);
       child._enter(1);
@@ -220,16 +237,20 @@ export class Movie {
   // One 1/30 s frame, in Flash's order: newest clip first, each queueing its handler and then its frame scripts.
   step() {
     this.clips = this.clips.filter((clip) => !clip._removed);
+
     if (this.app.settings.smooth) {
       for (const clip of this.clips)
         for (const child of clip._children.values()) child._was = [...child._m];
     }
+
     for (const clip of this.clips) if (clip.entering) clip.entering--;
+
     for (const clip of this.clips.toReversed()) {
       if (clip._removed) continue;
       this.queue.push([clip, () => clip.onEnterFrame?.()]);
       clip._advance();
     }
+
     this._flush();
     this._hover();
   }
@@ -259,15 +280,18 @@ export class Movie {
   mouse_down() {
     this._hover();
     this.pressed = this.hovered;
+
     if (this.pressed instanceof Button) {
       this.pressed.state = "down";
       this._button_sound(this.pressed, "downSound");
     }
+
     this.pressed?.onPress?.();
     this._flush();
   }
   mouse_up() {
     const button = this.pressed;
+
     this.pressed = null;
     if (
       button instanceof Button &&
@@ -290,6 +314,7 @@ export class Movie {
   _flush() {
     while (this.queue.length) {
       const [clip, run] = this.queue.shift();
+
       if (!clip._removed) run();
     }
   }
@@ -299,12 +324,14 @@ export class Movie {
     if (this.pressed?._removed) this.pressed = null;
     const hit = this.mouse && this._pick(this.root);
     const target = this.pressed && hit !== this.pressed ? null : hit; // a held button keeps the mouse
+
     if (target === this.hovered) return;
     if (this.hovered instanceof Button)
       this.hovered.state = this.hovered === this.pressed ? "over" : "up";
     this.hovered = target;
     if (!(target instanceof Button)) return;
     target.state = target === this.pressed ? "down" : "over";
+
     if (target !== this.pressed) {
       this._button_sound(target, "overSound");
       this.buttons[target._id]?.rollOver?.(target._parent, this);
@@ -313,6 +340,7 @@ export class Movie {
   }
   _button_sound(button, key) {
     const sound = this.game.buttons[button._id][key];
+
     if (sound && !this.quiet) this.app.on_sound(sound, {});
   }
 
@@ -320,6 +348,7 @@ export class Movie {
   _pick(clip) {
     for (const child of [...clip._children.values()].reverse()) {
       if (!child._visible) continue;
+
       if (child instanceof Button) {
         if (
           this.game.buttons[child._id].hit.some((r) =>
@@ -337,15 +366,18 @@ export class Movie {
             return child;
         } else {
           const hit = this._pick(child);
+
           if (hit) return hit;
         }
       }
     }
+
     return null;
   }
   // shortcut: tests the shape's bounding box, because every clickable shape in this file is a (rounded) box
   _hit_shape(id, world) {
     const shape = this.game.shapes[id];
+
     return !!shape && inside(shape.bounds, to_local(world, this.mouse));
   }
 
@@ -353,6 +385,7 @@ export class Movie {
   // part below 1 draws clips that far on their way from the step before to this one.
   draw(ctx, scale, x = 0, y = 0, part = 1) {
     const base = [scale, 0, 0, scale, x, y];
+
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.fillStyle = "#fff";
@@ -368,12 +401,16 @@ export class Movie {
 }
 
 export const ENTER = 9; // steps a screen takes to come up from below. It works from the first one on.
+
 // How far below its place a screen still is. It goes a little too far and settles.
 function coming_up(entering, part) {
   const left = clamp((entering + 1 - part) / ENTER, 0, 1);
+
   return 640 * (2.3 * left ** 3 - 1.3 * left ** 2);
 }
+
 const JUMP = 60; // whatever moved further than this in one step was put there, so it does not glide
+
 export function gliding({ _m: to, _was: from }, part) {
   if (
     part === 1 ||
@@ -382,7 +419,9 @@ export function gliding({ _m: to, _was: from }, part) {
   )
     return to;
   const m = [...to];
+
   for (const i of [4, 5]) m[i] = from[i] + (to[i] - from[i]) * part;
+
   return m;
 }
 
@@ -391,17 +430,21 @@ const as_drawn = (color) => color;
 
 function draw_clip(view, clip, world, alpha, tint) {
   const { game, ctx, part } = view;
+
   if (clip.instead) return clip.instead(ctx, world, part);
   let mask_end = 0;
   const below = clip.entering
     ? multiply(world, [1, 0, 0, 1, 0, coming_up(clip.entering, part)])
     : world;
+
   for (const [depth, child] of clip._children) {
     if (mask_end && depth > mask_end) {
       ctx.restore();
       mask_end = 0;
     }
+
     const m = multiply(child.still ? world : below, gliding(child, part));
+
     if (child._place.clip) {
       mask_end = child._place.clip;
       ctx.save();
@@ -409,9 +452,11 @@ function draw_clip(view, clip, world, alpha, tint) {
       ctx.clip(shape_paths(game, child._id)[0].path, "evenodd");
       continue;
     }
+
     if (!child._visible || child._alpha256 <= 0) continue;
     const a = (alpha * child._alpha256) / 256;
     const c = child.tint ?? tint;
+
     if (child.keep) draw_kept(view, child, m, a, c);
     else if (child instanceof Clip) draw_clip(view, child, m, a, c);
     else if (child instanceof Button) {
@@ -428,6 +473,7 @@ function draw_clip(view, clip, world, alpha, tint) {
       );
     else draw_still(view, child._id, m, a, c);
   }
+
   if (mask_end) ctx.restore();
   clip.paint?.(ctx, below, part);
 }
@@ -438,13 +484,16 @@ function draw_kept(view, clip, m, alpha, tint) {
     [across, , , down] = m,
     [left, top] = [m[4] + x0 * across, m[5] + y0 * down];
   const key = `${across} ${down}`;
+
   if (clip.kept?.key !== key) {
     const canvas = clip.kept?.canvas ?? document.createElement("canvas");
+
     [canvas.width, canvas.height] = [
       Math.ceil((x1 - x0) * across) + 1,
       Math.ceil((y1 - y0) * down) + 1,
     ]; // also wipes it
     const [dx, dy] = [left - Math.floor(left), top - Math.floor(top)]; // it stays sharp on whole pixels
+
     draw_clip(
       { ...view, ctx: canvas.getContext("2d") },
       clip,
@@ -454,7 +503,9 @@ function draw_kept(view, clip, m, alpha, tint) {
     );
     clip.kept = { key, canvas, dx, dy };
   }
+
   const { canvas, dx, dy } = clip.kept;
+
   view.ctx.setTransform(1, 0, 0, 1, 0, 0);
   view.ctx.globalAlpha = alpha;
   view.ctx.drawImage(canvas, Math.round(left - dx), Math.round(top - dy));
@@ -463,13 +514,16 @@ function draw_kept(view, clip, m, alpha, tint) {
 // A character with no state of its own: a shape, fixed text, or (in buttons) a one-frame sprite.
 function draw_still(view, id, m, alpha, tint) {
   const { game, ctx, pictures } = view;
+
   if (pictures[id]) pictures[id](ctx, m, game);
   else if (id in game.shapes)
     draw_shape(ctx, shape_paths(game, id), m, alpha, tint);
   else if (id in game.texts) {
     const text = game.texts[id];
+
     ctx.setTransform(...multiply(m, text.m));
     ctx.globalAlpha = alpha;
+
     for (const g of text.glyphs) {
       ctx.textAlign = g.align ?? "left";
       ctx.font = `${g.size}px f${g.font}`;
@@ -490,15 +544,19 @@ function draw_still(view, id, m, alpha, tint) {
 
 function shape_paths(game, id) {
   const shape = game.shapes[id];
+
   return (shape.ready ??= shape.paths.map((p) => {
     const path = new Path2D(p.d);
+
     if (!p.grad) return { ...p, path };
     // Draw in the gradient's own space, so its colors follow the original transform.
     const local = new Path2D();
+
     local.addPath(
       path,
       new DOMMatrix(p.grad.m).inverse().multiply(new DOMMatrix(TWIP)),
     );
+
     return { ...p, path: local };
   }));
 }
@@ -506,18 +564,21 @@ function shape_paths(game, id) {
 function draw_shape(ctx, paths, m, alpha, tint) {
   for (const p of paths) {
     ctx.setTransform(...multiply(m, p.grad ? p.grad.m : TWIP));
+
     if (p.fill || p.grad) {
       const paint = p.grad
         ? gradient(ctx, p, tint)
         : p.fill === "navy"
           ? navy(ctx, 20)
           : tint(p.fill); // paths count in twentieths
+
       if (paint) {
         ctx.globalAlpha = alpha * (p.fa ?? 1);
         ctx.fillStyle = paint;
         ctx.fill(p.path, "evenodd");
       }
     }
+
     if (p.stroke) {
       ctx.globalAlpha = alpha * (p.sa ?? 1);
       ctx.strokeStyle = tint(p.stroke);
@@ -536,12 +597,14 @@ export const paint_shape = (game, id, ctx, m, tint) =>
 function gradient(ctx, p, tint) {
   const paints = (p.paints ??= new WeakMap());
   let paint = paints.get(tint);
+
   if (paint) return paint;
   // Flash gradients always span the same square, 819.2 px each way from the centre.
   paint =
     p.grad.type === "radial"
       ? ctx.createRadialGradient(0, 0, 0, 0, 0, 819.2)
       : ctx.createLinearGradient(-819.2, 0, 819.2, 0);
+
   for (const [offset, color, opacity] of p.grad.stops) {
     paint.addColorStop(
       offset,
@@ -551,7 +614,9 @@ function gradient(ctx, p, tint) {
           .padStart(2, "0"),
     );
   }
+
   paints.set(tint, paint);
+
   return paint;
 }
 
@@ -560,6 +625,7 @@ function draw_field({ game, ctx }, f, text, m, alpha, tint) {
   ctx.globalAlpha = alpha;
   const x = { left: f.x0, right: f.x1, center: (f.x0 + f.x1) / 2 }[f.align];
   const y = f.y + game.fonts[f.font].ascent * f.size;
+
   if (f.logo === "plain") heading(ctx, text, x, y, f.size, f.align);
   else if (f.logo)
     lettering(ctx, [{ c: text, x, y }], f.size, {

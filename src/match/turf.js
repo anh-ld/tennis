@@ -25,13 +25,16 @@ function start(canvas, picture) {
     antialias: false,
     depth: false,
   });
+
   if (!gl) return null;
   const program = gl.createProgram();
+
   for (const [kind, text] of [
     [gl.VERTEX_SHADER, VERTEX],
     [gl.FRAGMENT_SHADER, FRAGMENT],
   ]) {
     const shader = gl.createShader(kind);
+
     gl.shaderSource(shader, text);
     gl.compileShader(shader);
     gl.attachShader(program, shader);
@@ -41,6 +44,7 @@ function start(canvas, picture) {
     )
       throw new Error(gl.getShaderInfoLog(shader));
   }
+
   gl.bindAttribLocation(program, 0, "corner");
   gl.linkProgram(program);
   gl.useProgram(program);
@@ -63,7 +67,9 @@ function start(canvas, picture) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   const fine = gl.getExtension("EXT_texture_filter_anisotropic"); // keeps the far end from blurring
+
   if (fine) gl.texParameterf(gl.TEXTURE_2D, fine.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+
   return {
     gl,
     at: Object.fromEntries(
@@ -79,20 +85,26 @@ function start(canvas, picture) {
 // says whether it could, and left(), which gives the graphics card back, as a page may have only a few.
 export function create_turf(paint, room) {
   let canvas, card;
+
   function prepare() {
     const picture = document.createElement("canvas"),
       k = SHARP / SIZE;
+
     picture.width = picture.height = SHARP;
     paint(picture.getContext("2d"), [k, 0, 0, k, MARGIN * k, MARGIN * k]);
     canvas = document.createElement("canvas");
     card = start(canvas, picture);
   }
+
   prepare(); // now, as a replay must not start with a pause
+
   function draw(ctx, { from, right, up, ahead, focal }) {
     const { width, height } = ctx.canvas;
+
     if (card?.gl.isContextLost()) prepare();
     if (!card) return false;
     const { gl, at } = card;
+
     if (canvas.width !== width || canvas.height !== height)
       [canvas.width, canvas.height] = [width, height];
     gl.viewport(0, 0, width, height);
@@ -107,11 +119,14 @@ export function create_turf(paint, room) {
     gl.uniform2f(at.room, ...room);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     ctx.drawImage(canvas, 0, 0);
+
     return true;
   }
+
   function left() {
     card?.gl.getExtension("WEBGL_lose_context")?.loseContext();
     canvas.width = canvas.height = 0;
   }
+
   return { draw, left };
 }

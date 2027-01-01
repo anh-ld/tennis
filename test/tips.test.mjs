@@ -41,19 +41,24 @@ function beginner({ seed, surface = "hard", slow = 8, weather = null }) {
     found = { reachable: 0, back: 0 };
   let was = 0,
     told_to_aim = false;
+
   const step = () => {
     const tip = t.tips.now(),
       { mcPlayer0: me } = t;
+
     seen.push({ ...tip, rally: t.rally_cnt });
     const { ready, words, spot, rally } = seen.at(-1 - slow) ?? {};
+
     movie.key_up(SPACE);
     const serves =
       t.server === 0 &&
       !t.rally_cnt &&
       (words?.text === "Throw the ball up" || knows(app.lesson, "serve"));
+
     if (ready || serves || t.between_games) movie.key_down(SPACE);
     const to = rally === t.rally_cnt && me.stat === PS_WAIT ? spot : null,
       near = me.footwork / 2 + 1;
+
     for (const [code, on] of [
       [LEFT, to?.x < me.vx - near],
       [RIGHT, to?.x > me.vx + near],
@@ -62,9 +67,11 @@ function beginner({ seed, surface = "hard", slow = 8, weather = null }) {
     ]) {
       movie[on ? "key_down" : "key_up"](code);
     }
+
     told_to_aim ||= words?.keys === "sides";
     if (told_to_aim && me.stat === PS_STROKE) movie.key_down(LEFT);
     movie.step();
+
     if (t.rally_cnt !== was) {
       if (t.rally_cnt > 1 && t.mcBall.side === 0) found.back++;
       if (
@@ -76,6 +83,7 @@ function beginner({ seed, surface = "hard", slow = 8, weather = null }) {
       was = t.rally_cnt;
     }
   };
+
   return { t, app, movie, step, found };
 }
 
@@ -84,8 +92,10 @@ for (const surface of ["hard", "clay", "grass"]) {
     let reachable = 0,
       back = 0,
       learned = 0;
+
     for (let seed = 1; seed <= 4; seed++) {
       const { t, app, step, found } = beginner({ seed, surface });
+
       for (
         let i = 0;
         i < 20000 && t.match_winner === undefined && !knows_all(app.lesson);
@@ -97,6 +107,7 @@ for (const surface of ["hard", "clay", "grass"]) {
       if (knows_all(app.lesson)) learned++;
       assert.equal(app.settings.tips, !knows_all(app.lesson)); // who still misses keeps them for the next match
     }
+
     assert.ok(back / reachable > 0.8, `${back} of ${reachable} balls`);
     assert.ok(learned >= 2, `${learned} of 4 learned it all in one match`);
   });
@@ -105,17 +116,20 @@ for (const surface of ["hard", "clay", "grass"]) {
 test("Space pressed while the ring is green always meets the ball, with any arrow held and in any wind", () => {
   for (const weather of [null, { kind: "windy", kmh: 40, angle: 0.7 }]) {
     let pressed = 0;
+
     for (let seed = 1; seed <= 4; seed++) {
       const { t, movie, step } = beginner({
         seed,
         surface: ["hard", "clay", "grass"][seed % 3],
         weather,
       });
+
       for (let n = 0; n < 700; n++) {
         step();
         if (!t.tips.now().ready) continue;
         const shots = t.rally_cnt,
           arrow = [LEFT, RIGHT, UP, DOWN][n % 4];
+
         for (const code of [LEFT, RIGHT, UP, DOWN]) movie.key_up(code);
         movie.key_down(arrow);
         movie.key_down(SPACE);
@@ -126,6 +140,7 @@ test("Space pressed while the ring is green always meets the ball, with any arro
         pressed++;
       }
     }
+
     assert.ok(pressed > 20, `${pressed} pressed`);
   }
 });
@@ -133,14 +148,17 @@ test("Space pressed while the ring is green always meets the ball, with any arro
 test("the tip for aiming comes after a few good hits, and counts only shots with an arrow held", () => {
   const { app, step, t } = beginner({ seed: 1, surface: "clay" });
   let shown = 0;
+
   for (let i = 0; i < 2500 && !knows_all(app.lesson); i++) {
     step();
     if (t.tips.now().words?.keys !== "sides") continue;
     shown++;
     assert.ok(app.lesson.hit >= 3);
   }
+
   assert.ok(shown > 30, `${shown} steps`);
   const { t: other, app: untold } = beginner({ seed: 1 });
+
   Object.assign(untold.lesson, { hit: 5 });
   other.tips.struck({ side: 0, aimed: false });
   assert.ok(untold.lesson.aim < 1);
@@ -150,8 +168,10 @@ test("the tip for aiming comes after a few good hits, and counts only shots with
 
 test("a ball that is going out is to be let go", () => {
   const { t } = beginner({ seed: 1 });
+
   Object.assign(t, { rally_cnt: 4, play_result: 0 });
   t.mcPlayer0.stat = PS_WAIT;
+
   const fly = (vy) => {
     Object.assign(t.mcBall, {
       moving: 1,
@@ -167,10 +187,13 @@ test("a ball that is going out is to be let go", () => {
     });
     t.tips.struck({ side: 1 });
     t.tips.moved();
+
     return t.tips.now();
   };
+
   const long = fly(300),
     good = fly(0);
+
   assert.deepEqual(
     [long.out, long.spot, long.words?.text],
     [true, null, "Going out: let it go!"],
@@ -183,19 +206,24 @@ test("the match waits the first time for the key of a tip, goes slower at first,
   const { t, app, movie, step } = beginner({ seed: 2 });
   const stops = [],
     paces = [];
+
   for (let i = 0; i < 6000 && !knows_all(app.lesson); i++) {
     step();
+
     if (t.tips.pace()) {
       if (t.rally_cnt && !t.play_result) paces.push(t.tips.pace());
       continue;
     }
+
     const { keys, text } = t.tips.now().words;
+
     stops.push(text);
     t.tips.pressed(keys === "space" ? LEFT : SPACE);
     assert.equal(t.tips.pace(), 0, "another key");
     t.tips.pressed(keys === "space" ? SPACE : LEFT);
     assert.ok(t.tips.pace() > 0);
   }
+
   assert.deepEqual([...stops].sort(), [
     "Hold one while you hit, to aim",
     "Now hit it!",
@@ -210,6 +238,7 @@ test("the match waits the first time for the key of a tip, goes slower at first,
 test("skipping ends the tips at once, for later matches too", () => {
   const { t, app, step } = beginner({ seed: 2 });
   let saves = 0;
+
   app.on_settings = () => saves++;
   for (let i = 0; i < 3000 && t.tips.pace(); i++) step();
   assert.equal(t.tips.pace(), 0);
@@ -239,6 +268,7 @@ test("the match is the same with the tips as without them", () => {
     );
     const { root: t } = movie,
       seen = [];
+
     for (let i = 0; i < 1500; i++) {
       step();
       seen.push([
@@ -250,8 +280,10 @@ test("the match is the same with the tips as without them", () => {
         ...t.gpoint,
       ]);
     }
+
     return seen;
   };
+
   assert.deepEqual(played(true), played(false));
 });
 
@@ -261,13 +293,16 @@ test(
   () => {
     const { page, texts } = fake_canvas();
     const { movie, step, app } = beginner({ seed: 2 });
+
     step();
     movie.draw(page, 1.5);
     assert.ok(texts.includes("THROW THE BALL UP"));
+
     for (let i = 0; i < 120; i++) {
       step();
       if (i % 6 === 0) movie.draw(page, 1.5, 0, 0, 0.5);
     }
+
     for (const text of ["NOW HIT IT!", "SPACE!"])
       assert.ok(texts.includes(text), text);
     app.settings.tips = false;
@@ -279,6 +314,7 @@ test(
       })),
       app,
     });
+
     texts.length = 0;
     quiet.step();
     quiet.draw(page, 1.5);

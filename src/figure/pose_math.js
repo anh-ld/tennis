@@ -33,8 +33,10 @@ export const gaze_at = (angle, { twist }, left, label) =>
     : clamp(Math.atan2(Math.sin(angle), Math.cos(angle)), -1, 1) *
         (left ? 1 : -1) -
       twist * FOLLOWS;
+
 export function blend(from, to, k) {
   const pose = { ...to };
+
   for (const joint in base) pose[joint] = between(from[joint], to[joint], k);
   pose.stance = between(stance_of(from), stance_of(to), k);
   for (const more of [
@@ -48,15 +50,18 @@ export function blend(from, to, k) {
   ])
     if (from[more] || to[more])
       pose[more] = between(from[more] ?? 0, to[more] ?? 0, k);
+
   return pose;
 }
 
 export const plus = (a, b, k = 1) =>
   [0, 1, 2].map((i) => (a[i] ?? 0) + (b[i] ?? 0) * k);
+
 // A value at a frame, from [frame, value] in order. The curve goes through every value without a corner, as a limb does not change its
 // speed at once, and never beyond the values on both sides (a monotone cubic).
 export function ramp(points, frame) {
   const next = points.findIndex(([at]) => at >= frame);
+
   if (next <= 0) return points.at(next)[1];
   const [from, a] = points[next - 1],
     [to, b] = points[next],
@@ -64,6 +69,7 @@ export function ramp(points, frame) {
     [after, c] = points[next + 1] ?? [];
   const long = to - from,
     k = (frame - from) / long;
+
   const curve = (z, a, b, c) => {
     const slope = (b - a) / long;
     const bend = (other) =>
@@ -71,12 +77,14 @@ export function ramp(points, frame) {
     const start =
         before === undefined ? slope : bend((a - z) / (from - before)),
       end = after === undefined ? slope : bend((c - b) / (after - to));
+
     return (
       a +
       (b - a) * k * k * (3 - 2 * k) +
       long * k * (1 - k) * (start * (1 - k) - end * k)
     );
   };
+
   return typeof a === "number"
     ? curve(z, a, b, c)
     : [0, 1, 2].map((i) =>
@@ -85,10 +93,13 @@ export function ramp(points, frame) {
 }
 
 export const HEAD_AT = 39.6; // from the hand to the middle of the strings
+
 export const shaft = ({ turn, tip }) => {
   const long = Math.hypot(1, tip);
+
   return [Math.sin(turn) / long, -Math.cos(turn) / long, tip / long];
 };
+
 // The two ends of the strings, for the trail of a swing.
 export const strings = (pose) =>
   [22, 57].map((up) => plus(pose.r, shaft(pose), up));

@@ -111,27 +111,34 @@ void main() {
 export function frame(along, front = [0, 0, 1]) {
   const y = unit(along);
   let z = add(front, y, -dot(front, y));
+
   if (length(z) < 0.05) z = Math.abs(y[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
   z = unit(add(z, y, -dot(z, y)));
+
   return { x: cross(y, z), y, z };
 }
 
 function grid(rows, columns, point) {
   const vertices = [],
     order = [];
+
   for (let i = 0; i <= rows; i++)
     for (let j = 0; j <= columns; j++) vertices.push(...point(i, j));
+
   for (let i = 0; i < rows; i++)
     for (let j = 0; j < columns; j++) {
       const a = i * (columns + 1) + j,
         b = a + columns + 1;
+
       order.push(a, a + 1, b, a + 1, b + 1, b);
     }
+
   return {
     vertices: new Float32Array(vertices),
     order: new Uint16Array(order),
   };
 }
+
 // A ball that can be drawn out into a limb, by moving its upper half away from the lower one.
 const ball = (RINGS, ROUND) =>
   grid(RINGS + 1, ROUND, (i, j) => {
@@ -143,8 +150,10 @@ const ball = (RINGS, ROUND) =>
       Math.sin(a),
       Math.cos(a) * Math.cos(b),
     ];
+
     return [...n, ...n, upper ? 1 : 0];
   });
+
 // An outline of [radius, height] turned around the y axis. folds are pleats that grow towards the first point.
 function turned(outline, ROUND, folds = 0) {
   const round = folds ? folds * (ROUND <= 20 ? 4 : 6) : ROUND;
@@ -154,6 +163,7 @@ function turned(outline, ROUND, folds = 0) {
       (folds
         ? 0.06 * Math.cos(b * folds) * (1 - i / (outline.length - 1))
         : 0));
+
   return grid(outline.length - 1, round, (i, j) => {
     if (outline[i][0] === 0)
       return [0, outline[i][1], 0, 0, i === 0 ? -1 : 1, 0, 0];
@@ -169,6 +179,7 @@ function turned(outline, ROUND, folds = 0) {
       ? (radius(i, b + 0.01) - radius(i, b - 0.01)) / 0.02 / (r || 1)
       : 0;
     const [s, c] = [Math.sin(b), Math.cos(b)];
+
     return [
       r * s,
       outline[i][1],
@@ -180,11 +191,13 @@ function turned(outline, ROUND, folds = 0) {
     ];
   });
 }
+
 const ring = (thick, rings, round) =>
   grid(rings, round, (i, j) => {
     const a = (i / rings) * 2 * Math.PI,
       b = -(j / round) * 2 * Math.PI,
       n = [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)];
+
     return [
       Math.cos(a) + n[0] * thick,
       Math.sin(a) + n[1] * thick,
@@ -193,11 +206,13 @@ const ring = (thick, rings, round) =>
       0,
     ];
   });
+
 // detail is how many faces they have, of all that are ever needed, from 0 to 1.
 function make_meshes(detail) {
   const [r10, r14, r28, r40] = [10, 14, 28, 40].map(
     (count) => 2 * Math.round((count * detail) / 2),
   );
+
   return {
     ball: ball(r14, r28),
     bead: ball(
@@ -298,10 +313,12 @@ function make_meshes(detail) {
     disc: grid(1, 32, (i, j) => {
       const a = (j / 32) * 2 * Math.PI,
         r = i;
+
       return [Math.cos(a) * r, Math.sin(a) * r, 0, 0, 0, 1, 0];
     }),
   };
 }
+
 // The fewest faces that still look round, for figures of up to so many pixels a unit. Too many cost weak devices most of their time.
 const DETAILS = [
   [1.1, 0.55],
@@ -310,10 +327,13 @@ const DETAILS = [
 ].map(([most, detail]) => ({ most, detail, meshes: make_meshes(detail) }));
 // Shapes of one player only, as their head. make(grid, detail) works one out when it is first drawn. Returns the name to draw it by.
 const own_shapes = new Map();
+
 export function own_mesh(name, make) {
   if (!own_shapes.has(name)) own_shapes.set(name, make);
+
   return name;
 }
+
 const UNIFORMS = [
   "view",
   "turn",
@@ -348,11 +368,14 @@ const SHAPE = [
   ["kind", 4],
 ];
 const FLOATS = SHAPE.reduce((sum, [, count]) => sum + count, 0);
+
 export const FACES = 40; // face pictures to keep, also on the graphics card: a screen full of players, some of them blinking
 
 const rgb = new Map();
+
 const channels = (color) => {
   let out = rgb.get(color);
+
   if (!out) {
     out = new Float32Array([
       parseInt(color.slice(1, 3), 16) / 255,
@@ -361,6 +384,7 @@ const channels = (color) => {
     ]);
     rgb.set(color, out);
   }
+
   return out;
 };
 
@@ -387,14 +411,17 @@ const DEF_SIZE = [1, 1, 0],
 
 const create_vao = () =>
   is_gl2 ? gl.createVertexArray() : vao_ext.createVertexArrayOES();
+
 const bind_vao = (v) => {
   if (is_gl2) gl.bindVertexArray(v);
   else vao_ext.bindVertexArrayOES(v);
 };
+
 const set_divisor = (i, d) => {
   if (is_gl2) gl.vertexAttribDivisor(i, d);
   else many.vertexAttribDivisorANGLE(i, d);
 };
+
 const draw_instanced = (count, n) => {
   if (is_gl2)
     gl.drawElementsInstanced(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0, n);
@@ -410,12 +437,14 @@ const draw_instanced = (count, n) => {
 
 function start() {
   const canvas = document.createElement("canvas");
+
   canvas.width = canvas.height = 16;
   const opts = {
     antialias: edges,
     premultipliedAlpha: true,
     powerPreference: "high-performance",
   };
+
   gl = canvas.getContext("webgl2", opts);
   is_gl2 = Boolean(gl);
   if (!gl) gl = canvas.getContext("webgl", opts);
@@ -424,9 +453,11 @@ function start() {
       "The players are drawn with WebGL, which this browser has turned off.",
     );
   const own = gl;
+
   canvas.addEventListener("webglcontextlost", () => {
     if (gl === own) gl = null;
   }); // the next figure starts anew
+
   if (is_gl2) {
     many = null;
     vao_ext = null;
@@ -437,12 +468,15 @@ function start() {
     vao_ext = gl.getExtension("OES_vertex_array_object");
     has_vao = Boolean(vao_ext);
   }
+
   const program = gl.createProgram();
+
   for (const [kind, text] of [
     [gl.VERTEX_SHADER, make_vertex(is_gl2)],
     [gl.FRAGMENT_SHADER, make_fragment(is_gl2)],
   ]) {
     const shader = gl.createShader(kind);
+
     gl.shaderSource(shader, text);
     gl.compileShader(shader);
     gl.attachShader(program, shader);
@@ -452,6 +486,7 @@ function start() {
     )
       throw new Error(gl.getShaderInfoLog(shader));
   }
+
   if (!is_gl2)
     [...POINT, ...SHAPE].forEach(([name], i) =>
       gl.bindAttribLocation(program, i, name),
@@ -461,12 +496,14 @@ function start() {
   u = Object.fromEntries(
     UNIFORMS.map((name) => [name, gl.getUniformLocation(program, name)]),
   );
+
   if (!has_vao) {
     [...POINT, ...SHAPE].forEach((_, i) => {
       gl.enableVertexAttribArray(i);
       set_divisor(i, i < POINT.length ? 0 : 1);
     });
   }
+
   buffers = DETAILS.map(({ meshes }) =>
     Object.fromEntries(
       Object.entries(meshes).map(([name, mesh]) => [name, upload(mesh)]),
@@ -483,25 +520,32 @@ function upload({ vertices, order }) {
     faces = gl.createBuffer(),
     inst = gl.createBuffer();
   const vao = has_vao ? create_vao() : null;
+
   if (vao) bind_vao(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, points);
   gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+
   if (vao) {
     lay_out(POINT, 0);
+
     for (let i = 0; i < POINT.length; i++) {
       gl.enableVertexAttribArray(i);
       set_divisor(i, 0);
     }
+
     gl.bindBuffer(gl.ARRAY_BUFFER, inst);
     lay_out(SHAPE, POINT.length);
+
     for (let i = POINT.length; i < POINT.length + SHAPE.length; i++) {
       gl.enableVertexAttribArray(i);
       set_divisor(i, 1);
     }
   }
+
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, faces);
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, order, gl.STATIC_DRAW);
   if (vao) bind_vao(null);
+
   return { points, faces, inst, instCap: 0, vao, count: order.length };
 }
 
@@ -516,6 +560,7 @@ export function draw_faster() {
 function lay_out(parts, first) {
   const stride = 4 * parts.reduce((sum, [, count]) => sum + count, 0);
   let at = 0;
+
   parts.forEach(([, count], i) => {
     gl.vertexAttribPointer(first + i, count, gl.FLOAT, false, stride, at);
     at += 4 * count;
@@ -525,8 +570,10 @@ function lay_out(parts, first) {
 function clear_buckets(map) {
   for (const list of map.values()) list.length = 0;
 }
+
 function push_bucket(map, key, value) {
   let list = map.get(key);
+
   if (!list) map.set(key, (list = []));
   list.push(value);
 }
@@ -534,12 +581,15 @@ function push_bucket(map, key, value) {
 function draw_all(buckets, meshes) {
   for (const [mesh_name, group] of buckets) {
     const count = group.length;
+
     if (!count) continue;
     const entry = meshes[mesh_name];
     const need = count * FLOATS;
+
     if (data.length < need)
       data = new Float32Array(Math.max(need, data.length * 2));
     let at = 0;
+
     for (let i = 0; i < count; i++) {
       const {
         at: place,
@@ -554,12 +604,15 @@ function draw_all(buckets, meshes) {
         strings = 0,
         head = 0,
       } = group[i];
+
       for (let a = 0; a < 3; a++) {
         const ax = axes[a];
+
         data[at++] = ax[0];
         data[at++] = ax[1];
         data[at++] = ax[2];
       }
+
       data[at++] = place[0];
       data[at++] = place[1];
       data[at++] = place[2];
@@ -567,6 +620,7 @@ function draw_all(buckets, meshes) {
       data[at++] = size[1];
       data[at++] = size[2];
       const pc = channels(color);
+
       data[at++] = pc[0];
       data[at++] = pc[1];
       data[at++] = pc[2];
@@ -574,6 +628,7 @@ function draw_all(buckets, meshes) {
       data[at++] = stripe[1];
       data[at++] = stripe[2];
       const sc = channels(stripe_color);
+
       data[at++] = sc[0];
       data[at++] = sc[1];
       data[at++] = sc[2];
@@ -586,12 +641,16 @@ function draw_all(buckets, meshes) {
       data[at++] = strings;
       data[at++] = head;
     }
+
     gl.bindBuffer(gl.ARRAY_BUFFER, entry.inst);
+
     if (at > entry.instCap) {
       entry.instCap = Math.max(at, entry.instCap * 2, FLOATS * 8);
       gl.bufferData(gl.ARRAY_BUFFER, entry.instCap * 4, gl.DYNAMIC_DRAW);
     }
+
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, data.subarray(0, at));
+
     if (entry.vao) {
       bind_vao(entry.vao);
       draw_instanced(entry.count, count);
@@ -603,6 +662,7 @@ function draw_all(buckets, meshes) {
       draw_instanced(entry.count, count);
     }
   }
+
   if (has_vao) bind_vao(null);
 }
 
@@ -610,6 +670,7 @@ function draw_all(buckets, meshes) {
 const REACH = { ball: 1.01, bead: 1.01, disc: 1.01 },
   HEAD_REACH = 26,
   USUAL_REACH = 1.5;
+
 // The part of the picture that shapes fill, in pixels from the feet: [left, top, right, bottom]. The rest are as for draw_figure.
 export function bounds_of(shapes, { yaw, pitch, scale, stretch }) {
   const [c, s, sin, cos] = [
@@ -621,6 +682,7 @@ export function bounds_of(shapes, { yaw, pitch, scale, stretch }) {
   const across = (v) => (v[0] * c + v[2] * s) * scale * stretch,
     down = (v) => ((v[2] * c - v[0] * s) * sin - v[1] * cos) * scale;
   let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+
   for (const {
     mesh,
     at,
@@ -636,11 +698,13 @@ export function bounds_of(shapes, { yaw, pitch, scale, stretch }) {
       py = down(at),
       ex = across(y) * long,
       ey = down(y) * long; // a limb goes on to its other end
+
     left = Math.min(left, px + Math.min(0, ex) - wide);
     right = Math.max(right, px + Math.max(0, ex) + wide);
     top = Math.min(top, py + Math.min(0, ey) - high);
     bottom = Math.max(bottom, py + Math.max(0, ey) + high);
   }
+
   return [left, top, right, bottom];
 }
 
@@ -649,10 +713,13 @@ export function bounds_of(shapes, { yaw, pitch, scale, stretch }) {
 const GROW = 64,
   PATIENCE = 60;
 let small = 0; // pictures in a row that needed less than half of it
+
 function fit(canvas, w, h) {
   const [wide, high] = [w, h].map((v) => Math.ceil(v / GROW) * GROW);
+
   small = 2 * wide * high < canvas.width * canvas.height ? small + 1 : 0;
   const grow = canvas.width < w || canvas.height < h;
+
   if (!grow && small <= PATIENCE) return;
   canvas.width = grow ? Math.max(canvas.width, wide) : wide;
   canvas.height = grow ? Math.max(canvas.height, high) : high;
@@ -666,22 +733,26 @@ export function render(figures) {
   const { canvas } = gl;
   let w = 0,
     h = 0;
+
   for (let i = 0; i < figures.length; i++) {
     w += figures[i].w;
     if (figures[i].h > h) h = figures[i].h;
   }
+
   fit(canvas, w, h);
   // All of the canvas, as what an earlier picture left beside a figure would show at its edge.
   gl.clearColor(0, 0, 0, 0);
   gl.disable(gl.BLEND);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   let x = 0;
+
   for (const figure of figures) {
     figure.x = x;
     gl.viewport(x, h - figure.h, figure.w, figure.h);
     draw_figure(figure);
     x += figure.w;
   }
+
   return { canvas, y: canvas.height - h, w, h };
 }
 
@@ -709,6 +780,7 @@ function draw_figure({
     s = Math.sin(yaw);
   const sin_p = Math.sin(pitch),
     cos_p = Math.cos(pitch);
+
   gl.uniform2f(u.turn, c, s);
   gl.uniform4f(
     u.view,
@@ -720,20 +792,24 @@ function draw_figure({
   gl.uniform2f(u.shift, (2 * foot_x) / w - 1, 1 - (2 * foot_y) / h);
   gl.uniform3f(u.eye, 0, sin_p, cos_p);
   const gc = channels(ground);
+
   ground_buf[0] = gc[0] * gc[0];
   ground_buf[1] = gc[1] * gc[1];
   ground_buf[2] = gc[2] * gc[2];
   gl.uniform3fv(u.ground, ground_buf);
   gl.uniform3f(u.sun_light, light.sun[0], light.sun[1], light.sun[2]);
   gl.uniform3f(u.sky_light, light.sky[0], light.sky[1], light.sky[2]);
+
   for (let i = 0; i < BALLS; i++) {
     const [[x, y, z], r] = balls[i],
       off = i * 4;
+
     ball_buf[off] = x * c + z * s;
     ball_buf[off + 1] = y;
     ball_buf[off + 2] = z * c - x * s;
     ball_buf[off + 3] = r;
   }
+
   gl.uniform4fv(u.ball, ball_buf);
   gl.uniform3fv(u.dat, dat);
   gl.uniform3fv(u.dx, dx);
@@ -744,6 +820,7 @@ function draw_figure({
     FACES,
     () => {
       const texture = gl.createTexture();
+
       gl.bindTexture(gl.TEXTURE_2D, texture);
       last_tex = texture;
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
@@ -757,6 +834,7 @@ function draw_figure({
       );
       for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
         gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
+
       return texture;
     },
     (old) => {
@@ -764,16 +842,21 @@ function draw_figure({
       gl.deleteTexture(old);
     },
   );
+
   if (tex !== last_tex) {
     gl.bindTexture(gl.TEXTURE_2D, tex);
     last_tex = tex;
   }
+
   const level = DETAILS.findIndex(({ most }) => scale <= most),
     meshes = buffers[level];
+
   for (let i = 0; i < shapes.length; i++) {
     const name = shapes[i].mesh;
+
     meshes[name] ??= upload(own_shapes.get(name)(grid, DETAILS[level].detail));
   }
+
   clear_buckets(cull_buckets);
   clear_buckets(twosided_buckets);
   clear_buckets(trans_buckets);
@@ -781,8 +864,10 @@ function draw_figure({
   let has_cull = false,
     has_twosided = false,
     has_trans = false;
+
   for (let i = 0; i < shapes.length; i++) {
     const shape = shapes[i];
+
     if (shape.strings) {
       push_bucket(trans_buckets, shape.mesh, shape);
       has_trans = true;
@@ -794,12 +879,15 @@ function draw_figure({
       has_twosided = true;
     }
   }
+
   if (has_cull) {
     gl.enable(gl.CULL_FACE);
     draw_all(cull_buckets, meshes);
     gl.disable(gl.CULL_FACE);
   }
+
   if (has_twosided) draw_all(twosided_buckets, meshes);
+
   if (has_trans) {
     gl.enable(gl.BLEND);
     draw_all(trans_buckets, meshes);

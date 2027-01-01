@@ -39,15 +39,18 @@ export function begin_quick_match(main, { picks }) {
   music(main, "title_end");
   main.gotoAndStop("tournament_init");
 }
+
 // The court comes first, and the title music plays on until it is chosen.
 export const begin_tournament = (main) => main.gotoAndStop("court");
 export const begin_grand_slam = (main, { career }) =>
   career.season ? main.gotoAndStop("resume") : begin_season(main);
+
 export function begin_season(main) {
   main.cup = new_cup();
   music(main, "title_end");
   main.gotoAndStop("tournament_init");
 }
+
 export function continue_season(main, { career }) {
   main.cup = career.season;
   music(main, "title_end");
@@ -57,12 +60,14 @@ export function continue_season(main, { career }) {
 export function choose_court(main, app, court) {
   music(main, main.quick ? "start_end" : "title_end");
   pick(app, { court: court.surface });
+
   if (main.quick) {
     const {
         picks: [you, them],
         sky,
       } = main.quick,
       weather = draw_weather(app.random, sky);
+
     pick(app, { you: you.name, them: them.name, sky });
     set_fixture(main, app, {
       players: turn_up(main.quick.picks, court, app),
@@ -82,6 +87,7 @@ export function back_to_opponent(main) {
   main.quick.picks.pop();
   main.gotoAndStop("tournament_init");
 }
+
 export function leave_players(main) {
   if (main.quick || is_season(main.cup)) return main.gotoAndStop("title");
   music(main, "title"); // the court step has no music of its own
@@ -118,6 +124,7 @@ export function next_match(main, app) {
     court,
     app,
   );
+
   set_fixture(main, app, {
     players,
     court,
@@ -125,6 +132,7 @@ export function next_match(main, app) {
     place,
     city,
   });
+
   return players;
 }
 
@@ -166,6 +174,7 @@ function report(main, app, result) {
   const words = match_words(match);
   let news = [],
     others = [];
+
   if (cup) {
     const after = after_match(
         cup,
@@ -173,6 +182,7 @@ function report(main, app, result) {
         app.random,
       ),
       { titles } = after.cup;
+
     others = after.others;
     if (!won) words.quip = `${after.champion} went on to win the title.`;
     else if (is_season(cup))
@@ -198,6 +208,7 @@ function report(main, app, result) {
     remember(career, match);
     app.on_career();
   }
+
   main.report = {
     ...result,
     ...words,
@@ -218,6 +229,7 @@ export function play(main, app) {
 
 export function after_report(main, app) {
   const { quick, cup, fixture } = main;
+
   if (quick) {
     set_fixture(main, app, {
       ...fixture,

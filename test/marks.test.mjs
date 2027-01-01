@@ -21,9 +21,11 @@ const painted = (marks) => {
     { get: (_, name) => () => name in drawn && drawn[name]++, set: () => true },
   );
   const before = globalThis.document;
+
   globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
   marks.paint(ctx, [1, 0, 0, 1, 0, 0]);
   globalThis.document = before;
+
   return drawn;
 };
 
@@ -31,19 +33,25 @@ test("clay keeps ball marks and slides, grass wears, and hard keeps nothing", ()
   const left = (court, { bounces, runs }) => {
     const t = match(),
       marks = create_marks(t, court);
+
     if (bounces) marks.bounced();
+
     for (let i = 0; i < 10; i++) {
       if (runs && i < 8) t.mcPlayer0.vx += 5; // and stops
       marks.moved();
     }
+
     const { ellipse, lineTo } = painted(marks);
+
     return [ellipse > 0, lineTo > 0];
   };
+
   const both = (court) => [
     left(court, { bounces: true }),
     left(court, { runs: true }),
   ];
   const nothing = [false, false];
+
   assert.deepEqual(both(COURTS.hard), [nothing, nothing]);
   assert.deepEqual(both(COURTS.clay), [
     [true, false],
@@ -54,7 +62,9 @@ test("clay keeps ball marks and slides, grass wears, and hard keeps nothing", ()
 
 test("marks do not pile up while nothing is drawn", () => {
   const marks = create_marks(match(), COURTS.clay);
+
   for (let i = 0; i < 5000; i++) marks.bounced();
   const { ellipse } = painted(marks);
+
   assert.ok(ellipse > 0 && ellipse <= 1200, `${ellipse}`);
 });

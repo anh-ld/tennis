@@ -152,11 +152,13 @@ const CHALLENGES = [
     done: (m) => m.won && m.their_form === FORMS.fire.name,
   },
 ];
+
 export function challenge_of(day) {
   const number = [...day].reduce(
     (sum, c) => (sum * 31 + c.charCodeAt(0)) % 100003,
     7,
   );
+
   return CHALLENGES[number % CHALLENGES.length];
 }
 
@@ -166,16 +168,19 @@ const count = (value) => (Number.isInteger(value) && value >= 0 ? value : 0);
 export function load_career(storage) {
   const saved = read(storage, KEY);
   const career = new_career();
+
   if (!saved || typeof saved !== "object") return career;
   for (const [key, usual] of Object.entries(career))
     if (typeof usual === "number") career[key] = count(saved[key]);
   career.titles = career.titles.map((_, i) => count(saved.titles?.[i]));
   if (typeof saved.last_challenge === "string")
     career.last_challenge = saved.last_challenge;
+
   for (const [name, rival] of Object.entries(saved.rivals ?? {})) {
     career.rivals[name] = { won: count(rival?.won), lost: count(rival?.lost) };
     if (is_memory(rival?.memory)) career.rivals[name].memory = rival.memory;
   }
+
   if (
     available_outfits().some(
       ({ id, open }) => id === saved.outfit && open(career),
@@ -183,8 +188,10 @@ export function load_career(storage) {
   )
     career.outfit = saved.outfit;
   career.season = check_season(saved.season);
+
   return career;
 }
+
 export const save_career = (storage, career) => write(storage, KEY, career);
 
 export const rivalry = (career, name) =>
@@ -193,6 +200,7 @@ export const rivalry = (career, name) =>
 // What a rival takes home from a match: the result, and your habits.
 export function remember(career, { won, opponent, memory }) {
   const rival = (career.rivals[opponent] ??= { won: 0, lost: 0 });
+
   rival[won ? "won" : "lost"]++;
   if (memory) rival.memory = memory;
 }
@@ -200,7 +208,9 @@ export function remember(career, { won, opponent, memory }) {
 // Runs a change and returns the names of the outfits it opened.
 function opening(career, change) {
   const shut = OUTFITS.filter(({ open }) => !open(career));
+
   change();
+
   return shut
     .filter(({ open }) => open(career))
     .map(({ name }) => `New outfit: ${name}`);
@@ -212,11 +222,13 @@ export function record_match(career, match, day) {
     records = [];
   const opened = opening(career, () => {
     const { won, longest, you } = match;
+
     career.played++;
     career.won += won ? 1 : 0;
     career.streak = won ? career.streak + 1 : 0;
     career.best_streak = Math.max(career.best_streak, career.streak);
     remember(career, match);
+
     for (const [key, value, text] of [
       ["longest", longest, `Longest rally: ${longest} shots`],
       ["fastest", you.fastest, `Fastest serve: ${you.fastest} km/h`],
@@ -226,12 +238,14 @@ export function record_match(career, match, day) {
       if (career.played > 1) records.push(`Record! ${text}`);
       career[key] = value;
     }
+
     if (career.last_challenge !== day && challenge_of(day).done(match)) {
       career.last_challenge = day;
       career.challenges++;
       news.push("Challenge of the day done!");
     }
   });
+
   return [...news, ...opened, ...records];
 }
 
@@ -249,7 +263,9 @@ export function dressed(player, career) {
   const outfits = available_outfits();
   const { id, outfit, racket, shorts } =
     outfits.find((one) => one.id === career.outfit) ?? outfits[0];
+
   if (id === "own") return player;
+
   return {
     ...player,
     outfit,

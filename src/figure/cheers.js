@@ -33,6 +33,7 @@ const COCKED = {
   r: [23, -43, 13],
   twist: -0.4,
 };
+
 export const CHEERS = {
   // Three pulls of the fist, the last one held.
   fist: {
@@ -230,13 +231,17 @@ export function cheer({ keys, leap, wave = Infinity }, frame, time) {
     k = part * part * (3 - 2 * part),
     breath = 0.8 * Math.sin(time / 13);
   const pose = blend({ ...PROUD, ...a }, { ...PROUD, ...b }, k);
+
   pose.spin = between(a.spin ?? 0, b.spin ?? 0, k);
   let up = 0;
+
   if (leap) {
     const [start, end, high] = leap,
       way = clamp((frame - start) / (end - start), 0, 1);
+
     up = 4 * high * way * (1 - way);
   }
+
   for (const joint of ["hip", "chest", "fr", "fl", "r", "l"])
     pose[joint] = plus(pose[joint], [
       0,
@@ -244,5 +249,6 @@ export function cheer({ keys, leap, wave = Infinity }, frame, time) {
     ]);
   if (frame > wave)
     pose.l = plus(pose.l, [6 * Math.sin((frame - wave) / 5), 0]);
+
   return pose;
 }

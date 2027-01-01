@@ -9,9 +9,11 @@ export function create_demo(game, settings) {
     step,
     end = () => {},
     vietnam = false;
+
   function begin() {
     end();
     const scene = movie ? next_scene() : this_scene(); // back from another screen, the court stays the same
+
     ({ movie, step, end } = bot_match(game, scene, {
       random: Math.random,
       slowness: 12,
@@ -22,6 +24,7 @@ export function create_demo(game, settings) {
     }));
     if (vietnam) movie.root.all_for_vietnam();
   }
+
   return {
     end: () => end(),
     all_for_vietnam() {

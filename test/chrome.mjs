@@ -7,6 +7,7 @@ const CHROME = [
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   "/usr/bin/google-chrome",
 ].find((path) => existsSync(path));
+
 export const ROOT = join(import.meta.dir, "..");
 export const options = {
   skip: !CHROME && "Chrome is not installed",
@@ -14,6 +15,7 @@ export const options = {
 };
 
 let built = null;
+
 // Builds the game once for all tests, and gives the folder it is in.
 export const build = () =>
   (built ??= Bun.spawn(["bun", "run", "build"], {
@@ -22,6 +24,7 @@ export const build = () =>
     stderr: "ignore",
   }).exited.then((code) => {
     if (code) throw new Error(`the build failed with ${code}`);
+
     return join(ROOT, "dist");
   }));
 
@@ -35,11 +38,13 @@ export async function with_chrome({ root, answer, args, open }, use) {
     async fetch(request) {
       const { pathname } = new URL(request.url);
       const own = await answer?.(request, pathname);
+
       if (own) return own;
       if (pathname === "/favicon.ico") return new Response();
       const file = Bun.file(
         join(root, pathname === "/" ? "index.html" : pathname),
       );
+
       return (await file.exists())
         ? new Response(file)
         : new Response("Not found", { status: 404 });
@@ -58,6 +63,7 @@ export async function with_chrome({ root, answer, args, open }, use) {
     ],
     { stdout: "ignore", stderr: "ignore" },
   );
+
   try {
     return await use({ url: server.url.href, profile });
   } finally {

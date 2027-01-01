@@ -16,6 +16,7 @@ export async function initPlayFun(bus, env = globalThis) {
     ?.getAttribute?.("content")
     ?.trim();
   const gameId = env.__PLAYFUN_GAME_ID__;
+
   if (!metaKey || !gameId || metaKey.startsWith("<")) return null;
 
   const SDKClass =
@@ -24,12 +25,15 @@ export async function initPlayFun(bus, env = globalThis) {
       : typeof env.OpenGameSDK === "function"
         ? env.OpenGameSDK
         : null;
+
   if (!SDKClass) return null;
 
   const sdk = new SDKClass({ gameId, ui: { usePointsWidget: true } });
+
   await sdk.init();
 
   const add = (points) => sdk.addPoints?.(points);
+
   const save = () => {
     sdk.savePoints?.();
   };

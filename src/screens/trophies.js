@@ -54,6 +54,7 @@ function trophies_page(
   heading(ctx, "TROPHIES", 300, 68, 40);
   EVENTS.forEach(({ name }, i) => {
     const x = 105 + i * 130;
+
     trophy(
       ctx,
       x,
@@ -78,6 +79,7 @@ function trophies_page(
     ["Tournaments", career.cups],
     ["Grand Slams", career.slams],
   ];
+
   rows.forEach(([text, value], i) => {
     write(ctx, text, 57, 215 + i * 20, { size: 12 });
     cell(ctx, 200, 202 + i * 20, 104, 18);
@@ -94,9 +96,11 @@ function trophies_page(
   const rivals = Object.entries(career.rivals)
     .sort(([, a], [, b]) => b.won + b.lost - a.won - a.lost)
     .slice(0, 6);
+
   for (let i = 0; i < 6; i++) {
     const y = 217 + i * 21;
     const [name = "", { won = "", lost = "" } = {}] = rivals[i] ?? [];
+
     for (const [x, w] of [
       [335, 124],
       [463, 41],
@@ -107,6 +111,7 @@ function trophies_page(
     dots(ctx, won, 484, y + 14, { size: 15, align: "center" });
     dots(ctx, lost, 527, y + 14, { size: 15, align: "center", color: ORANGE });
   }
+
   board(ctx, 45, 362, 510, 34);
   write(ctx, "TODAY", 57, 383, { size: 12 });
   cell(ctx, 105, 368, 440, 22);
@@ -118,14 +123,17 @@ function trophies_page(
   const step = outfit_step(outfits.length),
     cardW = step - 7,
     centerX = Math.floor(cardW / 2);
+
   outfits.forEach(({ id, name, outfit = "#ffffff", open }, i) => {
     const x = OUTFIT_X + i * step;
     const ready = open(career),
       worn = career.outfit === id;
+
     ctx.fillStyle = "#000000";
     ctx.beginPath();
     ctx.roundRect(x, 406, cardW, 58, 6);
     ctx.fill();
+
     if (worn || over === i) {
       Object.assign(ctx, {
         strokeStyle: worn ? YELLOW : "#ffffff",
@@ -133,6 +141,7 @@ function trophies_page(
       });
       ctx.stroke();
     }
+
     shirt(ctx, x + centerX, 428, outfit, ready);
     write(ctx, name, x + centerX, 458, {
       size: outfits.length > 7 ? 9.5 : 11,
@@ -149,6 +158,7 @@ function trophies_page(
         ? one.need
         : `${one.name}: yours`
       : `${one.name}: ${one.need}`;
+
   write(ctx, text, 300, 484, { size: 13.5, align: "center", color: AMBER });
 }
 
@@ -161,12 +171,14 @@ export const trophies = {
         day = app.date();
       const outfits = available_outfits(),
         step = outfit_step(outfits.length);
+
       t.stop();
       const time = ticks(t.mcPage);
       const under = () =>
         movie.hovered === t.mcOutfits
           ? clamp(Math.floor(t.mcOutfits._xmouse / step), 0, outfits.length - 1)
           : -1;
+
       t.mcPage.paint = (ctx, world) =>
         trophies_page(ctx, world, {
           career,
@@ -179,13 +191,16 @@ export const trophies = {
       t.mcOutfits.cells = outfits.map((_, i) => [i * step, 0, step - 7, 58]);
       t.mcOutfits.at = () =>
         outfits.findIndex(({ id }) => id === career.outfit);
+
       t.mcOutfits.onPress = () => {
         const { id, open } = outfits[under()];
+
         if (!open(career)) return;
         career.outfit = id;
         app.on_career();
         app.on_sound(BOUNCE, {});
       };
+
       t.after_space = () => t._parent.gotoAndStop("title");
     },
   },

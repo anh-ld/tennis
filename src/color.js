@@ -9,12 +9,16 @@ const hex = (list) =>
         .padStart(2, "0"),
     )
     .join("")}`;
+
 export const shaded = (color, by) => hex(parts(color).map((c, i) => c * by[i]));
 
 // A color times k. Each is worked out once, as the same few are asked for in every picture.
 const known = new Map();
+
 export function dim(color, k) {
   const key = `${color} ${k}`;
+
   if (!known.has(key)) known.set(key, shaded(color, [k, k, k]));
+
   return known.get(key);
 }

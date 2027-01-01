@@ -16,6 +16,7 @@ export function load_picks(storage) {
     court: SURFACES,
     sky: Object.keys(WEATHER),
   };
+
   return Object.fromEntries(
     Object.entries(known).map(([key, values]) => [
       key,
@@ -23,4 +24,5 @@ export function load_picks(storage) {
     ]),
   );
 }
+
 export const save_picks = (storage, picks) => write(storage, KEY, picks);

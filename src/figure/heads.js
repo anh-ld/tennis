@@ -66,11 +66,14 @@ const HAIR = {
 
 const step = (from, to, v) => {
   const t = clamp((v - from) / (to - from), 0, 1);
+
   return t * t * (3 - 2 * t);
 };
+
 // A smooth line through points of [at, value], in order.
 function through(points, at) {
   let i = 0;
+
   while (i < points.length - 2 && at > points[i + 1][0]) i++;
   const [p0, p1, p2, p3] = [
     points[Math.max(0, i - 1)],
@@ -84,6 +87,7 @@ function through(points, at) {
     ((p2[1] - p0[1]) / (p2[0] - p0[0])) * wide,
     ((p3[1] - p1[1]) / (p3[0] - p1[0])) * wide,
   ];
+
   return (
     (2 * t ** 3 - 3 * t ** 2 + 1) * p1[1] +
     (t ** 3 - 2 * t ** 2 + t) * m1 +
@@ -91,11 +95,13 @@ function through(points, at) {
     (t ** 3 - t ** 2) * m2
   );
 }
+
 const hill = (x, y, at_x, at_y, wide, high) =>
   Math.exp(-(((x - at_x) / wide) ** 2) - ((y - at_y) / high) ** 2);
 
 const CROWN = 13.6,
   CHIN = 14.4; // from the middle of the head to its top and to its bottom
+
 // The bare skull at height a (-90 to 90 degrees) and b around it, 0 ahead.
 function bone({ temple, cheek, jaw, chin }, a, b) {
   const s = Math.sin(a),
@@ -129,6 +135,7 @@ function bone({ temple, cheek, jaw, chin }, a, b) {
           y,
         )
       : 12.6 * (1 - 0.3 * low);
+
   // The jaw rises towards the ears.
   return [
     wide * Math.sin(b),
@@ -136,11 +143,14 @@ function bone({ temple, cheek, jaw, chin }, a, b) {
     deep * round * ahead,
   ];
 }
+
 const EYES = -1.2,
   MOUTH = -9.4; // how high they are, as painted in src/figure/face.js
+
 function flesh(face, a, b) {
   const [x, y, z] = bone(face, a, b),
     front = step(0, 0.55, Math.cos(b));
+
   if (!front) return [x, y, z];
   const {
       gap,
@@ -157,6 +167,7 @@ function flesh(face, a, b) {
   let out =
     0.4 * ridge * hill(side, y, 4.2, EYES + 3, 3.6, 1.6) -
     0.7 * hill(side, y, gap * 0.9, EYES + 0.2, 2.9, 2.2);
+
   out +=
     0.6 * bones * hill(side, y, 6.8, -5, 3.2, 2.4) -
     0.35 * hollow * hill(side, y, 7.6, -9, 2.6, 2.6);
@@ -167,6 +178,7 @@ function flesh(face, a, b) {
   // The nose: a low bridge, a round tip and its two sides.
   const tip = -5 * nose_long,
     down = clamp((EYES + 1.4 - y) / (EYES + 1.4 - tip), 0, 1);
+
   out +=
     1.15 *
     nose_out *
@@ -176,6 +188,7 @@ function flesh(face, a, b) {
   out +=
     1.5 * nose_out * hill(x, y, 0, tip, 1.6 * nose_w, 1.7) +
     0.8 * nose_out * hill(side, y, 1.7 * nose_w, tip - 0.25, 1, 1);
+
   return [x, y, z + out * front];
 }
 
@@ -224,6 +237,7 @@ function hair_at(face, hair, a, b) {
     side +
     (top - side) * up +
     lift * up * ahead * (1 - (0.35 * Math.abs(x)) / 12);
+
   // A few broad locks, which run back from the forehead and down the sides.
   thick +=
     comb * up * Math.sin(x * 1.25 + Math.sin(z * 0.3) * 1.2) +
@@ -244,6 +258,7 @@ function hair_at(face, hair, a, b) {
         );
   const far = Math.hypot(x, y + 1, z) || 1,
     k = 1 + thick / far;
+
   return [x * k + sweep * up * ahead, (y + 1) * k - 1, z * k];
 }
 
@@ -252,9 +267,11 @@ function solid(grid, at, rings, round, dense) {
   const points = Array.from({ length: rings + 1 }, (_, i) =>
     Array.from({ length: round }, (_, j) => {
       const t = (j / round) * 2 * Math.PI - Math.PI;
+
       return at((i / rings - 0.5) * Math.PI * 0.998, t - dense * Math.sin(t));
     }),
   );
+
   return grid(rings, round, (i, j) => {
     const row = points[i],
       [right, left] = [row[(j + 1) % round], row[(j + round - 1) % round]];
@@ -262,6 +279,7 @@ function solid(grid, at, rings, round, dense) {
       points[Math.min(rings, i + 1)][j % round],
       points[Math.max(0, i - 1)][j % round],
     ];
+
     return [
       ...row[j % round],
       ...unit(cross(sub(right, left), sub(above, under))),
@@ -269,8 +287,10 @@ function solid(grid, at, rings, round, dense) {
     ];
   });
 }
+
 const seg = (max, detail) =>
   Math.max(8, 2 * Math.round((max / 2) * detail * (0.25 + 0.75 * detail)));
+
 export const head_shape = (face) => (grid, detail) =>
   solid(
     grid,
@@ -279,8 +299,10 @@ export const head_shape = (face) => (grid, detail) =>
     seg(52, detail),
     0.62,
   );
+
 export const hair_shape = (face, hair) => {
   const all = { ...HAIR, ...hair };
+
   return (grid, detail) =>
     solid(
       grid,

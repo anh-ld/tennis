@@ -18,6 +18,7 @@ const KEY = "tennis-settings";
 // Anything missing or odd in the browser's storage falls back to the default. Who has played before the tips came does not need them.
 export function load_settings(storage, played = 0) {
   const saved = read(storage, KEY);
+
   if (saved?.opponent === "classic") saved.opponent = "easy"; // its old name
   if (saved?.opponent === "legend") saved.opponent = "hard"; // its old name
   const fits = (value, usual) =>
@@ -26,6 +27,7 @@ export function load_settings(storage, played = 0) {
       boolean: typeof value === "boolean",
       string: OPPONENTS.includes(value),
     })[typeof usual];
+
   return Object.fromEntries(
     Object.entries({ ...DEFAULTS, tips: !played }).map(([key, usual]) => [
       key,

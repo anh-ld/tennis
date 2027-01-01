@@ -23,6 +23,7 @@ test("settings come back as saved", () => {
     smooth: true,
     tips: false,
   };
+
   save_settings(place, settings);
   assert.deepEqual(load_settings(place), settings);
 });
@@ -38,6 +39,7 @@ test("missing, broken or blocked storage gives the defaults, value by value", ()
   const blocked = () => {
     throw new Error("blocked");
   };
+
   save_settings(blocked, DEFAULTS); // must not throw
   for (const place of [storage(), storage("{"), storage("null"), blocked])
     assert.deepEqual(load_settings(place), DEFAULTS);

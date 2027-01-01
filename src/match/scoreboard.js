@@ -23,6 +23,7 @@ export function create_scoreboard(t, settings) {
     if (t.match_winner !== undefined) return null;
     const order = [t.server, t.receiver],
       of = (list) => order.map((pn) => list[pn]);
+
     return {
       names: of(t.pname),
       games: of(t.gpoint),
@@ -31,12 +32,14 @@ export function create_scoreboard(t, settings) {
   }
 
   const turned = (part) => Math.min(1, (since + part - 1) / FLIP);
+
   return {
     new_point() {
       mcStats._visible = false;
     },
     game() {
       const { you, them, longest } = t.record;
+
       [you, them].forEach(({ aces, faults, winners, fastest }, i) => {
         Object.assign(mcStats, {
           [`name${i}`]: t.pname[i],
@@ -52,6 +55,7 @@ export function create_scoreboard(t, settings) {
     moved() {
       since++;
       const next = read();
+
       if (JSON.stringify(next) === JSON.stringify(now)) return;
       since = now && settings.effects ? 0 : FLIP;
       [old, now] = [now, next];
@@ -68,6 +72,7 @@ export function create_scoreboard(t, settings) {
       if (settings.serve_board) serve_strip(ctx, world, t.record);
       const turn = turned(part);
       const shown = turn < 0.5 ? old : now;
+
       if (shown) score_strip(ctx, world, shown, turn);
     },
   };
@@ -85,19 +90,23 @@ function score_strip(ctx, world, { names, games, points }, turn) {
     GAME = 18,
     GAP = 7;
   const width = left + right + middle + 2 * GAME + 6 * GAP;
+
   board(ctx, 316 - width / 2, 10, width + 8, 24);
   cell(ctx, 320 - width / 2, 14, width, 16);
   ctx.translate(320 - width / 2, 22);
   ctx.scale(1, Math.max(0.05, Math.abs(1 - 2 * turn)));
   let x = GAP;
+
   const text = (it, w) => {
     dots(ctx, it, x, 6, { size: 18, width: w });
     x += w + GAP;
   };
+
   const won = (count) => {
     choice(ctx, count, x, -8, GAME, 16, YELLOW, 18);
     x += GAME + GAP;
   };
+
   text(names[0], left);
   won(games[0]);
   text(points, middle);

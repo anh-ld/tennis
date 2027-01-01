@@ -24,6 +24,7 @@ const WALL = 46,
   STEP = 28,
   RISE = 19,
   SEAT = 28;
+
 export const LINE = 5,
   MARK = 3.4; // how wide the lines are, and half of the mark a ball leaves
 const CALM = { much: 0 };
@@ -36,14 +37,18 @@ function lens({ from, to, zoom }, width, height) {
     right = unit(cross(ahead, [0, 1, 0])),
     up = cross(right, ahead);
   const f = zoom * height;
+
   const seen = (p) => {
     const d = sub(p, from);
+
     return [dot(d, right), dot(d, up), dot(d, ahead)];
   };
+
   const flat = ([x, y, z]) => [
     width / 2 + (x * f) / z,
     height / 2 - (y * f) / z,
   ];
+
   return {
     from,
     right,
@@ -53,26 +58,34 @@ function lens({ from, to, zoom }, width, height) {
     // Where a place is in the picture, and how many pixels a unit is there, or null behind the camera.
     at(p) {
       const v = seen(p);
+
       return v[2] < NEAR ? null : [...flat(v), f / v[2]];
     },
     // Adds a clipped flat polygon subpath without beginning or filling, for batching.
     path(ctx, points) {
       const all = points.map(seen),
         cut = [];
+
       all.forEach((a, i) => {
         const b = all[(i + 1) % all.length];
+
         if (a[2] >= NEAR) cut.push(a);
+
         if (a[2] >= NEAR !== b[2] >= NEAR) {
           const k = (NEAR - a[2]) / (b[2] - a[2]);
+
           cut.push(a.map((v, n) => v + (b[n] - v) * k));
         }
       });
       if (cut.length < 3) return;
+
       for (let i = 0; i < cut.length; i++) {
         const [px, py] = flat(cut[i]);
+
         if (i) ctx.lineTo(px, py);
         else ctx.moveTo(px, py);
       }
+
       ctx.closePath();
     },
     // A flat shape, cut off where it passes the camera.
@@ -104,11 +117,13 @@ export function create_camera({
     ]),
   );
   const sheet = document.createElement("canvas");
+
   [sheet.width, sheet.height] = [
     32 * CELL_W,
     Math.ceil(place_of.size / 32) * CELL_H,
   ];
   const own = sheet.getContext("2d");
+
   own.imageSmoothingQuality = "high";
   for (const [from, [x, y]] of place_of)
     own.drawImage(
@@ -136,6 +151,7 @@ export function create_camera({
     { long: END, place: (a, out, h) => [SIDE + out, h, a] },
   ].map((stand) => {
     const seats = [];
+
     for (let row = 0; row < ROWS; row++)
       for (
         let a = -stand.long - row * STEP;
@@ -149,6 +165,7 @@ export function create_camera({
             WALL + 4 + row * RISE,
           ),
           fan = pick(fans, random);
+
         seats.push({
           p,
           look: place_of.get(large.place_of(fan)),
@@ -156,6 +173,7 @@ export function create_camera({
           beat: random() * 6.3,
         });
       }
+
     // The corners of the room it takes, fans and all.
     const half = stand.long + ROWS * STEP;
     const corners = [-half, half].flatMap((a) =>
@@ -163,12 +181,14 @@ export function create_camera({
         [0, WALL + ROWS * RISE + 40].map((h) => stand.place(a, out, h)),
       ),
     );
+
     return { ...stand, seats, corners };
   });
 
   function paint_signs(ctx, view, { long, place }) {
     const wide = 200,
       count = Math.floor((2 * long) / wide);
+
     for (let i = 0; i < count; i++) {
       const middle = (i - (count - 1) / 2) * wide;
       const [a, b, c] = [
@@ -176,6 +196,7 @@ export function create_camera({
         [middle + 10, 14],
         [middle, 24],
       ].map(([along, h]) => view.at(place(along, 0, h)));
+
       if (!a || !b || !c || a[2] > ctx.canvas.height / 90) continue; // one right beside the camera is only a blur
       ctx.save();
       ctx.setTransform(
@@ -198,6 +219,7 @@ export function create_camera({
 
   function paint_stand(ctx, view, stand, cheer) {
     const { long, place, seats } = stand;
+
     const quad = (color, a1, a2, out1, h1, out2, h2) => {
       ctx.fillStyle = color;
       view.shape(ctx, [
@@ -207,10 +229,12 @@ export function create_camera({
         place(a1, out2, h2),
       ]);
     };
+
     for (let row = ROWS - 1; row >= 0; row--) {
       const wide = long + (row + 1) * STEP,
         out = row * STEP,
         h = WALL + row * RISE;
+
       quad(
         dim(row % 2 ? dark : light, 0.5),
         -wide,
@@ -222,6 +246,7 @@ export function create_camera({
       );
       quad(dim(dark, 0.62), -wide, wide, out + STEP, h, out + STEP, h + RISE);
     }
+
     for (let i = seats.length - 1; i >= 0; i--) {
       const {
         p,
@@ -229,6 +254,7 @@ export function create_camera({
         beat,
       } = seats[i];
       const spot = view.at(p);
+
       if (!spot || spot[0] < -40 || spot[0] > ctx.canvas.width + 40) continue;
       const [x, y, size] = spot,
         k = size * 1.35;
@@ -237,6 +263,7 @@ export function create_camera({
         keen(seats[i], cheer.whom) *
           cheer.much *
           Math.abs(Math.sin(cheer.time * 0.3 + beat));
+
       ctx.drawImage(
         sheet,
         from_x,
@@ -249,6 +276,7 @@ export function create_camera({
         FAN_H * k,
       );
     }
+
     quad(light, -long, long, 0, 0, 0, WALL);
     quad(dim(light, 1.35), -long, long, 0, WALL, 0, WALL + 3);
     quad("#00000040", -long, long, 0, 0, 0, 7);
@@ -288,6 +316,7 @@ export function create_camera({
     flat(-line_w, -SERVE_H, line_w, SERVE_H),
   ];
   const turf = create_turf(paint_turf, [SIDE, END]);
+
   function paint_ground(ctx, view) {
     if (!turf.draw(ctx, view)) {
       ctx.fillStyle = outside;
@@ -295,11 +324,13 @@ export function create_camera({
       ctx.fillStyle = inside;
       view.shape(ctx, ground_in);
     }
+
     // The stand on the left keeps the sun off.
     if (ground_shade) {
       ctx.fillStyle = "#0a103030";
       view.shape(ctx, ground_shade);
     }
+
     ctx.fillStyle = "#ffffff";
     ctx.beginPath();
     for (const poly of court_lines) view.path(ctx, poly);
@@ -314,6 +345,7 @@ export function create_camera({
   function paint_net(ctx, view) {
     const long = COURT_W + 26,
       top = (x) => NET_H - 5 * (1 - Math.abs(x) / long);
+
     ctx.fillStyle = "#0a103038";
     view.shape(ctx, [
       [-long, 0, 0],
@@ -324,13 +356,16 @@ export function create_camera({
     ]);
     ctx.strokeStyle = "#f4f6ff66";
     ctx.beginPath();
+
     const thread = (a, b) => {
       const [p, q] = [view.at(a), view.at(b)];
+
       if (p && q) {
         ctx.moveTo(p[0], p[1]);
         ctx.lineTo(q[0], q[1]);
       }
     };
+
     ctx.lineWidth = 1;
     for (let x = -long; x <= long; x += 6) thread([x, 0, 0], [x, top(x), 0]);
     for (let part = 0; part < 1; part += 1 / 7)
@@ -370,17 +405,22 @@ export function create_camera({
 
   function paint_player(ctx, view, player, sheet, fig, spot, grown) {
     const { swoosh } = player;
+
     if (swoosh) {
       ctx.fillStyle = "#ffffff";
+
       for (let i = 1; i < swoosh.length; i++) {
         ctx.globalAlpha = 0.5 * (i / swoosh.length) ** 1.6;
         const [[a, b], [c, d]] = [swoosh[i - 1], swoosh[i]].map((ends) =>
           ends.map((p) => on_court(player, p)),
         );
+
         view.shape(ctx, [a, b, d, c]);
       }
+
       ctx.globalAlpha = 1;
     }
+
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.drawImage(
@@ -403,9 +443,11 @@ export function create_camera({
   function draw(ctx, where, { ball, players, mark, cheer = CALM, sharp }) {
     const { width, height } = ctx.canvas;
     const view = lens(where, width, height);
+
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     const sky = ctx.createLinearGradient(0, 0, 0, height * 0.6);
+
     for (const [i, color] of (court.night
       ? ["#070b2a", "#27307a"]
       : (climate.sky ?? ["#3d9df2", "#d4efff"])
@@ -415,11 +457,13 @@ export function create_camera({
     ctx.fillRect(0, 0, width, height);
     const depth = ([x, , y]) =>
       Math.hypot(x - where.from[0], y - where.from[2]);
+
     for (const stand of stands.toSorted(
       (a, b) => depth(b.place(0, 0, 0)) - depth(a.place(0, 0, 0)),
     ))
       if (stand_visible(stand, view)) paint_stand(ctx, view, stand, cheer);
     paint_ground(ctx, view);
+
     if (climate.grade) {
       Object.assign(ctx, {
         globalCompositeOperation: "multiply",
@@ -428,17 +472,22 @@ export function create_camera({
       ctx.fillRect(0, 0, width, height);
       ctx.globalCompositeOperation = "source-over";
     }
+
     for (const { x, y } of players) shade(ctx, view, x, y, 17, 0.34);
+
     if (mark) {
       ctx.fillStyle = "#0a1030c8";
       view.shape(ctx, oval(mark.x, mark.y, MARK, MARK));
     }
+
     if (ball.seen) shade(ctx, view, ball.x, ball.y, 5, 0.4);
     const batch = [],
       staged = [];
+
     for (const player of players) {
       const { x, y, near, kit, pose, time } = player;
       const spot = view.at([x, 0, y]);
+
       if (!spot) continue;
       const [dx, dy] = [view.from[0] - x, view.from[2] - y],
         far = Math.hypot(dx, dy);
@@ -446,6 +495,7 @@ export function create_camera({
       const yaw = Math.atan2((facing * -dx) / far, (facing * dy) / far);
       const size = Math.min(sharp ? SHARP : MOST, TALL * spot[2]),
         grown = (TALL * spot[2]) / size;
+
       staged.push({ player, spot, grown, idx: batch.length });
       batch.push({
         m: { a: 1, d: 1, e: 0, f: 0 },
@@ -465,6 +515,7 @@ export function create_camera({
         ],
       });
     }
+
     const sheet = batch.length ? render_sheet(batch) : null;
     const things = [
       { y: 0, paint: () => paint_net(ctx, view) },
@@ -482,12 +533,14 @@ export function create_camera({
           ),
       })),
     ];
+
     if (ball.seen)
       things.push({
         y: ball.y,
         paint: () => {
           ball.trail.forEach(([x, h, y], i) => {
             const spot = view.at([x, h, y]);
+
             if (!spot) return;
             ctx.fillStyle = `rgba(226, 255, 170, ${0.3 * (1 - i / ball.trail.length)})`;
             ctx.beginPath();
@@ -501,6 +554,7 @@ export function create_camera({
             ctx.fill();
           });
           const spot = view.at([ball.x, ball.h, ball.y]);
+
           if (spot)
             paint_ball(
               ctx,
@@ -514,5 +568,6 @@ export function create_camera({
     ))
       paint();
   }
+
   return Object.assign(draw, { left: turf.left });
 }

@@ -1,0 +1,22 @@
+[lint]
+plugins = ["./lint/plugin.js"]
+ignorePatterns = ["/.agents/", "/.claude/"] # installed skills
+
+[lint.rules]
+"import/no-cycle" = "error"
+"import/no-unresolved" = "error"
+"import/named" = "error"
+"import/no-extraneous-dependencies" = "error"
+"eqeqeq" = "error"
+"prefer-const" = "error"
+"no-var" = "error"
+"array-callback-return" = "error"
+# Bun's own no-focused-tests only looks at files that import from "bun:test", and these tests use "node:test".
+"no-restricted-properties" = [
+  "error",
+  { object = "test", property = "only", message = "It skips every other test in the file." },
+]
+"local/blank-lines" = "error"
+
+[fmt]
+ignorePatterns = ["/.agents/", "/.claude/"]

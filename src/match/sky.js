@@ -10,6 +10,7 @@ export function create_sky(weather, effects) {
   const wrap = (v, size) => ((v % size) + size) % size;
   // Spread over the window by golden steps, as (x, y, a number of its own from 0 to 1). count is for a window of 1300 by 640.
   let left, top, wide, high;
+
   function fill({ canvas }, [scale, , , , x, y]) {
     [left, top, wide, high] = [
       -x / scale - 50,
@@ -18,10 +19,13 @@ export function create_sky(weather, effects) {
       canvas.height / scale + 60,
     ];
   }
+
   function scatter(count, vx, vy, each) {
     count *= (wide * high) / (1300 * 640);
+
     for (let i = 0; i < count; i++) {
       const own = (i * 0.618) % 1;
+
       each(
         wrap(i * 0.2918 * wide + clock * vx * (0.8 + 0.4 * own), wide) + left,
         wrap(i * 0.2703 * high + clock * vy * (0.8 + 0.4 * own), high) + top,
@@ -31,11 +35,13 @@ export function create_sky(weather, effects) {
   }
 
   const LEAVES = ["#c8642a", "#9c4a22", "#dca044"];
+
   function falling(ctx, world) {
     if (!effects) return;
     fill(ctx, world);
     ctx.setTransform(...world);
     ctx.globalAlpha = 1;
+
     if (weather.kind === "rain") {
       // Far drops are short and faint, and near ones long and fast.
       for (const [count, speed, long, width, color] of [
@@ -43,6 +49,7 @@ export function create_sky(weather, effects) {
         [44, 30, 30, 1.3, "#e6f2ff70"],
       ]) {
         const lean = (wind.x * 0.25 + 1.2) * (speed / 19);
+
         ctx.beginPath();
         scatter(count, lean, speed, (x, y) => {
           ctx.moveTo(x, y);
@@ -65,6 +72,7 @@ export function create_sky(weather, effects) {
         scatter(count, wind.x * 0.05 * speed, speed, (x, y, own) => {
           const r = size * (0.8 + 0.5 * own),
             at = x + 6 * Math.sin(clock * 0.05 + own * 40);
+
           ctx.moveTo(at + r, y);
           ctx.arc(at, y, r, 0, 7);
         });
@@ -73,8 +81,10 @@ export function create_sky(weather, effects) {
       }
     } else if (weather.kind === "windy") {
       let i = 0;
+
       scatter(13, wind.x * 0.3, wind.y * 0.3 + 0.8, (x, y, own) => {
         const turn = clock * (0.12 + 0.1 * own) + own * 30;
+
         ctx.fillStyle = LEAVES[i++ % LEAVES.length];
         ctx.beginPath();
         ctx.ellipse(
@@ -94,14 +104,17 @@ export function create_sky(weather, effects) {
   // Rings where drops hit the ground, each at a new place every time.
   const RINGS = 26,
     RING_TIME = 11;
+
   function splashes(ctx, world) {
     if (!effects || weather.kind !== "rain") return;
     ctx.setTransform(...world);
     Object.assign(ctx, { strokeStyle: "#eaf4ff", lineWidth: 0.8 });
+
     for (let i = 0; i < RINGS; i++) {
       const time = clock + i * 4.3,
         age = (time % RING_TIME) / RING_TIME,
         spot = i * 131 + Math.floor(time / RING_TIME) * 77;
+
       ctx.globalAlpha = 0.5 * (1 - age);
       ctx.beginPath();
       ctx.ellipse(
@@ -115,6 +128,7 @@ export function create_sky(weather, effects) {
       );
       ctx.stroke();
     }
+
     ctx.globalAlpha = 1;
   }
 
@@ -176,16 +190,21 @@ export function icon(ctx, kind) {
     ctx.arc(x, y, r, 0, 7);
     ctx.fill();
     ctx.beginPath();
+
     for (let i = 0; i < 8; i++) {
       const [c, s] = [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)];
+
       ctx.moveTo(x + c * (r + 2.5), y + s * (r + 2.5));
       ctx.lineTo(x + c * (r + 4.5), y + s * (r + 4.5));
     }
+
     ctx.stroke();
   };
+
   const cloud = (y) => {
     ctx.fillStyle = "#ffffff";
     ctx.beginPath();
+
     for (const [x, up, r] of [
       [-5, 0, 4.5],
       [1, -3, 6],
@@ -194,18 +213,23 @@ export function icon(ctx, kind) {
       ctx.moveTo(x + r, y + up);
       ctx.arc(x, y + up, r, 0, 7);
     }
+
     ctx.roundRect(-9.5, y - 0.5, 19.5, 5, 2.5);
     ctx.fill();
   };
+
   const strokes = (color, lines) => {
     Object.assign(ctx, { strokeStyle: color, lineWidth: 2, lineCap: "round" });
     ctx.beginPath();
+
     for (const [x1, y1, x2, y2] of lines) {
       ctx.moveTo(x1, y1);
       ctx.lineTo(x2, y2);
     }
+
     ctx.stroke();
   };
+
   if (kind === "sunny") sun(0, 0, 5.5, "#ffd21f");
   else if (kind === "hot") sun(0, 0, 6.5, "#ff6a1f");
   else if (kind === "cloudy") cloud(0);

@@ -40,6 +40,7 @@ const WINNER = 66; // steps that the winner is shown, long enough for every cele
 
 const SPEEDS = [0.5, 1, 0.25],
   LEAD_IN = 25; // of the replay screen, and the steps it shows before the serve
+
 export const ANGLES = {
   broadcast: "BROADCAST",
   baseline: "BASELINE",
@@ -52,6 +53,7 @@ export function direct(film, big, winner) {
   const hits = film.flatMap(({ count }, i) =>
     i && count > film[i - 1].count ? [i] : [],
   );
+
   if (!hits.length) return null;
   const last = hits.findLast((i) => film[i].side === winner) ?? hits.at(-1),
     over = film.findIndex(({ result }, i) => i >= last && result);
@@ -66,6 +68,7 @@ export function direct(film, big, winner) {
     { angle: "net", start, end: turn, slow: SLOW },
     { angle: "behind", start: turn, end, slow: SLOW },
   ].filter((cut) => cut.end > cut.start);
+
   if (big)
     cuts.push(
       {
@@ -82,12 +85,14 @@ export function direct(film, big, winner) {
       },
     );
   for (const it of cuts) it.start = Math.max(0, it.start);
+
   return { cuts, last };
 }
 
 // Where the camera stands for an angle, and what it looks at. back is how far behind the net the hitter is by now. hitter and ball are places at that moment, and way is 1 if the hitter is at the bottom.
 export function place(angle, { hitter, ball, way, back = 0 }) {
   const side = hitter.x > 0 ? -1 : 1;
+
   if (angle === "behind")
     return {
       from: [
@@ -120,6 +125,7 @@ export function place(angle, { hitter, ball, way, back = 0 }) {
       to: [hitter.x, 40, hitter.y],
       zoom: 1.15,
     };
+
   return {
     from: [290, 62, way * -30],
     to: [ball.x * 0.7, 20 + ball.h * 0.5, ball.y * 0.85],
@@ -131,6 +137,7 @@ export function place(angle, { hitter, ball, way, back = 0 }) {
 export function cheer_at(film, position) {
   const { won } = film[clamp(Math.floor(position), 0, film.length - 1)],
     since = position - film.findLastIndex(({ won }) => !(won >= 0)) - 1;
+
   return won >= 0
     ? {
         whom: won,
@@ -150,6 +157,7 @@ export function aim(camera, { star, way, near, ball, wide }) {
         Math.atan2(px - from[0], Math.max(60, (from[2] - py) * side)),
       at = to(player.x, player.y),
       edge = Math.atan(wide / 2 / zoom) * 0.75;
+
     return [
       from[0] +
         Math.tan(clamp(to(x, y), at - edge, at + edge)) * (from[2] - y) * side,
@@ -157,26 +165,32 @@ export function aim(camera, { star, way, near, ball, wide }) {
       y,
     ];
   };
+
   if (camera === "broadcast") {
     const from = [0, 350, 1010],
       zoom = Math.min(2.15, wide * 1.5);
+
     return {
       from,
       to: turn(from, 1, [ball.x * 0.1, wide < 1 ? -260 : 95], near, zoom),
       zoom,
     }; // on a tall screen the stand below it would show
   }
+
   if (camera === "baseline") {
     const from = [way * 70, 105, way * 608],
       zoom = Math.min(1.3, wide * 1.1); // high enough to see the other player over the net
+
     return {
       from,
       to: turn(from, way, [ball.x * 0.35, way * 128], star, zoom),
       zoom,
     };
   }
+
   const from = [285, 44, way * 40],
     far = Math.hypot(star.x - from[0], star.y - from[2]);
+
   return {
     from,
     to: [star.x, 22, star.y],
@@ -190,6 +204,7 @@ export function place_review({ x, y }, [across], near) {
     aside = across
       ? [-across * far * 0.2, -Math.sign(y) * far]
       : [-(Math.sign(x) || 1) * far, -Math.sign(y) * far * 0.2];
+
   return {
     from: [x + aside[0], mix(150, 50, near), y + aside[1]],
     to: [x, 0, y],
@@ -253,41 +268,53 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
         typeof a[key] === "number" ? mix(a[key], b[key], part) : a[key],
       ]),
     );
+
   const moment = (position) => {
     const i = Math.min(film.length - 1, Math.max(0, Math.floor(position))),
       next = Math.min(film.length - 1, i + 1),
       part = clamp(position - i, 0, 1);
+
     return { now: film[i], next: film[next], part };
   };
+
   const ball_at = (position) => {
     const { now, next, part } = moment(position);
+
     return between(now.ball, next.ball, part);
   };
+
   const trail_to = (position, place_of = (ball) => ball) =>
     Array.from({ length: TRAIL * 2 }, (_, i) =>
       place_of(ball_at(position - (i + 1) / 2)),
     ).map(({ x, h, y }) => [x, h + BALL_UP, y]);
+
   const player_at = (i) => (position) => {
     const { now, next, part } = moment(position);
+
     return {
       x: mix(now.players[i].x, next.players[i].x, part),
       y: mix(now.players[i].y, next.players[i].y, part),
       h: 0,
     };
   };
+
   // The camera follows the ball softly, or a player.
   const followed = (position, place_at = ball_at, soft = 8) => {
     const sum = { x: 0, y: 0, h: 0 };
+
     for (let i = -soft; i <= soft; i++) {
       const it = place_at(position + i);
+
       for (const key in sum) sum[key] += it[key] / (2 * soft + 1);
     }
+
     return sum;
   };
 
   function act(position) {
     const { now, next, part: k } = moment(position),
       ball = ball_at(position);
+
     return players.map((mc, i) => {
       const [a, b] = [now.players[i], next.players[i]];
       const run = a.plain === "left" || a.plain === "right";
@@ -302,6 +329,7 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
       const [x, y] = [mix(a.x, b.x, k), mix(a.y, b.y, k)],
         near = i === 0;
       const away = Math.atan2(ball.x - x, ball.y - y) - (near ? Math.PI : 0);
+
       return {
         x,
         y,
@@ -320,6 +348,7 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
       };
     });
   }
+
   // The players at a place in the film. How a figure moves depends on what it did before, so after a jump new ones play what leads up to it, in quarter steps as in the slowest film.
   function cast_at(position) {
     if (
@@ -335,7 +364,9 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
       )
         act(i);
     }
+
     acted = { film, position };
+
     return act(position);
   }
 
@@ -362,6 +393,7 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
         });
     const ball = ball_at(position);
     const trail = now.count ? trail_to(position) : [];
+
     camera(ctx, shot, {
       ball: { ...ball, trail },
       players: cast,
@@ -375,6 +407,7 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
     const way = (i) => (i ? -1 : 1),
       { game_winner } = t,
       time = clock + part;
+
     if (acted || !actors) actors = make_figures(); // those of the replay live by the film's time
     acted = null;
     const cast = players.map((mc, i) => {
@@ -385,6 +418,7 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
         },
         time * STEP,
       );
+
       return {
         x: mc.vx,
         y: way(i) * Math.max(200, Math.abs(mc.vy)),
@@ -396,6 +430,7 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
         pose: { ...pose, gaze: 0 },
       };
     });
+
     camera(
       ctx,
       place("winner", { hitter: cast[game_winner], way: way(game_winner) }),
@@ -438,6 +473,7 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
     !t.play_result &&
     !t.rally_cnt &&
     players.every(({ stat }) => stat !== PS_TOSS && stat !== PS_STROKE);
+
   function open_view(star) {
     asked = false;
     const back = {
@@ -446,8 +482,10 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
       state,
       seen: behind_view.map((clip) => clip._visible),
     };
+
     if (state === "live") ({ film, plan } = last_point);
     const serve = film.findIndex(({ count }) => count);
+
     view = {
       back,
       star,
@@ -459,6 +497,7 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
     state = "view";
     for (const clip of behind_view) clip._visible = false;
   }
+
   // The controls of the replay screen. Times are steps of the film.
   const viewer = {
     now: () =>
@@ -488,6 +527,7 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
     },
     close() {
       const { seen, ...back } = view.back;
+
       ({ film, plan, state } = back);
       behind_view.forEach((clip, i) => {
         clip._visible = seen[i];
@@ -502,11 +542,13 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
       landed &&
       t.play_result !== RESULT_VOLLEY &&
       line_call(landed.ball, landed.serve, t.serve_pos);
+
     if (!line || Math.abs(line.by) > CLOSE_CALL) return;
     // The rules go by the middle of the ball, so a ball that is out is drawn clear of the line.
     const out = line.by < 0,
       clear = out ? LINE / 2 + MARK : 0,
       [dx, dy] = line.away.map((way) => way * clear);
+
     call = {
       from: landed.from,
       away: line.away,
@@ -538,6 +580,7 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
     });
     const position = mix(before, at, part),
       down = position >= film.indexOf(call.from) + 1;
+
     camera(ctx, place_review(call, call.away, near), {
       ball: { ...nudge(ball_at(position)), trail: trail_to(position, nudge) },
       players: [],
@@ -546,12 +589,15 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
     start(ctx, world);
     cell(ctx, 474, 46, 100, 24);
     dots(ctx, "HAWK-EYE", 524, 64, { size: 17, align: "center" });
+
     if (shown >= REVIEW_GUARD) {
       cell(ctx, 484, 71, 80, 19);
       say_skip(ctx);
     }
+
     if (!down) return;
     const pop = 1 + 0.7 * (1 - Math.min(1, (time - FLY) / 5)) ** 2;
+
     lettering(
       ctx,
       [{ c: call.out ? "OUT" : "IN!", x: 300, y: 505 }],
@@ -594,6 +640,7 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
     // Takes a closer look, if the last ball needs one, and then goes on.
     review(then) {
       const from = call ? film.indexOf(call.from) : -1;
+
       if (from < 0) return then();
       state = "review";
       after_review = then;
@@ -607,6 +654,7 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
       if (view) return true;
       if (state !== "review") return false;
       if (shown >= REVIEW_GUARD) shown = REVIEW;
+
       return true;
     },
     // Whether the last point can be shown again: between points, while the score is called (it then comes after that), and from the charts.
@@ -623,12 +671,14 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
     new_point() {
       if (decided !== null) {
         const whole = { cuts: [{ start: 0, end: film.length - 1 }], last: 0 }; // two serves that never met the ball
+
         last_point = {
           film,
           plan: direct(film, false, decided) ?? whole,
           star: decided,
         };
       }
+
       decided = null;
       film = [];
       landed = null;
@@ -638,11 +688,15 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
     // Space starts a replay that waits, and skips one that plays. Only from the charts does it go on to the next game.
     takes_space() {
       if (view) return true;
+
       if (state === "winner" || (state === "replay" && shown >= GUARD)) {
         show_charts();
+
         return true;
       }
+
       if (state === "wait") start_replay();
+
       return state === "replay";
     },
     game() {
@@ -657,36 +711,46 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
     },
     before_step() {
       clock++;
+
       if (asked && between_points()) {
         if (last_point) open_view(last_point.star);
         asked = false;
       }
+
       if (view) {
         before = at;
         if (view.playing) at = Math.min(view.end, at + SPEEDS[speed]);
         if (at >= view.end) view.playing = false;
+
         return;
       }
+
       if (state === "review") {
         before = at;
         at += shown < FLY ? BEFORE / FLY : 0.3;
         if (++shown > REVIEW) end_review();
       }
+
       if (state === "live" || state === "wait") {
         film.push(taken ?? shoot());
         if (film.length > KEPT) film.shift();
       }
+
       if (state === "wait" && ++waited > WAIT) start_replay();
       else if (state === "replay") {
         shown++;
         const { end, slow } = plan.cuts[cut];
+
         before = at;
         at += Math.abs(at - plan.last) < CLOSE ? SLOWEST : slow;
         if (at < end) return;
+
         if (++cut < plan.cuts.length) {
           before = at = plan.cuts[cut].start;
+
           return;
         }
+
         state = "winner";
         shown = 0;
       } else if (state === "winner" && ++shown > WINNER) show_charts();
@@ -695,14 +759,17 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
       if (state !== "live" || call) camera ??= make_camera(); // while waiting, as a replay must not start with a pause
       if (state === "live" || state === "wait") return;
       if (state === "review") return draw_review(ctx, world, part);
+
       if (state === "winner") {
         draw_winner(ctx, part);
         start(ctx, world);
         lettering(ctx, [{ c: t.pname[t.game_winner], x: 300, y: 540 }], 52);
         cell(ctx, 484, 71, 80, 19);
         say_skip(ctx);
+
         return;
       }
+
       if (state === "replay" || view) {
         draw_replay(ctx, part);
         ctx.setTransform(...world);
@@ -712,8 +779,10 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
           disc(ctx, "#ff3b30", 488, 58, 5);
         dots(ctx, "REPLAY", 500, 64, { size: 17 });
         if (!view && shown >= GUARD) say_skip(ctx);
+
         return;
       }
+
       ctx.setTransform(...world);
       ctx.globalAlpha = 1;
       // Beside the score, so that both players stay in view.
@@ -727,12 +796,14 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
     board(ctx, x, 194, 122, 170);
     write(ctx, name, x + 10, 211, { size: 10.5 });
     cell(ctx, x + 10, 218, 102, 122);
+
     return [x + 10, 218, 102, 122];
   }
 
   // The court with you at the bottom.
   function draw_shots(ctx, left) {
     const [x, y, w, h] = chart(ctx, left, "SHOT MAP");
+
     write(ctx, "YOU", x, y + h + 15, { size: 10.5, color: YELLOW });
     write(ctx, "THEM", x + w, y + h + 15, {
       size: 10.5,
@@ -743,8 +814,10 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
       x + w / 2 + (vx / COURT_W) * 28,
       y + h / 2 + (vy / COURT_H) * 48,
     ];
+
     Object.assign(ctx, { strokeStyle: "#ffffff88", lineWidth: 1 });
     ctx.beginPath();
+
     for (const [a, b] of [
       ...[-COURT_H, COURT_H, 0, -SERVE_H, SERVE_H].map((y) => [
         [-COURT_W, y],
@@ -762,7 +835,9 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
       ctx.moveTo(...place(...a));
       ctx.lineTo(...place(...b));
     }
+
     ctx.stroke();
+
     for (const shot of shots) {
       disc(
         ctx,
@@ -775,6 +850,7 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
 
   function draw_momentum(ctx, left) {
     const [x, y, w, h] = chart(ctx, left, "MOMENTUM");
+
     dots(ctx, t.pname[0], x + 6, y + 13, { size: 12 });
     dots(ctx, t.pname[1], x + 6, y + h - 5, { size: 12, color: ORANGE });
     const most = Math.max(4, ...momentum.map(Math.abs));
@@ -782,6 +858,7 @@ export function create_tv(t, who, figures, make_figures, make_camera) {
       x + 4 + ((w - 8) * i) / Math.max(1, momentum.length - 1),
       y + h / 2 - (value / most) * (h / 2 - 5),
     ];
+
     line(ctx, "#ffffff55", 1, [x, y + h / 2], [x + w, y + h / 2]);
     line(ctx, YELLOW, 2, ...momentum.map(place));
   }

@@ -14,14 +14,17 @@ const stop_at = (...frames) =>
   Object.fromEntries(frames.map((f) => [f, (clip) => clip.stop()]));
 const movie_of = (file, id, given) =>
   new Movie(file, id, { app: { settings: {}, on_sound() {} }, ...given });
+
 const steps = (movie, n) => {
   for (let i = 0; i < n; i++) movie.step();
 };
+
 const nested = (clip) => [...clip._children.values()].find((c) => c._sprite);
 
 test("going to the current frame keeps the nested animation, going away and back restarts it", () => {
   const movie = movie_of(game, 153, { scripts: { 153: stop_at(1) } });
   const { root } = movie;
+
   root.gotoAndStop("right");
   steps(movie, 5);
   assert.equal(nested(root)._currentframe, 6);
@@ -38,6 +41,7 @@ test("the computer forehand calls back once, 20 steps after it starts", () => {
     scripts: { 153: stop_at(1), 104: { 21: () => calls.push(step) } },
   });
   let step = 0;
+
   movie.root.gotoAndStop("fore");
   for (step = 1; step <= 30; step++) movie.step();
   assert.deepEqual(calls, [20]);
@@ -45,16 +49,19 @@ test("the computer forehand calls back once, 20 steps after it starts", () => {
 
 test("a frame runs newest clips first, handler before frame script, and parents before the children they create", () => {
   const log = [];
+
   const say = (name) => (clip) => {
     log.push(`${name} script`);
     clip.onEnterFrame = () => log.push(`${name} handler`);
   };
+
   const movie = movie_of(game, 153, {
     scripts: {
       153: { 1: (c) => c.stop(), 16: say("player") },
       104: { 1: say("swing"), 2: () => log.push("swing frame 2") },
     },
   });
+
   movie.act(() => movie.root.gotoAndStop("fore"));
   assert.deepEqual(log.splice(0), ["player script", "swing script"]);
   movie.step();
@@ -63,6 +70,7 @@ test("a frame runs newest clips first, handler before frame script, and parents 
 
 test("alpha is stored in 1/256 steps rounded toward zero", () => {
   const { root } = movie_of(game, 155, { scripts: { 155: stop_at(1) } });
+
   root._alpha = 99;
   assert.equal(root._alpha, (253 * 100) / 256);
 });
@@ -78,6 +86,7 @@ test("a title button bounces on hover, hits on press, and only reacts inside its
   const place = child(movie.root, 24)._m;
   // The hit area is as large as the menu cell: 260 x 38.
   const [left, top] = [place[4], place[5]];
+
   movie.mouse_move(left + 259 * place[0], top + 37 * place[3]);
   movie.mouse_down();
   assert.deepEqual(sounds, [4, 3]);
@@ -96,6 +105,7 @@ test("letting go outside a pressed button does not click it", () => {
     buttons: { 24: { release: () => released++ } },
   });
   const button = child(movie.root, 24);
+
   movie.mouse_move(button._m[4] + 5, button._m[5] + 5);
   movie.mouse_down();
   movie.mouse_move(1, 1);
@@ -122,7 +132,9 @@ function painted(movie) {
       fills.push(this.fillStyle.stops?.join(" ") ?? this.fillStyle);
     },
   };
+
   movie.draw(ctx, 1);
+
   return fills;
 }
 
@@ -153,6 +165,7 @@ test("two copies of a shape take their own colors, and the rest stays as it is",
   };
   const map = (changes) => (color) => changes[color] ?? color;
   const movie = movie_of(game, 1);
+
   movie.root.red.tint = map({ "#f6f6ec": "#f80000", "#5e6acf": "#00be00" });
   movie.root.green.tint = map({ "#f6f6ec": "#00f800", "#5e6acf": "#be0000" });
   const kept = ["#eeb183", "#cd875a", "#1b1d3a"];
@@ -166,6 +179,7 @@ test("two copies of a shape take their own colors, and the rest stays as it is",
     ...kept,
     "#00f800ff",
   ];
+
   assert.deepEqual(painted(movie), drawn);
   assert.deepEqual(painted(movie), drawn);
 });
@@ -173,9 +187,11 @@ test("two copies of a shape take their own colors, and the rest stays as it is",
 test("smooth motion draws a clip on its way, unless it jumped or this is switched off", () => {
   const at = (smooth, move, part) => {
     const movie = movie_of(game, 8, { app: { settings: { smooth } } }); // the ball
+
     movie.step();
     const [child] = movie.root._children.values();
     const from = child._m[4];
+
     child._m = [...child._m];
     child._m[4] += move;
     const xs = [];
@@ -186,9 +202,12 @@ test("smooth motion draws a clip on its way, unless it jumped or this is switche
       },
       { get: (o, k) => o[k] ?? (() => {}), set: () => true },
     );
+
     movie.draw(ctx, 1, 0, 0, part);
+
     return Math.round(xs[1] - from);
   };
+
   assert.deepEqual(
     [
       at(true, 20, 0),
@@ -222,15 +241,19 @@ test("a screen comes up from below, and what stands still is in its place from t
   const { root } = movie,
     { scenery, board } = root,
     seen = {};
+
   scenery.still = true;
+
   for (const [name, clip] of Object.entries({ scenery, board }))
     clip.paint = (_, world) => {
       seen[name] = world[5];
     };
+
   const ctx = new Proxy(
     { canvas: { width: 1, height: 1 } },
     { get: (o, k) => o[k] ?? (() => {}), set: () => true },
   );
+
   root.entering = ENTER;
   movie.draw(ctx, 1);
   assert.ok(seen.board >= 600 && seen.scenery === 0, JSON.stringify(seen));

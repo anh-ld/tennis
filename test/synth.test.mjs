@@ -11,8 +11,10 @@ test("every tune is as long as it says, can be heard and never clips", () => {
   for (const [name, tune] of Object.entries(TUNES)) {
     const notes = tune();
     const samples = render(notes, RATE);
+
     assert.equal(samples.length, Math.round(notes.length * RATE), name);
     const peak = loudest(samples);
+
     assert.ok(peak > 0.1 && peak <= 1, `${name} ${peak}`); // also fails for NaN
   }
 });
@@ -24,6 +26,7 @@ test("a note past the end rings on at the start of a loop, and is cut off otherw
       { at: 0.9, hz: 200, long: 0.4, volume: 0.5, type: "sine", cut: 2000 },
     ],
   };
+
   assert.ok(
     loudest(render({ ...tune, loop: true }, RATE).subarray(0, 800)) > 0.05,
   );
@@ -44,10 +47,12 @@ test("a tune made ahead pauses after each note, and is the same as one made at o
   const work = make_buffer(context, TUNES.heart()).then((buffer) => {
     made = buffer;
   });
+
   while (!made && turns < 1000) {
     await new Promise((resolve) => setTimeout(resolve));
     turns++;
   }
+
   await work;
   assert.ok(turns > 1);
   assert.deepEqual(made.samples, render(TUNES.heart(), RATE));

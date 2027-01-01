@@ -7,8 +7,10 @@ export const seeded = (seed) => () =>
 
 export function memo(work) {
   const done = new Map();
+
   return (key) => {
     if (!done.has(key)) done.set(key, work(key));
+
     return done.get(key);
   };
 }
@@ -16,12 +18,16 @@ export function memo(work) {
 // map.get(key), made if it is not there. Only the `most` last used are kept, and drop is told which one goes.
 export function recent(map, key, most, make, drop = () => {}) {
   const value = map.has(key) ? map.get(key) : make();
+
   map.delete(key);
   map.set(key, value); // now the newest
+
   if (map.size > most) {
     const [[oldest, old]] = map;
+
     map.delete(oldest);
     drop(old);
   }
+
   return value;
 }

@@ -34,21 +34,25 @@ const hide_drawing = (clip) => {
 function lay_shadow(clip, mc, i, cast, { night, dull, high, mirror, sun }) {
   hide_drawing(clip);
   let dark = null;
+
   clip.paint = (ctx, world) => {
     if (!mc._visible) return;
     const reach = night ? 0.45 : (high ? 0.45 : 0.75) + 0.1 * sun();
     const feet = multiply(world, [1, 0, 0, 1, 0, FOOT * mc._m[3]]);
+
     ctx.setTransform(
       ...multiply(
         feet,
         dull ? [1.3, 0, 0, 0.5, 0, -1] : [1, 0, 0, 0.36, 2, -2],
       ),
     );
+
     if (!dark) {
       dark = ctx.createRadialGradient(0, 0, 0, 0, 0, 19);
       dark.addColorStop(0.2, "#0a103088");
       dark.addColorStop(1, "#0a103000");
     }
+
     ctx.globalAlpha = 1;
     ctx.fillStyle = dark;
     ctx.fillRect(-19, -19, 38, 38);
@@ -73,9 +77,11 @@ export function create_effects(t, court, cast, light) {
   let shaking = 0,
     was_vy = 0;
   let jolt = 0;
+
   t.jolt = () => jolt / JOLT;
   // A smash, an ace or a save holds the picture for a step. Only the picture: the match and the keys go on.
   let hit_stop = 0;
+
   t.hit_stop = () => hit_stop > 0;
   let saw = 0; // steps left of that mark
   let waiting = 0; // steps the server has bounced the ball
@@ -127,10 +133,12 @@ export function create_effects(t, court, cast, light) {
       path.unshift([mcBall._x, mcBall._y - 3]);
     else path.length = 0;
     path.length = Math.min(path.length, DOTS / DOTS_A_STEP + 1);
+
     for (let i = 0; i < DOTS; i++) {
       const dot = mcTrail[`mcDot${i}`];
       const back = (i + 1) / DOTS_A_STEP;
       const [from, to] = [path[Math.floor(back)], path[Math.ceil(back)]];
+
       dot._visible = !!to;
       if (!to) continue;
       [dot._x, dot._y] = [0, 1].map((n) => mix(from[n], to[n], back % 1));
@@ -140,11 +148,13 @@ export function create_effects(t, court, cast, light) {
 
   function bounce_before_serve(ctx, world) {
     const mc = players[t.server];
+
     if (mc.stat !== PS_SERVE) return;
     const x = mc._x + (t.server ? -15 : 15) * mc.hand,
       y = mc._y + FOOT * mc._m[3],
       up = 19 * Math.abs(Math.sin(waiting * 0.2));
     const at = (dy) => multiply(world, [1, 0, 0, 1, x, y - dy]);
+
     paint_ball_shadow(ctx, at(0), up);
     paint_ball(ctx, at(3 + up), waiting / 9);
   }
@@ -152,14 +162,17 @@ export function create_effects(t, court, cast, light) {
   return {
     struck({ side }) {
       const smash = players[side].stroke_type === SMASH;
+
       if (smash && t.rally_cnt > 1) jolt = JOLT; // not a serve, which is struck in the same way
       const saved = !smash && is_save(players[side].motion);
+
       if (jolt === JOLT || saved) hit_stop = HIT_STOP;
       burst(mcSpark, mcBall, smash ? 160 : saved ? 65 : 100);
       const cosmic =
         isEntitled("custom_ball_trails") && t.rally_cnt >= 5
           ? () => COSMIC[t.rally_cnt % COSMIC.length]
           : null;
+
       mcTrail.tint = smash
         ? HOT
         : (cosmic ?? (mcBall.spin >= MUCH_SPIN ? SPINNING : null));
@@ -172,6 +185,7 @@ export function create_effects(t, court, cast, light) {
     },
     bounced() {
       const chalky = mcBall.bound === 1 && on_line(mcBall, t.rally_cnt <= 1);
+
       mcDust.tint = chalky ? CHALK : dust;
       burst(mcDust, mcBall, chalky ? 170 : 100);
     },
@@ -190,6 +204,7 @@ export function create_effects(t, court, cast, light) {
       bounce_before_serve(ctx, world);
       if (!saw) return;
       const { _x, _y } = players[1];
+
       ctx.setTransform(...world);
       ctx.globalAlpha = Math.min(1, saw / 5);
       lettering(

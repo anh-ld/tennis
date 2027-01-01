@@ -8,9 +8,11 @@ import { build, options, with_chrome } from "./chrome.mjs";
 async function wait_for(what, check) {
   for (const end = Date.now() + 15_000; Date.now() < end;) {
     const found = await check();
+
     if (found) return found;
     await Bun.sleep(50);
   }
+
   throw new Error(`no ${what} in time`);
 }
 
@@ -21,6 +23,7 @@ async function visit({ width, height, touch = false }, use) {
     args: ["--remote-debugging-port=0", `--window-size=${width},${height}`],
     open: () => "about:blank",
   };
+
   await with_chrome(chrome, async ({ url, profile }) => {
     const file = join(profile, "DevToolsActivePort");
     const port = await wait_for(
@@ -33,12 +36,15 @@ async function visit({ width, height, touch = false }, use) {
       ),
     );
     const ws = new WebSocket(webSocketDebuggerUrl);
+
     await new Promise((ok) => ws.addEventListener("open", ok));
     let id = 0;
     const pending = new Map(),
       errors = [];
+
     ws.addEventListener("message", ({ data }) => {
       const { id, method, params, error, result } = JSON.parse(String(data));
+
       if (method === "Runtime.exceptionThrown")
         errors.push(params.exceptionDetails.text);
       if (method === "Runtime.consoleAPICalled" && params.type === "error")
@@ -47,24 +53,32 @@ async function visit({ width, height, touch = false }, use) {
         );
       if (!pending.has(id)) return;
       const { resolve, reject } = pending.get(id);
+
       pending.delete(id);
       if (error) reject(new Error(error.message));
       else resolve(result);
     });
+
     const send = (method, params = {}) => {
       const answer = Promise.withResolvers();
+
       pending.set(++id, answer);
       ws.send(JSON.stringify({ id, method, params }));
+
       return answer.promise;
     };
+
     const run = async (expression) => {
       const { result, exceptionDetails } = await send("Runtime.evaluate", {
         expression,
         returnByValue: true,
       });
+
       assert.equal(exceptionDetails, undefined, expression);
+
       return result.value;
     };
+
     try {
       await send("Page.enable");
       await send("Runtime.enable");
@@ -107,6 +121,7 @@ test("M and its button switch the sound off and on", options, () =>
   visit({ width: 1280, height: 720 }, async ({ run, state }) => {
     await run("advanceTime(450)");
     const { screen, mode, muted } = await state();
+
     assert.deepEqual([screen, mode, muted], ["title", "menu", false]);
     await run(
       'dispatchEvent(new KeyboardEvent("keydown", { code: "KeyM", key: "m" }))',
@@ -125,6 +140,7 @@ test("a quick match starts without errors", options, () =>
   visit({ width: 1280, height: 720 }, async ({ play, state }) => {
     await play();
     const { screen, mode, match } = await state();
+
     assert.deepEqual([screen, mode], ["play", "playing"]);
     assert.equal(match.names.length, 2);
     assert.ok(match.surface && match.ball);

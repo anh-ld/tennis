@@ -24,6 +24,7 @@ export function setEntitlementResolver(fn) {
 
 export function isEntitled(key) {
   if (!(key in GATEABLES)) return false;
+
   try {
     return Boolean(resolver(key));
   } catch {

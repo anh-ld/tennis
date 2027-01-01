@@ -7,10 +7,12 @@ const WAVES = {
   triangle: (at) => 1 - 4 * Math.abs(at - 0.5),
   sawtooth: (at, step) => 2 * at - 1 - corner(at, step),
 };
+
 // Rounds the jump of a wave, which would whistle otherwise.
 function corner(at, step) {
   if (at < step) return -((at / step - 1) ** 2);
   if (at > 1 - step) return ((at - 1) / step + 1) ** 2;
+
   return 0;
 }
 
@@ -22,6 +24,7 @@ function filter({ hz, cut }, rate) {
   const [b0, b1, b2] = hz
     ? [(1 - cos) / 2, 1 - cos, (1 - cos) / 2]
     : [(1 + cos) / 2, -1 - cos, (1 + cos) / 2];
+
   return [b0, b1, b2, -2 * cos, 1 - alpha].map((v) => v / (1 + alpha));
 }
 
@@ -29,6 +32,7 @@ function filter({ hz, cut }, rate) {
 // It pauses after each note, so that a long tune can be made without holding up the game.
 function* rendering({ notes, length, loop, volume = 1 }, rate) {
   const out = new Float32Array(Math.round(length * rate));
+
   for (const note of notes) {
     const { at, hz, to, type, long } = note;
     const [b0, b1, b2, a1, a2] = filter(note, rate);
@@ -46,36 +50,46 @@ function* rendering({ notes, length, loop, volume = 1 }, rate) {
       x2 = 0,
       y1 = 0,
       y2 = 0;
+
     for (let i = 0; i < count; i++) {
       let place = from + i;
+
       if (place >= out.length) {
         if (!loop) break;
         place -= out.length;
       }
+
       const x = hz ? wave(phase, step) : NOISE[(start + i) % NOISE.length];
       const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+
       x2 = x1;
       x1 = x;
       y2 = y1;
       y1 = y;
       if (i >= rise) level *= fade;
       out[place] += i < rise ? (y * level * i) / rise : y * level;
+
       if (hz) {
         phase += step;
         if (phase >= 1) phase -= 1;
         if (i < long * rate) step *= slide;
       }
     }
+
     yield;
   }
+
   for (let i = 0; i < out.length; i++) out[i] = Math.tanh(out[i] * volume);
+
   return out;
 }
 
 export function render(tune, rate) {
   const work = rendering(tune, rate);
+
   for (;;) {
     const { done, value } = work.next();
+
     if (done) return value;
   }
 }
@@ -83,12 +97,16 @@ export function render(tune, rate) {
 export async function make_buffer(context, tune) {
   const work = rendering(tune, context.sampleRate);
   let now = work.next();
+
   while (!now.done) {
     await new Promise((resolve) => setTimeout(resolve));
     now = work.next();
   }
+
   const samples = now.value;
   const buffer = context.createBuffer(1, samples.length, context.sampleRate);
+
   buffer.copyToChannel(samples, 0);
+
   return buffer;
 }

@@ -8,9 +8,11 @@ import { clamp } from "../util.js";
 // The scenery is behind the board of every screen.
 export const BACKDROP = 16;
 const NET = 19;
+
 export const part_of = (screen, id) =>
   [...screen._children.values()].find(({ _id }) => _id === id);
 export const scenery_of = (screen) => part_of(screen, BACKDROP);
+
 // The court of the scenery has a net of its own.
 export const hide_net = (screen) => {
   part_of(screen, NET)._visible = false;
@@ -19,11 +21,14 @@ export const hide_net = (screen) => {
 // Counts the steps a clip has been there.
 export function ticks(clip) {
   let n = 0;
+
   clip.onEnterFrame = () => {
     n++;
   };
+
   return () => n;
 }
+
 // Tells the title's and the menus' music what to do: it is a clip of its own, and cue one of its labels.
 export const music = (main, cue) => main.mcBGM.gotoAndStop(cue);
 export const SETTLE = 10; // steps before a menu takes a click, so a double-click does not pick on the next screen too
@@ -33,16 +38,19 @@ export const lit_up = (age, turn) => age >= 6 + turn;
 
 export function podium(ctx, x, y, r, high, court) {
   const flat = r * 0.24;
+
   const top = (grow = 0) => {
     ctx.beginPath();
     ctx.ellipse(x, y, r + grow, flat + grow * 0.5, 0, 0, 7);
     ctx.fill();
   };
+
   ctx.fillStyle = "#0a103060";
   ctx.beginPath();
   ctx.ellipse(x + r * 0.16, y + high + 3, r * 1.08, flat * 1.1, 0, 0, 7);
   ctx.fill();
   const side = ctx.createLinearGradient(x - r, 0, x + r, 0);
+
   for (const [at, color] of [
     [0, "#8fa3d8"],
     [0.25, "#ffffff"],
@@ -67,6 +75,7 @@ export function podium(ctx, x, y, r, high, court) {
     y,
     r,
   );
+
   floor.addColorStop(0, light);
   floor.addColorStop(1, dark);
   ctx.fillStyle = floor;
@@ -101,19 +110,24 @@ export function trophy(ctx, x, y, won, time) {
           "#3c4a88",
           "#7383c2",
         ];
+
     [0, 0.16, 0.28, 0.42, 0.68, 0.88, 1].forEach((at, i) =>
       paint.addColorStop(at, tones[i]),
     );
+
     return paint;
   };
+
   const shape = (paint, draw) => {
     ctx.fillStyle = paint;
     ctx.beginPath();
     draw();
     ctx.fill();
   };
+
   for (const side of [-1, 1]) {
     const at = side * 22;
+
     for (const [paint, wide] of [
       [won ? "#8a5206" : "#182058", 4.6],
       [metal(at - 11, at + 11), 3.4],
@@ -124,6 +138,7 @@ export function trophy(ctx, x, y, won, time) {
       ctx.stroke();
     }
   }
+
   const bowl = () => {
     ctx.moveTo(x - 22, y);
     ctx.lineTo(x + 22, y);
@@ -131,9 +146,11 @@ export function trophy(ctx, x, y, won, time) {
     ctx.lineTo(x - 3.5, y + 38);
     ctx.bezierCurveTo(x - 13, y + 34, x - 21, y + 24, x - 22, y);
   };
+
   shape(metal(-22, 22), bowl);
   // Round at the bottom, so darker there.
   const under = ctx.createLinearGradient(0, y + 12, 0, y + 38);
+
   under.addColorStop(0, "#3a1a0000");
   under.addColorStop(1, won ? "#5a2a0099" : "#0a104099");
   shape(under, () => {
@@ -153,6 +170,7 @@ export function trophy(ctx, x, y, won, time) {
     ctx.quadraticCurveTo(x - 8, y + 49, x - 5, y + 45);
   });
   const wood = ctx.createLinearGradient(x - 16, 0, x + 16, 0);
+
   for (const [at, color] of won
     ? [
         [0, "#3a2012"],
@@ -176,9 +194,11 @@ export function trophy(ctx, x, y, won, time) {
     ctx.ellipse(x, y - 0.3, 20.5, 3.4, 0, 0, 7),
   );
   if (!won) return;
+
   if (time !== undefined) {
     const at = x - 60 + ((time * 1.7) % 190);
     const band = ctx.createLinearGradient(at, y, at + 16, y + 8);
+
     [
       ["#ffffff00", 0],
       ["#ffffffd0", 0.5],
@@ -186,11 +206,14 @@ export function trophy(ctx, x, y, won, time) {
     ].forEach(([color, stop]) => band.addColorStop(stop, color));
     shape(band, bowl);
   }
+
   const star = time === undefined ? 1 : 0.75 + 0.45 * Math.sin(time / 9);
+
   shape("#ffffffe6", () => {
     for (let i = 0; i < 8; i++) {
       const r = i % 2 ? 1 : 5.5 * star,
         turn = (i * Math.PI) / 4;
+
       ctx.lineTo(x - 11 + r * Math.cos(turn), y + 9 + r * Math.sin(turn));
     }
   });
@@ -198,17 +221,20 @@ export function trophy(ctx, x, y, won, time) {
 
 // The three strengths of the computer, on the settings screen and before a quick match.
 const LEVEL_STEP = 106.7; // from one strength to the next
+
 export function strength_picker(clip, app) {
   const { settings } = app;
   const show = () =>
     OPPONENTS.forEach((level, i) => {
       clip[`mcLevel${i}`].tint = level === settings.opponent ? null : UNLIT;
     });
+
   Object.assign(clip, {
     slides: true,
     at: () => OPPONENTS.indexOf(settings.opponent),
     cells: OPPONENTS.map((_, i) => [6 + i * LEVEL_STEP, 5, LEVEL_STEP - 2, 32]),
   });
+
   clip.onPress = () => {
     settings.opponent =
       OPPONENTS[
@@ -222,5 +248,6 @@ export function strength_picker(clip, app) {
     app.on_settings();
     app.on_sound(BOUNCE, {});
   };
+
   show();
 }

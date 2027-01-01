@@ -29,6 +29,7 @@ test("the wind carries the ball its own way, further the harder it blows", () =>
   const [soft, hard] = [15, 40].map((kmh) =>
     lands({ kind: "windy", kmh, angle: 0 }),
   );
+
   assert.ok(
     still.vx === 0 && soft.vx > 5 && hard.vx > 2 * soft.vx,
     [soft.vx, hard.vx].join(),
@@ -42,12 +43,15 @@ test("the wind carries the ball its own way, further the harder it blows", () =>
 test("every weather can be drawn, names itself, and keeps its wind within its limits", () => {
   const random = seeded(3);
   const seen = new Set();
+
   for (let i = 0; i < 300; i++) {
     const weather = draw_weather(random);
     const [least, most] = WEATHER[weather.kind].wind;
+
     assert.ok(weather.kmh >= least && weather.kmh <= most);
     assert.ok(weather_text(weather).startsWith(WEATHER[weather.kind].name));
     seen.add(weather.kind);
   }
+
   assert.equal(seen.size, Object.keys(WEATHER).length);
 });

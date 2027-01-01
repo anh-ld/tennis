@@ -100,9 +100,11 @@ export function create_picture(
   const feelings = effects ? create_celebrations(t, who, tv) : null;
 
   const tips = settings.tips ? create_tips(t, app, played) : null;
+
   t.tips = tips;
 
   const ground = (t.mcNet.tint = ground_tint(court));
+
   t.mcNet.keep = NET;
   mcGround._visible = false; // it is part of the stadium's picture
   t.mcStep0.tint = t.mcStep1.tint = () => court.dust;
@@ -117,22 +119,28 @@ export function create_picture(
       },
     },
   }; // the TV camera draws its own lines, sharp from close by
+
   const paint_ground = (own, world, from = game) => {
     paint_shape(from, mcGround._id, own, world, ground);
     if (effects) paint_surface(own, world, court, lines, climate);
   };
+
   t.mcStadium.paint = (ctx, world, part) => {
     if (tv.replaying()) return; // the TV camera covers it
     stadium.paint(ctx, world, (own) => paint_ground(own, world));
     sky?.splashes(ctx, world);
     marks?.paint(ctx, world);
+
     if (!tv.on()) {
       tips?.paint_spot(ctx, world);
       spectacle?.paint_words(ctx, world, part);
     }
+
     cast.draw(world, part);
   };
+
   const keep_top = create_kept(600, 44);
+
   t.mcScore.paint = (ctx, world, part) => {
     keep_top(
       ctx,
@@ -144,24 +152,30 @@ export function create_picture(
       },
     );
   };
+
   t.mcOver.paint = (ctx, world, part) => {
     if (tv.replaying()) return;
+
     if (!tv.on()) {
       extras?.paint(ctx, world);
       reasons.paint(ctx, world);
     }
+
     sky?.falling(ctx, world);
     stadium.paint_over(ctx, world);
+
     if (!tv.on()) {
       spectacle?.paint(ctx, world, part);
       tips?.paint(ctx, world, part);
     }
   };
+
   if (effects)
     t.mcTv.paint = (ctx, world, part) => {
       tv.paint(ctx, world, part);
       if (tv.replaying()) sky?.falling(ctx, world);
     };
+
   t.mcTrail._visible = effects;
   t.all_for_vietnam = stadium.all_for_vietnam;
 

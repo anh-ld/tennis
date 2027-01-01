@@ -36,8 +36,10 @@ const inner = (clip) =>
 
 export function animation({ _currentframe: now, _sprite: { labels } }) {
   let label = "wait";
+
   for (const name in labels)
     if (labels[name] <= now && labels[name] >= labels[label]) label = name;
+
   return label;
 }
 
@@ -86,10 +88,13 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
           drawing._currentframe - (drawing._playing ? 1 - way : 0),
         )
       : 1;
+
     return { plain, frame, motion: flowing(way) };
   };
+
   function flowing(way) {
     if (clip.motion !== last) [before, last] = [last, clip.motion];
+
     return before && last
       ? {
           ...last,
@@ -104,7 +109,9 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
     if (serve) return "strike";
     if (over > 0.5 || (label === "smash" && !met)) return "smash";
     const side = label === "smash" ? (x < -8 ? "back" : "fore") : label;
+
     if (volley > 0.5) return `${side}_volley`;
+
     return strokes[side];
   }
 
@@ -112,6 +119,7 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
     const { mood, weary = 0 } = act ?? {},
       save = motion?.dive ? "dive" : own_save; // everybody dives for a ball that passes them
     const next = mood && ["wait", "win", "lose"].includes(plain) ? mood : plain;
+
     if (next !== label)
       [label, from, since, began, tossed] = [next, shown, now, frame, null];
     if (label === "toss" && frame < 8) tossed = [frame, now];
@@ -120,6 +128,7 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
     // The body turns over to a new aim, and to or from a cut under the ball, as when the arrow changes in the middle of a swing.
     const turned =
       since === now ? 1 : 1 - Math.exp(-Math.max(0, now - aimed) / TURN_TIME);
+
     aim += ((motion?.aim ?? 0) - aim) * turned;
     cut +=
       ((stroke && name === strokes[label] && motion?.cut ? motion.cut : 0) -
@@ -127,16 +136,21 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
       turned;
     const passed = Math.max(0, now - aimed),
       runs = plain === "left" || plain === "right";
+
     aimed = now;
+
     if (!runs) heading = null;
     else if (motion && Math.hypot(motion.ux, motion.uz) > 0.05) {
       const to = Math.atan2(motion.ux, motion.uz),
         off = to - (heading ?? to);
+
       heading =
         to -
         Math.atan2(Math.sin(off), Math.cos(off)) * Math.exp(-passed / VEER);
     }
+
     const out = is_overhead(name) ? swings_out(motion?.aim ?? 0) : null;
+
     if (outward !== null && out !== null && out !== outward)
       [from, since, began] = [shown, now, frame];
     outward = out;
@@ -161,6 +175,7 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
           ? Math.max(7, tossed ? tossed[0] + (now - tossed[1]) / STEP : 7 + own)
           : frame,
     );
+
     // Overhead it starts late, as until then the racket still comes from where it waited.
     swoosh =
       motion && stroke && frame > 2.4 && frame < 9
@@ -188,6 +203,7 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
       by_time,
       stroke && began < 3 ? (frame - began) / (3 - began) : 0,
     );
+
     // The racket goes the short way round, also after a swing through a whole circle.
     if (from)
       from.turn +=
@@ -198,17 +214,20 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
       const aside =
           (target.r[0] - target.chest[0]) * (name.startsWith("back") ? -1 : 1),
         over = stroke && !is_overhead(name) ? clamp(aside / 10, 0, 1) : 0;
+
       if (over) {
         const [a, b] = [from, target].map(({ r, chest }) =>
             plus(plus(r, chest, -1), shown.chest),
           ),
           round = round_front(a, b, shown.chest, done);
+
         shown.r = shown.r.map((v, i) => mix(v, round[i], over));
       }
     } else shown = target;
     const reach = plus(shown.r, shown.chest, -1),
       gap = hand ? plus(reach, hand, -1) : [0, 0, 0],
       quick = Math.min(1, (FASTEST * passed) / STEP / (length(gap) || 1));
+
     hand = hand ? plus(hand, gap, quick) : reach;
     if (quick < 1) shown = { ...shown, r: plus(hand, shown.chest) };
     const held = {
@@ -216,11 +235,14 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
       effort: STROKES.includes(label) && frame < 7,
       swings: stroke || label === "toss",
     };
+
     tired +=
       ((label === "wait" || label === "serve" ? weary : 0) - tired) *
       (1 - Math.exp(-passed / TIRED));
+
     if (tired > 0.01) {
       const breath = 1.6 * Math.sin(now / 130);
+
       held.chest = [
         held.chest[0],
         held.chest[1] + tired * (4 + breath),
@@ -228,12 +250,14 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
       ];
       held.nod = (held.nod ?? 0) + 0.35 * tired;
     }
+
     return held;
   }
 
   // The first steps of a run: low, and far over the feet.
   function drive(pose, { ux, uz, slide_x, slide_z }) {
     const push = 1 - Math.min(1, Math.hypot(slide_x, slide_z));
+
     return {
       ...pose,
       hip: [pose.hip[0] + ux * 3 * push, pose.hip[1] + 4 * push],
@@ -257,6 +281,7 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
       (up ? -6.2 : b) - up,
       c + (outer ? z * 13 : 0),
     ];
+
     return {
       ...pose,
       hip: [pose.hip[0] + x * 5, pose.hip[1] + low, pose.hip[2]],
@@ -277,12 +302,15 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
 
   let gaze = 0,
     looked = 0;
+
   // Turns the head to the ball, which is at an angle, or null if there is nothing to look at.
   function watch(pose, left, angle, now) {
     const to = angle === null ? 0 : gaze_at(angle, pose, left, label);
+
     gaze +=
       (to - gaze) * (1 - Math.exp(-Math.min(200, now - looked) / LOOK_TIME));
     looked = now;
+
     return gaze;
   }
 
@@ -292,12 +320,15 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
       x + a * side * wide,
       foot + b * size + c * (back ? -1 : 1) * Math.tan(PITCH) * size,
     ];
+
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = "#ffffff";
+
     for (let i = 1; i < swoosh.length; i++) {
       const [[a, b], [c, d]] = [swoosh[i - 1], swoosh[i]].map((ends) =>
         ends.map(place),
       );
+
       ctx.globalAlpha = 0.42 * (i / swoosh.length) ** 1.6;
       ctx.beginPath();
       for (const [px, py] of [a, b, d, c]) ctx.lineTo(px, py);
@@ -314,6 +345,7 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
     filmed(moment, now, angle = null) {
       const held = pose(moment, now),
         left = clip.hand < 0;
+
       return {
         pose: { ...held, memory, gaze: watch(held, left, angle, now) },
         swoosh,
@@ -327,6 +359,7 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
       const now = performance.now();
       const held = pose(live(way), now, clip.act),
         { spin = 0 } = held;
+
       held.memory = memory;
       held.gaze =
         label === "win" || label === "lose"
@@ -340,6 +373,7 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
                 : null,
               now,
             );
+
       // A clip that is mirrored shows a left-hander, seen from the front or from behind.
       return {
         m: { a: Math.abs(a / d), d: 1, e: x, f: y + FOOT * d },
@@ -367,6 +401,7 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
       if (!spot || !surface) return;
       const [a, , , d, x, y] = world,
         { x: at, w, h, from_x, from_y } = spot;
+
       if (swoosh)
         draw_swoosh(
           ctx,
@@ -385,6 +420,7 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
       if (!spot) return;
       const { x: at, w, h, foot_x, foot_y } = spot,
         [a] = ground;
+
       ctx.setTransform(...ground);
       ctx.globalAlpha = alpha;
       ctx.drawImage(
@@ -406,6 +442,7 @@ export function create_figure(clip, player, { back, ground, light, ball }) {
 // Wiped, and made again only when it is too small, as that is slow.
 function clear(canvas, w, h) {
   const own = canvas.getContext("2d");
+
   if (canvas.width < w || canvas.height < h)
     [canvas.width, canvas.height] = [
       Math.max(canvas.width, w + 32),
@@ -413,6 +450,7 @@ function clear(canvas, w, h) {
     ];
   own.globalCompositeOperation = "source-over";
   own.clearRect(0, 0, w, h);
+
   return own;
 }
 
@@ -421,16 +459,21 @@ export function create_cast(clips, figures) {
   let frame = null,
     dark = null,
     dark_is = null;
+
   clips.forEach((mc, i) => {
     mc.instead = (ctx, world) => figures[i].paint(ctx, world, frame);
   });
+
   return {
     draw(world, part) {
       const seen = clips.flatMap((mc, i) => (mc._visible ? [i] : []));
+
       if (!seen.length) {
         frame = null;
+
         return;
       }
+
       dark_is = null;
       frame = render_sheet(
         seen.map((i) =>
@@ -445,16 +488,19 @@ export function create_cast(clips, figures) {
     },
     shadow(i, ctx, ground, color) {
       if (!frame) return;
+
       if (dark_is !== color) {
         dark ??= document.createElement("canvas");
         const { w, h, y, canvas } = frame,
           own = clear(dark, w, h);
+
         own.drawImage(canvas, 0, y, w, h, 0, 0, w, h);
         own.globalCompositeOperation = "source-in";
         own.fillStyle = dark_is = color;
         own.fillRect(0, 0, w, h);
         own.globalCompositeOperation = "source-over";
       }
+
       figures[i].shadow(ctx, ground, { canvas: dark, y: 0 });
     },
   };

@@ -16,9 +16,11 @@ function start(services) {
       ...services,
     }),
     { root } = movie;
+
   const run = (n = 12) => {
     for (let i = 0; i < n; i++) movie.step();
   };
+
   const press = (...codes) => {
     for (const code of codes) {
       movie.key_down(code);
@@ -26,11 +28,14 @@ function start(services) {
       run();
     }
   };
+
   const screen = () =>
     Object.entries(game.sprites[352].labels).find(
       ([, frame]) => frame === root._currentframe,
     )?.[0];
+
   run();
+
   return {
     movie,
     root,
@@ -45,6 +50,7 @@ function start(services) {
 test("Space alone goes from the title to a quick match, and the next time with the same picks", () => {
   const picks = { ...NO_PICKS },
     first = start({ picks });
+
   assert.deepEqual(
     first.sounds.filter((id) => id === 4),
     [],
@@ -65,11 +71,13 @@ test("Space alone goes from the title to a quick match, and the next time with t
   assert.equal(first.screen(), "play");
 
   const again = start({ picks: { ...picks } });
+
   again.press(SPACE, SPACE, SPACE, SPACE);
   again.run();
   again.press(SPACE);
   assert.equal(again.screen(), "play");
   const { players, court, weather } = again.root.fixture;
+
   assert.deepEqual(
     [...players.map(({ name }) => name), court.surface, weather.kind],
     [picks.you, picks.them, picks.court, picks.sky],
@@ -79,6 +87,7 @@ test("Space alone goes from the title to a quick match, and the next time with t
 test("the arrows change the settings, and reach the way back", () => {
   const g = start(),
     { settings } = g.movie.app;
+
   g.press(DOWN, DOWN, DOWN, SPACE);
   assert.equal(g.screen(), "settings");
   g.press(UP);
@@ -100,6 +109,7 @@ test("the arrows change the settings, and reach the way back", () => {
 
 test("the mouse takes over from the keys, and the keys from the mouse", () => {
   const g = start();
+
   assert.equal(g.over(), 629);
   g.movie.mouse_move(5, 5);
   g.run();
@@ -120,6 +130,7 @@ test("odd picks in the storage are left out", () => {
       saved = value;
     },
   });
+
   assert.deepEqual(load_picks(storage), NO_PICKS);
   save_picks(storage, {
     you: ROSTER[3].name,

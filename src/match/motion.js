@@ -50,12 +50,15 @@ export function create_motion(mc, ball, near, court) {
     const [dx, dz] = last
       ? [across(last[0]), ahead(last[1])].map((v) => -v)
       : [0, 0];
+
     last = [mc.vx, mc.vy];
     const pace = Math.hypot(dx, dz),
       moving = mc.stat === PS_WAIT && pace > 0.5 && pace < 40;
+
     if (moving) {
       // From a standstill the first step goes straight there.
       const quick = now.ux || now.uz ? 0.45 : 1;
+
       now.ux += (dx / pace - now.ux) * quick;
       now.uz += (dz / pace - now.uz) * quick;
     } else now.ux = now.uz = 0;
@@ -68,6 +71,7 @@ export function create_motion(mc, ball, near, court) {
     const path = flight(ball, court, Math.max(1, Math.round(steps) + 1)),
       at = path.at(-1 - SWING) ?? path[0],
       next = path[path.indexOf(at) + 1];
+
     return (
       stroke_at(
         { ...at, ax: next ? next.vx - at.vx : ball.ax },
@@ -96,6 +100,7 @@ export function create_motion(mc, ball, near, court) {
 
   function step() {
     const coming = ball.moving === 1 && ball.side === (near ? 1 : 0);
+
     run();
     if (coming && side === false && ball.ay) hop = HOP + SINK;
     side = coming;
@@ -113,6 +118,7 @@ export function create_motion(mc, ball, near, court) {
     const to =
       wanted &&
       Math.sign(across(ball.vx + ball.ax * Math.max(0, steps)) || 1) * wanted;
+
     now.ready += (to - now.ready) * 0.35;
     // Where the ball comes from. A swing keeps to what it started with.
     if (mc.stat !== PS_STROKE)
@@ -162,20 +168,24 @@ export function create_motion(mc, ball, near, court) {
       const { vx, vy, vh: h } = flight(ball, court, SWING - mc.cnt).at(-1);
       const x = across(vx),
         z = ahead(vy);
+
       now.met = z > -110 && z < 150 && Math.abs(x) < 160 ? 1 : 0;
       const deep = clamp(z * UNIT, -10, 30);
       // A ball further ahead than an arm reaches is drawn higher or lower on the screen, so the racket goes most of the way there.
       const rest =
         clamp((z * 0.93 - deep * 0.45) * 0.7, -20, 35) * (near ? 1 : -1);
+
       Object.assign(now, {
         x: x * UNIT,
         z: deep,
         h: clamp(h * UNIT + LIFT + rest, 8, now.over === 1 ? 190 : 165),
       });
     }
+
     now.dive = mc.dive ? 1 : 0;
     mc.motion = { ...now };
   }
+
   return { step };
 }
 
@@ -184,6 +194,7 @@ export function create_motions(t, court) {
     create_motion(mc, t.mcBall, i === 0, court),
   );
   let played_on = false;
+
   return {
     moved() {
       played_on = true;

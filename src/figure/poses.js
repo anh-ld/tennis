@@ -23,6 +23,7 @@ const SEATED = {
   r: [8, -29, 13],
   l: [-8, -29, 13],
 };
+
 export const CREW = {
   kid: LOW,
   umpire: SEATED,
@@ -50,14 +51,17 @@ function run(frame, to) {
   const bounce = Math.abs(Math.sin(phase)) * 4.5;
   const [way, ahead] = [Math.sin(to), Math.cos(to)];
   const stride = 20 - 8 * Math.max(0, -ahead); // shorter steps backwards
+
   const leg = (at, wide) => {
     const along = 3 * Math.abs(way) + stride * Math.cos(at);
+
     return [
       way * along + ahead * wide,
       -6.2 - Math.max(0, -Math.sin(at)) * 17 - Math.max(0, -Math.cos(at)) * 6,
       ahead * along - way * wide,
     ];
   };
+
   const swing = Math.cos(phase),
     k = (way + 1) / 2,
     twist = way * 0.85 + 0.2 * swing;
@@ -65,6 +69,7 @@ function run(frame, to) {
   // The elbow stays by the side, and the forearm carries the racket low, to where the run goes, or at the ball on the way back.
   const chest = [way * 10, -56 - bounce, 5 * Math.abs(ahead) + 5 * ahead],
     [px, pz] = [way + 0.25 * Math.abs(ahead), Math.abs(ahead)];
+
   return {
     ...base,
     hip: [0, -35.5 - bounce],
@@ -98,6 +103,7 @@ const tracks = memo((label) => {
     at,
     { ...base, ...key, stance: stance_of({ ...base, ...key }) },
   ]);
+
   return [...new Set(keys.flatMap(([, key]) => Object.keys(key)))].map(
     (part) => [part, keys.map(([at, key]) => [at, key[part] ?? 0])],
   );
@@ -107,12 +113,15 @@ const tracks = memo((label) => {
 // heading is the direction of a run, if it is known.
 export function pose_at(label, frame, time = 0, heading = null) {
   const breath = Math.sin(time / 13);
+
   if (label === "right" || label === "left")
     return run(frame, heading ?? (label === "right" ? 1 : -1) * (Math.PI / 2));
+
   if (label === "wait") {
     const sway = Math.sin(time / 3.6),
       down = Math.abs(sway) * 1.8;
     const [x, , z] = READY.chest;
+
     return {
       ...READY,
       hip: [sway * 2.2, READY.hip[1] + down, READY.hip[2]],
@@ -123,12 +132,15 @@ export function pose_at(label, frame, time = 0, heading = null) {
       l: [READY.l[0] + sway * 2.6, READY.l[1] + down, READY.l[2]],
     };
   }
+
   if (label === "serve") return { ...base, ...STROKES.toss[0][1] };
   if (CHEERS[label]) return cheer(CHEERS[label], frame, time);
+
   // The head shakes slowly, and the weight goes from foot to foot.
   if (label === "lose") {
     const sway = Math.sin(time / 16),
       no = Math.sin(time / 5) * Math.max(0, Math.sin(time / 32));
+
     return {
       ...LOSE,
       hip: [4 * sway, -40.5],
@@ -139,9 +151,11 @@ export function pose_at(label, frame, time = 0, heading = null) {
       head: LOSE.head + 0.2 * no,
     };
   }
+
   if (label === "win") {
     const pump = Math.sin(time / 12),
       rise = 1 + 1.5 * pump;
+
     return {
       ...PROUD,
       head: 0.05,
@@ -152,6 +166,7 @@ export function pose_at(label, frame, time = 0, heading = null) {
       twist: 0.15 * pump,
     };
   }
+
   if (label === "stand")
     return {
       ...STAND,
@@ -161,6 +176,7 @@ export function pose_at(label, frame, time = 0, heading = null) {
       l: [-13, -46 - breath * 0.4, 2],
       turn: 0.16 + Math.sin(time / 17) * 0.03,
     };
+
   return Object.fromEntries(
     tracks(label).map(([part, points]) => [part, ramp(points, frame)]),
   );

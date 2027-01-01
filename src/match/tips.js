@@ -57,6 +57,7 @@ export function create_tips(t, app, court) {
   function chance(path, vx, vy) {
     let first = -1,
       last = -1;
+
     for (let k = 0; k + SWING < path.length; k++) {
       // The stroke only depends on where the ball will be, so its flight is enough.
       const now = {
@@ -64,6 +65,7 @@ export function create_tips(t, app, court) {
         ax: path[k + 1].vx - path[k].vx,
         lift: ball.lift ?? 1,
       };
+
       if (
         path[k + SWING].bound !== 1 ||
         !can_hit(
@@ -75,35 +77,43 @@ export function create_tips(t, app, court) {
         if (first >= 0) break;
         continue;
       }
+
       if (first < 0) first = k;
       last = k;
     }
+
     return first < 0 ? null : [first, last];
   }
 
   // The place that leaves most time to press after running there. Where you are is best if that will do.
   function find_spot(path) {
     let best = null;
+
     const consider = (x, y) => {
       const found = chance(path, x, y);
+
       if (!found) return;
       const far = Math.max(Math.abs(x - me.vx), Math.abs(y - me.vy));
       const left = Math.min(
         PLENTY,
         found[1] - Math.max(found[0], far ? REACT + far / me.footwork : 0),
       );
+
       if (!best || left > best.left || (left === best.left && far < best.far))
         best = { x, y, left, far };
     };
+
     consider(me.vx, me.vy);
     for (const at of path)
       if (at.bound === 1 && at.vh <= HIT_Z)
         consider(at.vx - me.hand * 25, clamp(at.vy + 20, 40, 420));
+
     return best;
   }
 
   function lands_out(path) {
     const at = path.find(({ bounce }) => bounce);
+
     return !!at && is_out(at, 1, t.rally_cnt === 1, t.serve_pos);
   }
 
@@ -152,6 +162,7 @@ export function create_tips(t, app, court) {
   // The first time a tip comes up the match waits for its key, so that there is time to read it.
   function wait_for_reader() {
     const { keys, text, stops } = words() ?? {};
+
     if (!stops || lesson.seen.includes(text)) return;
     lesson.seen.push(text);
     waiting = CODES[keys];
@@ -159,8 +170,10 @@ export function create_tips(t, app, court) {
 
   function look() {
     ready = false;
+
     if (me.stat === PS_TOSS) {
       const stroke = stroke_at(ball, me.vx, me.hand).stroke_type;
+
       ready =
         me.cnt >= SERVE_FROM &&
         stroke === SMASH &&
@@ -168,11 +181,13 @@ export function create_tips(t, app, court) {
       wait = ready ? 0 : 3;
     } else if (coming() && !out) {
       const path = flight(ball, court);
+
       ready = me.stat === PS_WAIT && path[SWING]?.bound === 1 && sure(path);
       const found = ready
         ? [0]
         : (chance(path, me.vx, me.vy) ??
           (spot && chance(path, spot.x, spot.y)));
+
       wait = found ? found[0] : 99;
     }
   }
@@ -193,6 +208,7 @@ export function create_tips(t, app, court) {
         keys: "sides",
         text: "Hold one while you hit, to aim",
       };
+
     if (me.stat === PS_SERVE)
       return knows(lesson, "serve")
         ? aim || null
@@ -217,6 +233,7 @@ export function create_tips(t, app, court) {
       return (
         spot && { keys: "arrows", text: "Run to the yellow spot", stops: true }
       );
+
     return { keys: "space", text: "Wait for the green ring" };
   }
 
@@ -234,6 +251,7 @@ export function create_tips(t, app, court) {
       if (waiting) return 0;
       if (t.play_result || t.between_games) return 1;
       if (me.stat === PS_TOSS) return knows(lesson, "serve") ? 1 : SLOWEST;
+
       return t.rally_cnt
         ? Math.min(1, SLOWEST + ((1 - SLOWEST) * lesson.hit) / ENOUGH.hit)
         : 1;
@@ -250,12 +268,16 @@ export function create_tips(t, app, court) {
     struck({ side, aimed }) {
       spot = null;
       if (over) return;
+
       if (side === 1) {
         const path = flight(ball, court);
+
         out = lands_out(path);
         if (!out) spot = find_spot(path);
+
         return;
       }
+
       if (lesson.hit >= BEFORE_AIM) learn("aim", aimed ? 1 : 0.2); // it does not nag for ever
       if (t.rally_cnt === 1) learn("serve", 1);
       else learn("hit", 1);
@@ -285,6 +307,7 @@ export function create_tips(t, app, court) {
       start(ctx, world);
       const [x, y] = on_screen(spot.x, spot.y),
         grow = 1 + 0.08 * Math.sin(time * 0.5);
+
       for (const [color, width, r] of [
         [NIGHT, 7, 25],
         [YELLOW, 4, 25],
@@ -294,6 +317,7 @@ export function create_tips(t, app, court) {
         ctx.ellipse(x, y + 5, r * grow, r * 0.5 * grow, 0, 0, 7);
         ctx.stroke();
       }
+
       ctx.globalAlpha = 0.35;
       ctx.fillStyle = YELLOW;
       ctx.fill();
@@ -301,9 +325,11 @@ export function create_tips(t, app, court) {
     },
     paint(ctx, world, part) {
       start(ctx, world);
+
       if (ringed()) {
         const [, , , , x, y] = gliding(ball, part);
         const r = 13 + 3 * Math.min(12, wait);
+
         for (const [color, width] of [
           [NIGHT, 7],
           [ready ? GREEN : "#ffffff", 4],
@@ -313,6 +339,7 @@ export function create_tips(t, app, court) {
           ctx.arc(x, y - 3, r, 0, 7);
           ctx.stroke();
         }
+
         if (ready)
           lettering(
             ctx,
@@ -320,7 +347,9 @@ export function create_tips(t, app, court) {
             24,
           );
       }
+
       const say = words();
+
       if (say) strip(ctx, say);
       if (waiting)
         lettering(ctx, [{ c: "The game waits for you", x: 300, y: 335 }], 24);
@@ -331,9 +360,11 @@ export function create_tips(t, app, court) {
 function strip(ctx, { keys, text, lit }) {
   const wide = { space: 84, arrows: 66, sides: 43 }[keys] ?? 0,
     gap = keys ? 14 : 0;
+
   ctx.font = `17px ${LABEL}`;
   const width = wide + gap + ctx.measureText(text.toUpperCase()).width,
     x = 300 - width / 2;
+
   board(ctx, x - 16, 538, width + 32, 48);
   if (keys === "space")
     key(ctx, x, 550, wide, 22, "Space", lit ? GREEN : undefined);

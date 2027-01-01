@@ -11,6 +11,7 @@ const [OX, OY] = on_screen(0, 0);
 // Large soft patches: a few dots enlarged in two steps, so that they stay round.
 function patches(ctx, cells, ...dots) {
   const [middle, soft] = blank(cells * 8);
+
   soft.imageSmoothingQuality = ctx.imageSmoothingQuality = "high";
   soft.drawImage(speckle(cells, ...dots), 0, 0, cells * 8, cells * 8);
   ctx.drawImage(middle, 0, 0, SIZE, SIZE);
@@ -51,6 +52,7 @@ const LOOKS = {
 
 function grain({ tones, fine, coarse, blades }, random) {
   const [canvas, ctx] = blank(TILE * SCALE);
+
   ctx.drawImage(speckle(TILE * SCALE, random, tones, fine), 0, 0);
   if (coarse)
     ctx.drawImage(
@@ -63,22 +65,27 @@ function grain({ tones, fine, coarse, blades }, random) {
   if (!blades) return canvas;
   ctx.scale(SCALE, SCALE);
   ctx.lineWidth = 0.55;
+
   for (const color of ["#0c4a0026", "#c8f05018", "#0c4a0020", "#e6ff8c22"]) {
     ctx.strokeStyle = color;
     ctx.beginPath();
+
     for (let i = 0; i < blades / 4; i++) {
       const x = random() * TILE,
         y = random() * TILE,
         lean = (random() - 0.5) * 2.2,
         long = 1.6 + random() * 2.4;
+
       // A blade over the top edge comes back at the bottom, so that the tiles fit.
       for (const at of y < 4 ? [y, y + TILE] : [y]) {
         ctx.moveTo(x, at);
         ctx.quadraticCurveTo(x, at - long * 0.6, x + lean, at - long);
       }
     }
+
     ctx.stroke();
   }
+
   return canvas;
 }
 
@@ -87,6 +94,7 @@ function cut_lines(ctx, lines) {
   Object.assign(ctx, { strokeStyle: "#000000d0", lineCap: "round" });
   ctx.translate(MARGIN, MARGIN);
   ctx.scale(1 / 20, 1 / 20); // the converted paths count in twentieths
+
   for (const { d, w, join = "round" } of lines) {
     ctx.lineWidth = w * 20;
     ctx.lineJoin = join;
@@ -101,30 +109,38 @@ function surface_picture(surface, lines) {
   const random = seeded(41);
   const look = LOOKS[surface];
   const [canvas, ctx] = blank(SIZE * SCALE);
+
   ctx.scale(SCALE, SCALE);
   patches(ctx, 9, random, look.tones, look.patch[0]);
   patches(ctx, 34, random, look.tones, look.patch[1]);
   // The grain is finer at the far end of the court.
   const pattern = ctx.createPattern(grain(look, random), "repeat");
+
   ctx.fillStyle = pattern;
   const band = 24;
+
   for (let y = 0; y < SIZE; y += band) {
     const size = (0.72 + (0.28 * y) / SIZE) / SCALE;
+
     pattern.setTransform(new DOMMatrix([size, 0, 0, size, y * 7, y]));
     ctx.fillRect(0, y, SIZE, band);
   }
+
   cut_lines(ctx, lines);
+
   return (pictures[surface] = canvas);
 }
 
 // Blots with uneven edges, as canvas. amount(noise, out) says how much there is at a place, from 0 to 1, where noise goes from 0 to 1
 // and out is how far outside the lines it is, below 0 inside them.
 const FINE = 560;
+
 function blots(random, cells, [r, g, b], amount) {
   const [canvas, ctx] = blank(FINE),
     image = ctx.createImageData(FINE, FINE);
   const dots = Array.from({ length: 4 * cells * cells }, random),
     soft = (v) => v * v * (3 - 2 * v);
+
   // They look flat on the ground, so they are wider than high.
   const noise = (x, y, size) => {
     const u = (x / FINE) * size,
@@ -133,15 +149,18 @@ function blots(random, cells, [r, g, b], amount) {
       j = Math.floor(v),
       [k, l] = [soft(u - i), soft(v - j)];
     const at = (p, q) => dots[(q * cells + p) % dots.length];
+
     return (
       (at(i, j) * (1 - k) + at(i + 1, j) * k) * (1 - l) +
       (at(i, j + 1) * (1 - k) + at(i + 1, j + 1) * k) * l
     );
   };
+
   for (let y = 0; y < FINE; y++) {
     const down = (y / FINE) * SIZE - MARGIN,
       vy = (down - OY) * 2,
       wide = on_screen(1, vy)[0] - OX;
+
     for (let x = 0; x < FINE; x++) {
       const vx = ((x / FINE) * SIZE - MARGIN - OX) / wide;
       const out = Math.max(
@@ -153,21 +172,27 @@ function blots(random, cells, [r, g, b], amount) {
         0,
         1,
       );
+
       if (value) image.data.set([r, g, b, 255 * value], 4 * (y * FINE + x));
     }
   }
+
   ctx.putImageData(image, 0, 0);
+
   return canvas;
 }
 
 // What the weather leaves on the ground. Puddles show the sky, and hardly any are where the ball bounces. Snow is swept off the court.
 const PUDDLES = { hard: 0.4, clay: 0.26, grass: 0.1 };
+
 function cover_ground(ctx, surface, cover) {
   const lay = (...how) => ctx.drawImage(blots(...how), 0, 0, SIZE, SIZE);
+
   if (cover === "wet") {
     ctx.fillStyle = surface === "clay" ? "#3a12002c" : "#06183026";
     ctx.fillRect(0, 0, SIZE, SIZE);
     const more = (out) => 0.05 * clamp(out / 30, -1.6, 1);
+
     lay(
       seeded(5),
       48,
@@ -186,16 +211,19 @@ function cover_ground(ctx, surface, cover) {
 }
 
 let covered = {};
+
 function covered_picture(surface, lines, cover) {
   if (covered.surface === surface && covered.cover === cover)
     return covered.canvas;
   const [canvas, ctx] = blank(SIZE * SCALE);
+
   ctx.drawImage(surface_picture(surface, lines), 0, 0);
   ctx.scale(SCALE, SCALE);
   ctx.imageSmoothingQuality = "high";
   cover_ground(ctx, surface, cover);
   cut_lines(ctx, lines);
   covered = { surface, cover, canvas };
+
   return canvas;
 }
 
@@ -220,6 +248,7 @@ export function paint_surface(
   );
   if (night || dull) return;
   const sun = ctx.createLinearGradient(60, 60, 560, 600);
+
   sun.addColorStop(0, "#fff3c022");
   sun.addColorStop(0.5, "#fff3c000");
   sun.addColorStop(1, "#0a103024");

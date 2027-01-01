@@ -22,6 +22,7 @@ const LAND = {
   fr: [18, -6.2, 2],
   fl: [-17, -6.2, -1],
 };
+
 export const STROKES = {
   fore: [
     [
@@ -776,6 +777,7 @@ const finish = (label, ...keys) => [
   ...keys,
   ...STROKES[label].slice(-2),
 ];
+
 // A serve to the racket's side: the body comes round to where the ball goes, and no further.
 // The straight arm swings the racket after the ball through half a circle, from straight up to straight down on that side, and the leg behind kicks up.
 STROKES.strike_out = [

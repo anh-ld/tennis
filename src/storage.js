@@ -6,6 +6,7 @@ export function read(storage, key) {
     return null;
   }
 }
+
 export function write(storage, key, value) {
   try {
     storage().setItem(key, JSON.stringify(value));

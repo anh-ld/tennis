@@ -59,6 +59,7 @@ const MENU = [
 function ball(ctx, x, y, r) {
   disc(ctx, NIGHT, x, y, r + 2.5);
   const paint = ctx.createRadialGradient(x - r / 3, y - r / 3, 0, x, y, r);
+
   paint.addColorStop(0, "#eaffb0");
   paint.addColorStop(1, "#9be03c");
   disc(ctx, paint, x, y, r);
@@ -71,6 +72,7 @@ function ball(ctx, x, y, r) {
 // over() is the button under the mouse, if any.
 function title_page(over) {
   let time = -1; // steps so far; the name stands still until the first
+
   return {
     step() {
       time++;
@@ -83,6 +85,7 @@ function title_page(over) {
         .map((c, i) => {
           const from = left + ctx.measureText(NAME.slice(0, i)).width;
           const x = from + ctx.measureText(c).width / 2;
+
           return { c, x, y: NAME_Y + ((x - 300) / 100) ** 2 * 1.6 };
         })
         .filter(({ c }) => c !== " ");
@@ -93,6 +96,7 @@ function title_page(over) {
         letters[n % round < letters.length ? n % round : round - (n % round)];
       const hop = Math.floor(now / HOP),
         way = (now % HOP) / HOP;
+
       if (time >= 0) {
         for (const [ago, one] of [
           [way, stop(hop)],
@@ -100,9 +104,12 @@ function title_page(over) {
         ])
           one.y += 7 * Math.exp(-ago * 4) * Math.cos(ago * 9);
       }
+
       lettering(ctx, letters, NAME_SIZE, { top: NAME_Y });
+
       if (time >= 0) {
         const [a, b] = [stop(hop), stop(hop + 1)];
+
         ball(
           ctx,
           a.x + (b.x - a.x) * way,
@@ -114,6 +121,7 @@ function title_page(over) {
       board(ctx, 160, 202, 280, 178);
       MENU.forEach(({ id, text, box: [x, y, w, h] }) => {
         const lit = over()?._id === id;
+
         choice(ctx, text, x, y, w, h, lit && YELLOW, h > 32 ? 28 : 19);
         if (lit && h > 32) ball(ctx, x + 22, y + h / 2, 8);
       });
@@ -138,23 +146,28 @@ const screen = {
   1: (t, movie) => {
     const { app } = movie,
       main = t._parent;
+
     t.stop();
     app.on_mood("");
     app.on_say("");
     music(main, "title");
     t.focus = () => part_of(t, MENU[0].id);
     const page = title_page(() => movie.hovered);
+
     t.mcDemo.paint = page.paint;
     if (!app.settings.effects) return;
     const demo = create_demo(movie.game, app.settings);
+
     demo.step(); // so that the first picture has it, and not the menu on white
     scenery_of(t)._visible = false;
     t.onUnload = demo.end;
     t.secret = demo.all_for_vietnam;
+
     t.mcDemo.paint = (...canvas) => {
       demo.paint(...canvas);
       page.paint(...canvas);
     };
+
     t.onEnterFrame = () => {
       demo.step();
       page.step();

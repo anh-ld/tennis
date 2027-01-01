@@ -26,25 +26,31 @@ test("EventBus dispatches domain:action events, isolates errors, and unsubscribe
   const bus = create_bus();
   const seen = [];
   const { warn } = console;
+
   console.warn = () => {};
+
   try {
     bus.on(Events.MATCH_POINT, () => {
       throw new Error("boom");
     });
     const off = bus.on(Events.MATCH_POINT, (p) => seen.push(p.speed));
+
     bus.emit(Events.MATCH_POINT, { speed: 42 });
     off();
     bus.emit(Events.MATCH_POINT, { speed: 50 });
   } finally {
     console.warn = warn;
   }
+
   assert.deepEqual(seen, [42]);
 });
 
 test("the extra outfits come only with what unlocks them, and a broken check locks them", () => {
   const names = () => available_outfits().map(({ id }) => id);
   const free = names();
+
   assert.ok(!free.includes("cyber"));
+
   try {
     setEntitlementResolver((key) => key === "premium_outfits");
     assert.ok(names().includes("cyber"));
@@ -61,12 +67,14 @@ test("the extra outfits come only with what unlocks them, and a broken check loc
 
 test("Play.fun adapter is a no-op without credentials and buffers points until match over", async () => {
   const bus = create_bus();
+
   assert.equal(
     await initPlayFun(bus, { document: { querySelector: () => null } }),
     null,
   );
 
   const calls = [];
+
   class FakeSDK {
     constructor(cfg) {
       calls.push(["new", cfg.gameId]);
@@ -81,6 +89,7 @@ test("Play.fun adapter is a no-op without credentials and buffers points until m
       calls.push(["save"]);
     }
   }
+
   const env = {
     __PLAYFUN_GAME_ID__: "uuid-123",
     PlayFunSDK: FakeSDK,
@@ -89,6 +98,7 @@ test("Play.fun adapter is a no-op without credentials and buffers points until m
     removeEventListener() {},
   };
   const hook = await initPlayFun(bus, env);
+
   assert.ok(hook);
   bus.emit(Events.MATCH_POINT, { winner: 0 });
   bus.emit(Events.MATCH_POINT, { winner: 1 });
@@ -102,6 +112,7 @@ test("Play.fun adapter is a no-op without credentials and buffers points until m
   const totalAdded = calls
     .filter(([op]) => op === "add")
     .reduce((s, [, n]) => s + n, 0);
+
   assert.equal(
     totalAdded,
     PLAYFUN_POINTS.POINT_WON +
@@ -129,6 +140,7 @@ test("spectacle triggers opening hook, smash, ace and line-clip", () => {
     mcBall: { vx: 180, vy: 0, _x: 300, _y: 260, bound: 1, side: 0 },
   };
   const spec = create_spectacle(t);
+
   spec.new_point();
   assert.equal(t.spectacle_state().lastCallout, "PLAY!");
 
@@ -137,10 +149,12 @@ test("spectacle triggers opening hook, smash, ace and line-clip", () => {
   t.mcPlayer0.stroke_type = SMASH;
   spec.struck({ side: 0, speed: 42 });
   const { particles } = t.spectacle_state();
+
   assert.ok(particles > 0);
 
   // Paint safely with fake canvas
   const { page, texts } = fake_canvas();
+
   spec.paint(page, [1, 0, 0, 1, 0, 0], 1);
 
   // The words are painted apart, behind the ball
@@ -161,9 +175,12 @@ test("spectacle triggers opening hook, smash, ace and line-clip", () => {
   // A replay may hold the match while ACE! is still up: the next point starts without it
   const written = () => {
     const { page: next, texts } = fake_canvas();
+
     spec.paint_words(next, [1, 0, 0, 1, 0, 0], 1);
+
     return texts;
   };
+
   assert.ok(written().length > 0);
   spec.new_point();
   assert.deepEqual(written(), []);
@@ -176,6 +193,7 @@ test("only a finger as the main pointer shows the touch controls from the start"
     ontouchstart: null,
     navigator: { maxTouchPoints: 10 },
   };
+
   assert.equal(detect_touch_device(laptop), false);
   assert.equal(
     detect_touch_device({ matchMedia: () => ({ matches: true }) }),
@@ -197,6 +215,7 @@ test("touch joystick handles deadzone, 8-way vectors, multi-touch independence, 
   const makeEl = () => {
     const map = {};
     const cls = new Set();
+
     return {
       hidden: true,
       textContent: "",
@@ -222,6 +241,7 @@ test("touch joystick handles deadzone, 8-way vectors, multi-touch independence, 
       fire: (k, ev) => map[k]?.(ev),
     };
   };
+
   const log = [];
   const container = makeEl(),
     stick = makeEl(),
@@ -237,6 +257,7 @@ test("touch joystick handles deadzone, 8-way vectors, multi-touch independence, 
     isReady: () => true,
     getActionLabel: () => "SERVE",
   });
+
   touch.enable();
   touch.sync(true);
   assert.equal(container.hidden, false);
@@ -244,6 +265,7 @@ test("touch joystick handles deadzone, 8-way vectors, multi-touch independence, 
   assert.ok(action.classList.has("ready"));
 
   const noop = () => {};
+
   stick.fire("pointerdown", {
     pointerId: 1,
     clientX: 95,

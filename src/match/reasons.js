@@ -9,18 +9,22 @@ const CM_ALONG = 3.3,
 
 export function out_by({ mcBall: { vx, vy, side }, rally_cnt, serve_pos }) {
   const forward = past_net(side, vy);
+
   if (forward < 0) return "NET";
   const [x1, x2, far] = landing_box(rally_cnt <= 1, serve_pos, side);
   const long = (forward - far) * CM_ALONG;
   const wide = Math.max(x1 - vx, vx - x2) * CM_ACROSS;
   const by = Math.max(long, wide);
+
   return `${long > wide ? "LONG" : "WIDE"} ${by < 100 ? `${Math.ceil(by)} CM` : `${(by / 100).toFixed(1)} M`}`;
 }
 
 function miss_of({ mcBall, mcPlayer0: { vy } }) {
   const ahead = mcBall.vy - vy;
+
   if (ahead < HIT_Y1) return "TOO EARLY";
   if (ahead > HIT_Y2) return "TOO LATE";
+
   return mcBall.vh > HIT_Z ? "TOO HIGH" : "TOO FAR";
 }
 
@@ -29,6 +33,7 @@ function miss_of({ mcBall, mcPlayer0: { vy } }) {
 export function line_call({ vx, vy, side }, serve, serve_pos) {
   const forward = past_net(side, vy),
     [x1, x2, far] = landing_box(serve, serve_pos, side);
+
   if (forward < 0) return null;
   const lines = [
     [vx - x1, [-1, 0]],
@@ -36,15 +41,18 @@ export function line_call({ vx, vy, side }, serve, serve_pos) {
     [far - forward, [0, side === 0 ? -1 : 1]],
   ];
   const [by, away] = lines.reduce((a, b) => (b[0] < a[0] ? b : a));
+
   return { by, away };
 }
 
 export function create_reasons(t) {
   let missed = null; // your last swing that met no ball
   let why = null;
+
   const say_at = (text, { _x, _y }, below) => {
     why = { c: text, x: clamp(_x, 55, 545), y: clamp(_y + below, 75, 570) };
   };
+
   return {
     new_point() {
       why = missed = null;

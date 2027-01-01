@@ -18,11 +18,14 @@ import { podium, ticks } from "./pieces.js";
 function wrap(ctx, text, width, size) {
   ctx.font = `${size}px ${LABEL}`;
   const lines = [""];
+
   for (const word of text.split(" ")) {
     const longer = `${lines.at(-1)} ${word}`.trim();
+
     if (lines.at(-1) && ctx.measureText(longer).width > width) lines.push(word);
     else lines[lines.length - 1] = longer;
   }
+
   return lines;
 }
 
@@ -49,12 +52,14 @@ const report_page =
     start(ctx, world);
     const size = 30,
       titles = wrap(ctx, headline.toUpperCase(), 360, size); // clear of the back button
+
     titles.forEach((text, i) =>
       heading(ctx, text, 300, (titles.length > 1 ? 62 : 77) + i * 32, size),
     );
     write(ctx, place, 300, 116, { size: 14.5, align: "center" });
     const below = news.length || others.length;
     const y = below ? 0 : 40;
+
     podium(ctx, 150, 322 + y, 84, 9, court);
     paint_hero(ctx, 150, 327 + y, 140, winner, {
       time: time() + part,
@@ -78,10 +83,12 @@ const report_page =
       ["Longest rally", longest],
     ].forEach(([text, ...values], row) => {
       const top = 159 + y + row * 31;
+
       write(ctx, text, 279, top + 18, { size: 12.5, width: 98 });
       values.forEach((value, i) => {
         const w = values.length > 1 ? 80 : 163,
           x = 382 + i * 83;
+
         cell(ctx, x, top, w, 27);
         dots(ctx, value, x + w / 2, top + 20, {
           size: 22,
@@ -92,9 +99,11 @@ const report_page =
     });
 
     if (below) board(ctx, 45, 364, 510, 112);
+
     if (news.length) {
       cell(ctx, 55, 374, 490, 92);
       const shown = news.slice(0, 3);
+
       shown.forEach((text, i) =>
         dots(ctx, text, 300, 426 - (shown.length - 1) * 13 + i * 26, {
           size: 19,
@@ -107,6 +116,7 @@ const report_page =
         write(ctx, "Other matches", 300, 381, { size: 12.5, align: "center" });
       others.slice(0, 3).forEach(([first, low, second], i) => {
         const top = 388 + i * 28;
+
         for (const [text, x, w, color] of [
           [first, 55, 198, YELLOW],
           [`${winner_games(low)} - ${low}`, 257, 86, YELLOW],
@@ -122,6 +132,7 @@ const report_page =
         }
       });
     }
+
     write(ctx, quip, 300, 499, {
       size: 13.5,
       align: "center",
@@ -141,6 +152,7 @@ export const news = {
   script: {
     1: (t, { app }) => {
       const main = t._parent;
+
       t.stop();
       app.on_mood("groove");
       t.mcPage.paint = report_page({ ...main.report, time: ticks(t.mcPage) });

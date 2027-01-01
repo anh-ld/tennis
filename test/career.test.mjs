@@ -42,6 +42,7 @@ const match = (change) => ({
 
 test("matches count towards runs, rivals and records, and only a beaten record is news", () => {
   const career = new_career();
+
   record_match(career, match(), "a");
   assert.deepEqual(
     record_match(career, match({ longest: 9 }), "a").filter((text) =>
@@ -68,11 +69,13 @@ test("the challenge is the same all day, and is done once a day", () => {
   const days = Array.from({ length: 60 }, (_, i) =>
     today(new Date(2026, 0, i + 1)),
   );
+
   assert.ok(new Set(days.map((day) => challenge_of(day).text)).size > 5);
   const day = days.find(
     (it) => challenge_of(it).text === "Win a match on clay",
   );
   const career = new_career();
+
   assert.ok(
     record_match(career, match(), day).includes("Challenge of the day done!"),
   );
@@ -89,6 +92,7 @@ test("outfits open once earned, and that is told once", () => {
       text.startsWith("New outfit"),
     ),
   );
+
   assert.deepEqual(told, [[], [], ["New outfit: NIGHT"], []]);
   assert.deepEqual(record_title(career, null, false), ["New outfit: ROYAL"]);
   assert.deepEqual(record_title(career, 3, true), ["New outfit: GOLD"]);
@@ -105,6 +109,7 @@ test("an outfit changes colors only, and does not add shorts to a player who has
   ];
   const career = { ...new_career(), outfit: "gold" };
   const { outfit, racket, shorts, ...rest } = dressed(federer, career);
+
   assert.deepEqual([outfit, racket, shorts], ["#ffcf33", "#ffffff", "#b8860b"]);
   for (const [key, value] of Object.entries(rest))
     assert.equal(value, federer[key]);
@@ -129,10 +134,12 @@ test("a career comes back as saved, and odd or missing values start from nothing
     },
   });
   const career = new_career();
+
   for (let i = 0; i < 3; i++) record_match(career, match(), "a");
   career.outfit = "night";
   save_career(storage, career);
   assert.deepEqual(load_career(storage), career);
+
   for (const text of [
     "",
     "null",
@@ -143,11 +150,13 @@ test("a career comes back as saved, and odd or missing values start from nothing
     box["tennis-career"] = text;
     const { rivals, ...rest } = load_career(storage);
     const { rivals: none, ...empty } = new_career();
+
     assert.deepEqual(rest, empty);
     assert.ok(
       Object.values(rivals).every(({ won, lost }) => won === 0 && lost === 0),
     );
   }
+
   assert.deepEqual(
     load_career(() => {
       throw new Error("blocked");
@@ -158,16 +167,19 @@ test("a career comes back as saved, and odd or missing values start from nothing
 
 test("the words of the report fit the match, whoever won", () => {
   const page = (change) => match_words(match(change));
+
   assert.match(page({ longest: 18 }).headline, /18.SHOT|18 SHOTS/);
   assert.match(page({ score: [3, 0] }).headline, /SWEEPS|STILL LOOKING/);
   assert.match(
     page({ won: false, score: [2, 3] }).headline,
     /FEDERER WINS A THRILLER|NADAL SO CLOSE/,
   );
+
   for (let points = 12; points < 20; points++)
     for (const surface of ["hard", "clay", "grass"])
       for (const won of [true, false]) {
         const { headline, quip } = page({ points, surface, won });
+
         assert.ok(headline && quip && !/undefined|NaN/.test(headline + quip));
       }
 });
@@ -178,6 +190,7 @@ test("a new outfit and the challenge are told before records, which the report m
     today(new Date(2026, 0, i + 1)),
   ).find((it) => challenge_of(it).text === "Win a match on clay");
   const news = record_match(career, match({ you: side({ aces: 3 }) }), day);
+
   assert.deepEqual(news.slice(0, 2), [
     "Challenge of the day done!",
     "New outfit: NIGHT",
@@ -188,8 +201,10 @@ test("a new outfit and the challenge are told before records, which the report m
 // NADAL as a rival with this memory, after the career was saved and loaded.
 const reloaded = (memory) => {
   const career = new_career();
+
   remember(career, { won: true, opponent: "NADAL", memory });
   let text;
+
   save_career(
     () => ({
       setItem: (_, value) => {
@@ -198,16 +213,19 @@ const reloaded = (memory) => {
     }),
     career,
   );
+
   return load_career(() => ({ getItem: () => text })).rivals.NADAL;
 };
 
 test("a rival keeps your habits, and odd ones are not loaded", () => {
   const memory = Array.from({ length: 5 }, () => [1, 4.5, 1]);
+
   assert.deepEqual(reloaded(memory), {
     won: 1,
     lost: 0,
     memory,
   });
+
   for (const odd of [
     [],
     "x",
@@ -226,6 +244,7 @@ test("a rival keeps your habits, and odd ones are not loaded", () => {
 
 test("habits from very long matches load again", () => {
   let memory;
+
   for (let match = 0; match < 5; match++) {
     const brain = create_brain({
       opponent: "hard",
@@ -233,12 +252,14 @@ test("habits from very long matches load again", () => {
       random: () => 0.5,
       memory,
     });
+
     for (let shot = 0; shot < 500; shot++)
       for (const x of [-150, 0, 150]) brain.watch({ vx: x, vy: 380 }, -150);
     for (let serve = 0; serve < 500; serve++)
       for (const side of [1, -1]) brain.watch({ vx: 0, vy: 380 }, -150, side);
     memory = brain.memory();
   }
+
   assert.ok(Math.max(...memory.flat()) > 10, "the habits are strong");
   assert.deepEqual(reloaded(memory).memory, memory);
 });
@@ -253,6 +274,7 @@ test("saved habits outside their limits are refused", () => {
     [20.01, false],
   ]) {
     const memory = Array.from({ length: 5 }, () => [1, count, 1]);
+
     assert.deepEqual(
       reloaded(memory).memory,
       kept ? memory : undefined,

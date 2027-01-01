@@ -25,12 +25,15 @@ const PAPER_COLORS = [
   "#9be03c",
   "#ffffff",
 ];
+
 function confetti(ctx, world, time) {
   start(ctx, world);
+
   for (let i = 0; i < 210; i++) {
     const chance = (n) => Math.abs(Math.sin(i * n) * 9999) % 1; // the same for a piece all the way down
     const speed = 1.4 + chance(3.7) * 2;
     const y = ((time * speed + chance(7.3) * 700) % 700) - 50;
+
     if (y > time * speed) continue;
     ctx.setTransform(...world);
     ctx.translate(chance(5.1) * 1400 - 400 + 14 * Math.sin(time / 14 + i), y);
@@ -66,6 +69,7 @@ function ending_page(
   trophy(ctx, 0, 0, true, effects ? time + part : undefined);
   ctx.restore();
   board(ctx, 45, 345, 510, 196);
+
   if (!rows.length) {
     heading(ctx, title, 300, 394, 35);
     cell(ctx, 65, 414, 470, 104);
@@ -75,8 +79,10 @@ function ending_page(
       width: 440,
     });
   }
+
   rows.forEach(([what, result], i) => {
     const y = 354 + i * 36;
+
     cell(ctx, 55, y, result ? 170 : 490, 33);
     dots(ctx, what, result ? 65 : 300, y + 24, {
       size: 22,
@@ -94,14 +100,17 @@ const next_after = (count) => (t) => after(t, count, () => t.nextFrame());
 
 const ROW_TIME = 242,
   LAST_ROW_TIME = 122; // steps
+
 // What the champion did, as [what, result].
 function results_of(cup) {
   const { titles, rounds, draw } = cup;
+
   if (is_season(cup))
     return events_of(cup).map(({ name }, i) => [
       name,
       titles.includes(i) ? "WON" : "LOST",
     ]);
+
   return rounds.map(([{ win, lose, low }], i) => [
     ROUNDS[i],
     `${draw[win]} ${winner_games(low)} - ${low} ${draw[lose]}`,
@@ -111,7 +120,9 @@ function results_of(cup) {
 function title_of(cup) {
   const won = cup.titles.length,
     all = events_of(cup).length;
+
   if (!is_season(cup)) return "You win the championship";
+
   return won === all
     ? "GRAND SLAM! All four titles"
     : `You won ${won} of ${all} titles`;
@@ -133,11 +144,13 @@ export const ending = {
           court,
         },
       } = t._parent;
+
       t.stop();
       t.mcCongra._alpha = 100;
       t.rows = [];
       t.mcMes._visible = false; // the original wrote the rows there, one at a time
       const time = ticks(t.mcPage);
+
       t.mcPage.paint = (ctx, world, part) =>
         ending_page(ctx, world, part, {
           champion,
@@ -147,6 +160,7 @@ export const ending = {
           time: time(),
           effects: settings.effects,
         });
+
       t.onEnterFrame = () => {
         t.mcCongra._alpha -= 1;
         if (t.mcCongra._alpha > 0) return;
@@ -158,6 +172,7 @@ export const ending = {
     4: (t) => {
       t.stop();
       t.mcCongra._alpha = 0;
+
       t.onEnterFrame = () => {
         t.mcCongra._alpha += 2;
         if (t.mcCongra._alpha < 100) return;
@@ -171,7 +186,9 @@ export const ending = {
       const rows = [...results_of(t._parent.cup), ["Thank you for playing!"]],
         end = (rows.length - 1) * ROW_TIME + LAST_ROW_TIME;
       let time = 0;
+
       t.stop();
+
       t.onEnterFrame = () => {
         t.rows = rows.slice(0, Math.floor(time / ROW_TIME) + 1);
         if (++time < end) return;
@@ -184,6 +201,7 @@ export const ending = {
         app.on_sound(ENDING_MUSIC, { stop: true });
         t._parent.gotoAndStop("title");
       };
+
       t.stop();
     },
   },

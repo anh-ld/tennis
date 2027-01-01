@@ -14,6 +14,7 @@ import {
 const film_of = (hits, over, length) =>
   Array.from({ length }, (_, i) => {
     const so_far = hits.filter(([at]) => at <= i);
+
     return {
       count: so_far.length,
       side: so_far.at(-1)?.[1] ?? 1,
@@ -33,6 +34,7 @@ test("the replay shows the winner's last hit and how the point ended, and a matc
     170,
   );
   const mine = direct(film, false, 0);
+
   assert.equal(mine.last, 100);
   assert.equal(mine.cuts[0].start, 64);
   assert.ok(mine.cuts.at(-1).end >= 125 && mine.cuts.at(-1).end < 140);
@@ -73,6 +75,7 @@ test("a replay stops soon after the point is decided, and never runs long", () =
 test("a replay of an ace starts within the film", () => {
   for (const hit of [1, 5, 12]) {
     const { cuts } = direct(film_of([[hit, 0]], hit + 20, 80), true, 0);
+
     assert.deepEqual(
       cuts.map(({ angle }) => angle),
       ["behind", "facing", "close"],
@@ -101,6 +104,7 @@ test("the camera stays inside the stadium and clear of the hitter", () => {
               way,
               back: 420,
             });
+
             assert.ok(
               Math.abs(from[0]) < 330 && from[1] > 0 && Math.abs(from[2]) < 620,
               `${angle} ${from}`,
@@ -143,6 +147,7 @@ test("the closer look stays inside the stadium", () => {
   ])
     for (const near of [0, 1]) {
       const { from } = place_review({ x, y }, away, near);
+
       assert.ok(
         Math.abs(from[0]) < 330 && from[1] > 20 && Math.abs(from[2]) < 620,
         `${from}`,
@@ -155,6 +160,7 @@ test("the cameras of the replay screen keep their place, and the winner of the p
     for (const way of [1, -1])
       for (const wide of [0.46, 1.4, 1.8]) {
         const places = new Set();
+
         for (const x of [-250, 0, 250])
           for (const y of [60, 250, 420])
             for (const ball of [
@@ -169,15 +175,18 @@ test("the cameras of the replay screen keep their place, and the winner of the p
                   ball,
                   wide,
                 });
+
               places.add(from.join());
               const turned = ([a, , b]) =>
                   Math.atan2(a - from[0], (from[2] - b) * way),
                 off = Math.abs(turned([star.x, 0, star.y]) - turned(to));
+
               assert.ok(
                 Math.min(off, 2 * Math.PI - off) < Math.atan(wide / 2 / zoom),
                 `${camera} ${way} ${wide}: ${x}, ${y}`,
               );
             }
+
         assert.equal(places.size, 1);
       }
 });
@@ -186,6 +195,7 @@ test("in a replay the fans of the winner jump when the point is won, and then si
   const film = Array.from({ length: 100 }, (_, i) => ({
     won: i < 30 ? -1 : 1,
   }));
+
   assert.equal(cheer_at(film, 29).much, 0);
   assert.equal(cheer_at(film, 40).much, 1);
   assert.equal(cheer_at(film, 40).whom, 1);

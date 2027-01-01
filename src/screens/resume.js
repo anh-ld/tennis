@@ -11,6 +11,7 @@ const resume_page =
   ({ season, player, time, over }) =>
   (ctx, world, part) => {
     const { name: place, court } = event_of(season);
+
     start(ctx, world);
     heading(ctx, "YOUR SEASON", 300, 78, 40);
     podium(ctx, 165, 290, 78, 12, court);
@@ -22,6 +23,7 @@ const resume_page =
     });
     events_of(season).forEach(({ name }, i) => {
       const x = 306 + i * 66;
+
       trophy(
         ctx,
         x,
@@ -46,8 +48,10 @@ export const resume = {
     1: (t, movie) => {
       const { app } = movie,
         { season } = app.career;
+
       t.stop();
       const player = dressed(player_named(season.draw[0]), app.career);
+
       t.mcPage.paint = resume_page({
         season,
         player,

@@ -11,6 +11,7 @@ const count = { sizes: {}, figures: 0, faces: 0 };
 export function fake_canvas() {
   const texts = [],
     made = [];
+
   const finite = (name, args) => {
     const odd = args
       .flat()
@@ -20,8 +21,10 @@ export function fake_canvas() {
           Number.isNaN(v) ||
           Math.abs(v) === Infinity,
       );
+
     if (odd) assert.fail(`${name}(${args})`); // written only when needed, as a shape has thousands of numbers
   };
+
   const make_gl = (it, kind) => {
     const gl = new Proxy(
       { canvas: it },
@@ -45,6 +48,7 @@ export function fake_canvas() {
                   if (name === "createTexture" && kind === "webgl2")
                     count.faces++; // the ground of a replay has a card of its own
                   if (name === "deleteTexture") count.faces--;
+
                   if (args[0] === "view") {
                     count.figures++;
                     assert.ok(
@@ -52,6 +56,7 @@ export function fake_canvas() {
                       `a figure of size ${args}`,
                     );
                   }
+
                   return name === "getUniformLocation"
                     ? args[1]
                     : name === "getShaderParameter" ||
@@ -63,8 +68,10 @@ export function fake_canvas() {
                 },
       },
     );
+
     return gl;
   };
+
   function canvas(width = 300, height = 150) {
     const it = { width, height, addEventListener() {} };
     let m = [1, 0, 0, 1, 0, 0],
@@ -129,6 +136,7 @@ export function fake_canvas() {
                   args.filter((v) => typeof v !== "object"),
                 );
                 const made = special[name]?.(...args);
+
                 return name.startsWith("create") && !made
                   ? { addColorStop: (...stop) => finite("addColorStop", stop) }
                   : made;
@@ -136,17 +144,22 @@ export function fake_canvas() {
       set: (_, name, value) => {
         finite(name, [value]);
         set[name] = value;
+
         return true;
       },
     });
+
     it.getContext = (kind) =>
       kind === "webgl2" || kind === "webgl" ? (gl ??= make_gl(it, kind)) : ctx;
+
     return it;
   }
+
   const page_parts = {
     document: {
       createElement: () => {
         made.push(canvas());
+
         return made.at(-1);
       },
     },
@@ -165,7 +178,9 @@ export function fake_canvas() {
   const before = Object.fromEntries(
     Object.keys(page_parts).map((name) => [name, globalThis[name]]),
   );
+
   Object.assign(globalThis, page_parts);
   after(() => Object.assign(globalThis, before));
+
   return { page: canvas(1400, 900).getContext("2d"), texts, made, count };
 }

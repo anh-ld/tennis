@@ -45,7 +45,9 @@ export function swing(
         aim,
         motion?.met ? motion.x : undefined,
       );
+
   if (!motion) return plain;
+
   return follow(
     motion.met ? meet(plain, name, frame, { ...motion, save }) : plain,
     frame,
@@ -89,6 +91,7 @@ const ARM = [
 
 // How far the body still has to go for the hand to get there, as an arm is only so long.
 const REACHES = 27;
+
 function short_of(chest, twist, hand) {
   const gap = plus(
       hand,
@@ -96,6 +99,7 @@ function short_of(chest, twist, hand) {
       -1,
     ),
     far = Math.hypot(...gap);
+
   return far > REACHES
     ? gap.map((v) => (v * Math.min(45, far - REACHES)) / far)
     : [0, 0, 0];
@@ -142,6 +146,7 @@ function meet(pose, label, frame, { x, h, z, save = null, dive = 0 }) {
     way > 0
       ? [2 * wide - room, -3 * wide, -4 * wide]
       : [13 * wide + room, -3 * wide, -5 * wide];
+
   for (const foot of [out, push]) foot[0] += jumps * 0.85;
 
   // What is left between the racket and the ball is for the arm and the wrist.
@@ -149,14 +154,17 @@ function meet(pose, label, frame, { x, h, z, save = null, dive = 0 }) {
     turn: hit.turn + (smash ? 0 : way * clamp((58 - h) / 75, -0.6, 0.45)),
     tip: hit.tip + (way > 0 ? 0 : 1.2) * jammed,
   };
+
   // On a forehand the arm and the racket make one line from the shoulder to the ball, or nearly so.
   if (way > 0 && !smash) {
     const [dx, dy] = [
       far - hit.chest[0] - chest[0] - 12,
       -h - hit.chest[1] - chest[1] - leap,
     ];
+
     turned.turn = between(turned.turn, Math.atan2(dx, -dy), 0.7 * (1 - jammed));
   }
+
   // Overhead the ball is met in front of the body, never behind it.
   const hand = plus(
     [
@@ -167,10 +175,12 @@ function meet(pose, label, frame, { x, h, z, save = null, dive = 0 }) {
     shaft(turned),
     -HEAD_AT,
   );
+
   if (smash) {
     hand[1] = clamp(hand[1], hit.r[1] - 6 + leap, hit.r[1] + 14);
     leap += Math.max(0, hand[1] - hit.r[1]); // to a lower ball the jump is lower, and the arm as long
   }
+
   if (!smash) {
     const [dx, dy, dz] = short_of(
         plus(plus(hit.chest, chest), [0, leap]),
@@ -178,6 +188,7 @@ function meet(pose, label, frame, { x, h, z, save = null, dive = 0 }) {
         hand,
       ),
       down = Math.max(0, dy);
+
     leap += Math.min(0, dy);
     for (const [joint, k] of [
       [chest, 1],
@@ -192,6 +203,7 @@ function meet(pose, label, frame, { x, h, z, save = null, dive = 0 }) {
     ])
       [joint[1], joint[2]] = [joint[1] + down * k, (joint[2] ?? 0) + dz * k];
   }
+
   const jump = leap * ramp(LEAP, frame);
   const up = DRIVES.includes(label)
     ? (body - ramp(RISE, frame)) * (1 - wide)
@@ -219,6 +231,7 @@ function meet(pose, label, frame, { x, h, z, save = null, dive = 0 }) {
     tip: pose.tip + (turned.tip - hit.tip) * arm,
     head: pose.head + way * 0.1 * wide * body,
   };
+
   if (jump)
     for (const joint of ["hip", "chest", "fr", "fl", "r", "l"])
       met[joint] = plus(met[joint], [0, jump]);
@@ -229,6 +242,7 @@ function meet(pose, label, frame, { x, h, z, save = null, dive = 0 }) {
     save && !smash
       ? how_far({ x: far, h, dive }) * ramp(SAVED[save], frame)
       : 0;
+
   return need
     ? rescue(met, SAVES[save], frame, need, way, { hand, ...turned })
     : met;
@@ -300,6 +314,7 @@ const ALONG = [
   [14, 0.6],
   [18, 0],
 ];
+
 // aim is as in follow. A shot across the court keeps its own finish.
 // So does a ball that comes at the body, which is only blocked. x is where it is met.
 function straight(pose, name, frame, aim, x = 99) {
@@ -319,6 +334,7 @@ function straight(pose, name, frame, aim, x = 99) {
         1,
       )
     : 0;
+
   if (!k) return pose;
   const at = (part) =>
       ramp(
@@ -334,6 +350,7 @@ function straight(pose, name, frame, aim, x = 99) {
       stance: at("stance"),
     },
     out = { ...pose };
+
   if (pose.both)
     to.l = between(pose.l, plus(r, shaft(to), 6.4), Math.min(1, pose.both));
   for (const part in to)
@@ -342,6 +359,7 @@ function straight(pose, name, frame, aim, x = 99) {
       to[part],
       k,
     );
+
   return out;
 }
 
@@ -371,6 +389,7 @@ const HIPS = [
     [11, 0.5],
     [17, 0],
   ];
+
 // A serve or a smash goes after its ball at once, where it really flies: aim makes more of its direction than there is.
 export const AIM = 1.6;
 const AFTER = [
@@ -407,11 +426,13 @@ const LONG = 22,
     [6.5, 1],
     [10, 0],
   ];
+
 function stretched(pose, frame, aim) {
   const k =
     ramp(AFTER_HIT, frame) *
     (1 - Math.min(1, pose.both ?? 0)) *
     (1 - (pose.saved ?? 0));
+
   if (!k) return pose;
   const { r, chest, twist } = pose,
     short = Math.max(
@@ -425,6 +446,7 @@ function stretched(pose, frame, aim) {
           ),
         ),
     );
+
   return short
     ? {
         ...pose,
@@ -458,6 +480,7 @@ function turned_to(pose, frame, aim, from, over) {
   // The racket goes round with the arm.
   const [x, y, z] = round(shaft(pose)),
     turn = Math.atan2(x, -y);
+
   return {
     ...pose,
     ...(over && { faces: aim / AIM }),
@@ -505,6 +528,7 @@ function rescue(pose, sides, frame, need, way, { hand, turn, tip }) {
     dip: 0,
     prone: at("prone"),
   };
+
   return {
     ...blend(pose, body, need),
     both: (pose.both ?? 0) * (1 - need),
@@ -517,6 +541,7 @@ export function round_front(a, b, chest, k) {
   const [[from, near], [to, far]] = [a, b].map((hand) => {
     const [x, , z] = plus(hand, chest, -1),
       angle = Math.atan2(z, x);
+
     return [
       angle < -Math.PI / 2 ? angle + 2 * Math.PI : angle,
       Math.hypot(x, z),
@@ -524,6 +549,7 @@ export function round_front(a, b, chest, k) {
   });
   const angle = between(from, to, k),
     out = between(near, far, k);
+
   return [
     chest[0] + out * Math.cos(angle),
     between(a[1], b[1], k),
@@ -540,10 +566,13 @@ export function prepare(
   backhand,
 ) {
   const back = taken_back(pose, ready, backhand, over, volley);
+
   return follow(back, 1, 0, from * (1 - 0.6 * (back.stride ?? 0)));
 }
+
 function taken_back(pose, ready, backhand, over, volley) {
   const k = Math.min(1, Math.abs(ready)) * (volley && !over ? 0.55 : 0.95);
+
   if (k < 0.02) return pose;
   const side = { ...base, ...LOADED[ready > 0 ? "fore" : backhand] };
   const to = blend(
@@ -568,6 +597,7 @@ function taken_back(pose, ready, backhand, over, volley) {
     both: (to.both ?? 0) * k,
     chin: between(pose.chin, 0.5, k * over),
   };
+
   out.l = between(pose.l, plus(to.l, moved), k);
   out.r = round_front(pose.r, plus(to.r, moved), pose.chest, k);
   for (const part of ["turn", "tip", "dip", "grip", "tuck"])
@@ -577,5 +607,6 @@ function taken_back(pose, ready, backhand, over, volley) {
     stance - 1.3,
     stance + 1.3,
   );
+
   return out;
 }

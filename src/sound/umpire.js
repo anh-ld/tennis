@@ -6,6 +6,7 @@ export function pick_voice(voices) {
   const own = voices.filter(
     ({ localService, lang }) => localService && /^en\b/i.test(lang),
   );
+
   return (
     own.find(({ name }) => CALM.test(name)) ??
     own.find((voice) => voice.default) ??
@@ -19,9 +20,11 @@ globalThis.speechSynthesis?.getVoices(); // Chrome loads them on the first call
 // volume is from 0 to 1. An empty text stops what is being said.
 export function say(text, volume = 1) {
   const speech = globalThis.speechSynthesis;
+
   if (!speech) return;
   if (!text || speech.pending) speech.cancel();
   const voice = text && volume && pick_voice(speech.getVoices());
+
   if (!voice) return;
   speech.speak(
     Object.assign(new SpeechSynthesisUtterance(text), {
@@ -46,7 +49,9 @@ export function call_score([ours, theirs], server_name, receiver_name) {
     ours === theirs
       ? `${POINTS[ours]} all`
       : `${POINTS[ours]}, ${POINTS[theirs]}`;
+
   return score[0].toUpperCase() + score.slice(1);
 }
+
 export const call_game = (name, over) =>
   over ? `Game, set and match, ${spoken(name)}` : `Game, ${spoken(name)}`;

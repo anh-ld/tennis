@@ -8,7 +8,9 @@ export const settings_screen = {
   script: {
     1: (t, { app }) => {
       const { settings } = app;
+
       t.stop();
+
       const change = (key, value, sound) => {
         settings[key] = value;
         if (key === "tips") Object.assign(app.lesson, new_lesson());
@@ -16,6 +18,7 @@ export const settings_screen = {
         app.on_settings();
         if (sound) app.on_sound(sound, {});
       };
+
       const bars = { music: t.mcMusic, sound: t.mcSound };
       const switches = {
         umpire: t.mcUmpire,
@@ -24,16 +27,19 @@ export const settings_screen = {
         smooth: t.mcSmooth,
         tips: t.mcTips,
       };
+
       const show = () => {
         for (const [key, bar] of Object.entries(bars)) {
           bar.num_txt = settings[key];
           bar.mcBar._xscale = settings[key] * 10;
         }
+
         for (const [key, { mcOn, mcOff }] of Object.entries(switches)) {
           mcOn.tint = settings[key] ? null : UNLIT;
           mcOff.tint = settings[key] ? UNLIT : null;
         }
       };
+
       for (const [key, bar] of Object.entries(bars)) {
         Object.assign(bar, {
           slides: true,
@@ -47,6 +53,7 @@ export const settings_screen = {
             key === "sound" && HIT,
           );
       }
+
       for (const [key, clip] of Object.entries(switches))
         clip.onPress = () => change(key, !settings[key], BOUNCE);
       strength_picker(t.mcOpponent, app);

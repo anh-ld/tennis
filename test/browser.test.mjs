@@ -30,17 +30,21 @@ const WATCH = `<script>
 // Opens a page made from html in Chrome, and gives what it reports.
 async function visit(html, root = ROOT) {
   const { promise, resolve } = Promise.withResolvers();
+
   const answer = async (request, pathname) => {
     if (pathname === "/")
       return new Response(html, { headers: { "Content-Type": "text/html" } });
     if (pathname !== "/report") return;
     resolve(await request.json());
+
     return new Response();
   };
+
   const late = setTimeout(
     () => resolve({ errors: ["the page did not report in time"] }),
     25000,
   );
+
   try {
     return await with_chrome(
       { root, answer, args: ["--window-size=900,600"], open: (url) => url },
@@ -71,6 +75,7 @@ async function title_draws(root) {
     ),
     root,
   );
+
   assert.deepEqual(seen.errors, []);
   assert.equal(seen.problem, "");
   assert.ok(seen.cards > 0, "the players are drawn in 3D");
@@ -112,6 +117,7 @@ test("a match point replay draws in a real browser", options, async () => {
       report();
     }
   </script>`);
+
   assert.deepEqual(seen.errors, []);
   assert.ok(seen.cards > 0, "the players are drawn in 3D");
   assert.ok(seen.pictures > 8, `${seen.pictures} pictures of the replay`);
@@ -142,6 +148,7 @@ test(
       report();
     }
   </script>`);
+
     assert.deepEqual(seen.errors, []);
     assert.equal(seen.cards, 2);
     assert.ok(seen.smooth > 5000, `${seen.smooth}`);
@@ -178,6 +185,7 @@ test(
       report();
     }
   </script>`);
+
     assert.deepEqual(seen.errors, []);
     assert.deepEqual(seen.cut, []);
     assert.ok(
@@ -206,6 +214,7 @@ test(
       report();
     }
   </script>`);
+
     assert.deepEqual(seen.errors, []);
     assert.ok(seen.player > 1000, `${seen.player}`);
     assert.equal(seen.beside, 0);

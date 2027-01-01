@@ -38,6 +38,7 @@ function a_match(
     { players, court, opponent: "normal", ...fixture },
     { random, slowness, app: { random, ...(settings && { settings }) } },
   );
+
   return { ...game_on, players };
 }
 
@@ -48,6 +49,7 @@ for (const [i, court] of Object.values(COURTS).entries())
       first: 2 * i,
       settings: { ...DEFAULTS, effects },
     });
+
     const watch = (steps, next) => {
       for (let n = 0; n < steps; n++) {
         next();
@@ -60,6 +62,7 @@ for (const [i, court] of Object.values(COURTS).entries())
         );
       }
     };
+
     watch(300, step);
     Object.assign(movie.root, {
       gpoint: [2, 0],
@@ -83,6 +86,7 @@ test("every weather draws on every court, also in a replay", () => {
       const { movie, step } = a_match(court, {
         weather: { kind, kmh: 20, angle: 1 },
       });
+
       for (let i = 0; i < 90; i++) step();
       movie.draw(page, 1.5, 250, 0, 0.5);
       Object.assign(movie.root, {
@@ -100,6 +104,7 @@ test("every weather draws on every court, also in a replay", () => {
 test("a replay left to finish shows the charts", () => {
   const { movie, step } = a_match(COURTS.clay);
   const { root } = movie;
+
   for (let i = 0; i < 300; i++) step();
   Object.assign(root, {
     gpoint: [1, 0],
@@ -108,15 +113,19 @@ test("a replay left to finish shows the charts", () => {
     play_result: 3,
   });
   root.start_score();
+
   const charts = () => {
     texts.length = 0;
     movie.draw(page, 1.5, 250, 0);
+
     return texts.includes("SHOT MAP") && texts.includes("MOMENTUM");
   };
+
   const wait = (shown) => {
     for (let i = 0; i < 600 && root.mcPlayer0._visible !== shown; i++)
       movie.step();
   };
+
   wait(false);
   assert.equal(root.mcPlayer0._visible, false, "the replay starts");
   assert.ok(!charts(), "not during the replay");
@@ -128,6 +137,7 @@ test("a replay left to finish shows the charts", () => {
 test("a replay moves by its own time: slowly, not at all while it is paused, and the same after a jump", (t) => {
   let now = 0,
     shot = null;
+
   t.mock.method(performance, "now", () => now);
   const {
     movie: { root },
@@ -147,10 +157,12 @@ test("a replay moves by its own time: slowly, not at all while it is paused, and
       shot = seen.players;
     },
   );
+
   const filmed_step = () => {
     tv.before_step();
     step();
   };
+
   until(() => root.play_winner >= 0, filmed_step);
   tv.point();
   until(() => !root.play_result, filmed_step);
@@ -168,26 +180,35 @@ test("a replay moves by its own time: slowly, not at all while it is paused, and
         ),
       ),
     );
+
   const show = () => {
     now += 1000 / 30;
     tv.before_step();
     tv.paint(page, [1, 0, 0, 1, 0, 0], 1);
+
     return joints();
   };
+
   show();
   const { viewer } = tv,
     seen = new Map();
+
   until(() => viewer.now().speed === 0.25, viewer.change_speed);
+
   for (let last = show(); viewer.now().playing;) {
     const next = show(),
       { at } = viewer.now();
+
     assert.ok(apart(next, last) < 22, `a joint jumps at ${at}`);
     seen.set(at, (last = next));
   }
+
   const { start, end } = viewer.now();
+
   for (let at = end - 5; at > start; at -= 7) {
     viewer.seek(at);
     const there = show();
+
     assert.ok(
       apart(there, seen.get(at)) < 0.5,
       `it looks different after a jump to ${at}`,
@@ -200,6 +221,7 @@ test("a replay moves by its own time: slowly, not at all while it is paused, and
 test("in a replay the racket is at the ball when the ball turns around", (t) => {
   let now = 0,
     seen = null;
+
   t.mock.method(performance, "now", () => now);
   const {
     movie: { root },
@@ -209,6 +231,7 @@ test("in a replay the racket is at the ball when the ball turns around", (t) => 
   const make = () =>
     [root.mcPlayer0, root.mcPlayer1].map((mc, i) => {
       const figure = create_figure(mc, players[i], { back: i === 0 });
+
       return {
         ...figure,
         filmed: (moment, ...rest) => ({
@@ -227,33 +250,43 @@ test("in a replay the racket is at the ball when the ball turns around", (t) => 
     },
   );
   const rules = root.onEnterFrame; // as in a match, the film is made in the middle of a step
+
   root.onEnterFrame = () => {
     tv.before_step();
     rules();
     tv.step();
   };
+
   until(() => root.play_winner >= 0, step);
   tv.point();
   until(() => !root.play_result, step);
   root.onEnterFrame = rules;
   tv.new_point();
   tv.replay_last();
+
   const show = () => {
     now += 1000 / 30;
     tv.before_step();
     tv.paint(page, [1, 0, 0, 1, 0, 0], 1);
+
     return seen;
   };
+
   show();
   const { start, end, playing } = tv.viewer.now(),
     film = [];
+
   if (playing) tv.viewer.toggle();
+
   for (let at = start; at <= end; at++) {
     tv.viewer.seek(at);
     const { ball, players } = show();
+
     film.push({ y: ball.y, players });
   }
+
   let hits = 0;
+
   for (let i = 1; i < film.length - 1; i++) {
     if ((film[i].y - film[i - 1].y) * (film[i + 1].y - film[i].y) >= 0)
       continue;
@@ -261,16 +294,19 @@ test("in a replay the racket is at the ball when the ball turns around", (t) => 
       pose: { r, turn, tip },
       moment: { plain, frame, motion },
     } = film[i].players[film[i].y > 0 ? 0 : 1];
+
     if (!motion?.met || motion.serve || plain === "smash") continue;
     const long = 39.6 / Math.hypot(1, tip),
       off = Math.hypot(
         r[0] + long * Math.sin(turn) - motion.x,
         long * Math.cos(turn) - r[1] - motion.h,
       );
+
     assert.equal(frame, 3, `the swing and the ball are apart at ${i}`);
     assert.ok(off < 5, `the racket is ${off} from the ball at ${i}`);
     hits++;
   }
+
   assert.ok(hits > 0, "somebody hit it");
 });
 
@@ -280,11 +316,14 @@ test("what stands still in a match is painted once, and its picture is given bac
   const window_sized = () =>
     made.filter(({ width, height }) => width === 1400 && height === 900).length;
   const before_it = window_sized();
+
   texts.length = 0;
+
   for (let i = 0; i < 20; i++) {
     step();
     movie.draw(page, 1.5, 250, 0);
   }
+
   assert.equal(texts.filter((text) => text === "ANH-LD").length, 1);
   movie.draw(page, 1.6, 250, 0); // another size
   assert.equal(texts.filter((text) => text === "ANH-LD").length, 2);
@@ -292,8 +331,10 @@ test("what stands still in a match is painted once, and its picture is given bac
   // The boards are painted again when they show something new, as here the length of the rally.
   const boards = () => texts.filter((text) => text === "RALLY").length;
   const { record } = movie.root;
+
   movie.draw(page, 1.6, 250, 0);
   const painted = boards();
+
   movie.draw(page, 1.6, 250, 0);
   assert.equal(boards(), painted);
   record.rally = 99;
@@ -309,16 +350,21 @@ test("what stands still in a match is painted once, and its picture is given bac
     { tint } = mcNet,
     laid = grain_laid();
   let net_paints = 0;
+
   mcNet.tint = (color) => {
     net_paints++;
+
     return tint(color);
   };
+
   const signs = () => texts.filter((text) => text === "ANH-LD").length,
     before_cheer = signs();
+
   for (let i = 0; i < 12; i++) {
     movie.step();
     movie.draw(page, 1.6, 250, 0);
   }
+
   assert.ok(signs() > before_cheer + 2);
   assert.ok(laid > 0);
   assert.equal(grain_laid(), laid);
@@ -342,18 +388,23 @@ test("every screen draws", () => {
     random: seeded(1),
     date: () => "2026-12-24",
   });
+
   const run = (n) => {
     for (let i = 0; i < n; i++) movie.step();
   };
+
   const { labels } = game.sprites[ROOT];
   const seen = [];
+
   const click = (screen, id) => {
     run(10);
     const { _m: m } = child(child(movie.root, screen), id);
+
     movie.mouse_move(m[4] + 8, m[5] + 8);
     movie.mouse_down();
     movie.mouse_up();
   };
+
   const look = () => {
     run(5);
     movie.draw(page, 1.5, 250, 0);
@@ -363,13 +414,16 @@ test("every screen draws", () => {
       )?.[0],
     );
   };
+
   const space = () => {
     run(1);
     movie.key_down(32);
     movie.key_up(32);
     run(13);
   };
+
   look();
+
   for (const [item, screen] of [
     [576, 570],
     [599, 603],
@@ -378,6 +432,7 @@ test("every screen draws", () => {
     look();
     click(screen, 620);
   }
+
   click(31, 629);
   look();
   click(316, 283);
@@ -407,6 +462,7 @@ test("every screen draws", () => {
   look();
   const { root } = movie,
     won = (place) => [{ win: 0, lose: place, low: 3 }];
+
   Object.assign(root, {
     cup: { ...new_cup("clay"), titles: [0], rounds: [1, 2, 4, 8].map(won) },
     fixture: { players: [ROSTER[0]], court: COURTS.clay },
@@ -422,13 +478,16 @@ test("every screen draws", () => {
 test("the bracket and the report show a long match with the games it took", () => {
   const movie = create_game(game, { random: seeded(1) }),
     { root } = movie;
+
   const show = (screen) => {
     movie.act(() => root.gotoAndStop(screen));
     for (let i = 0; i < 40; i++) movie.step();
     texts.length = 0;
     movie.draw(page, 1.5, 250, 0);
+
     return texts.join();
   };
+
   root.cup = {
     ...new_cup("hard"),
     rounds: [
@@ -441,6 +500,7 @@ test("the bracket and the report show a long match with the games it took", () =
   };
   assert.match(show("tournament"), /5-3/);
   const side = { winners: 0, aces: 0, faults: 0, fastest: 0 };
+
   root.report = {
     names: ["A", "B"],
     won: true,
@@ -467,6 +527,7 @@ test("the screens show the empty court of the title, painted once", () => {
   const walls = () => texts.filter((text) => text === "ANH-LD").length;
   const draw = () => movie.draw(page, 1.7, 250, 0);
   const court = this_scene();
+
   movie.act(() => root.gotoAndStop("settings"));
   for (let i = 0; i < 12; i++) movie.step();
   texts.length = 0;
@@ -485,6 +546,7 @@ test("the screens show the empty court of the title, painted once", () => {
 
 test("the outline of the court is one line with square corners", () => {
   const outlines = game.shapes[52].paths.filter(({ join }) => join === "miter");
+
   assert.equal(outlines.length, 1);
   assert.match(outlines[0].d, /Z$/);
 });

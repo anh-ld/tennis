@@ -44,11 +44,13 @@ export function create_sounds(
   const noise = weather && WEATHER[weather.kind].sound;
   let murmur = 0,
     beating = false;
+
   if (noise) on_sound(noise, { loops: Infinity });
 
   // At match point the stadium is so quiet that you hear yourself breathe before the serve, and the shoes on a hard court.
   const shoes = players.map((mc) => ({ mc, x: mc.vx, ran: 0, rest: 0 }));
   let waited = 0;
+
   function hush(tense) {
     waited = tense && !t.rally_cnt ? waited + 1 : 0;
     if (waited % BREATH === 8)
@@ -56,6 +58,7 @@ export function create_sounds(
     shoes.forEach((shoe, side) => {
       const { mc, ran } = shoe,
         now = mc.vx - shoe.x;
+
       Object.assign(shoe, { x: mc.vx, ran: now, rest: shoe.rest - 1 });
       if (
         !tense ||
@@ -80,14 +83,17 @@ export function create_sounds(
       t.rally_cnt === 1
         ? APPLAUSE_ACE
         : Math.min(1, APPLAUSE_PER_SHOT * (t.rally_cnt - 2));
+
     if (loud > 0) on_sound(POINT_APPLAUSE, { volume: share * loud });
   }
 
   function murmur_now() {
     if (!t.play_result && on_match_point(t)) return 0.03; // the stadium holds its breath
     const tense = game_point(t.point, 0) || game_point(t.point, 1) ? 0.08 : 0;
+
     if (t.play_result) return tense + 0.34;
     const { stat } = players[t.server];
+
     return (
       tense +
       (stat === PS_SERVE || stat === PS_TOSS
@@ -100,6 +106,7 @@ export function create_sounds(
     struck({ side, speed }) {
       const power = clamp((speed - 18) / 34, 0, 1);
       const hard = t.rally_cnt === 1 || players[side].stroke_type === SMASH;
+
       // A bigger pitch change makes the recordings sound fake.
       on_sound(hard ? SERVE : HIT, {
         volume: 0.75 + 0.25 * power,
@@ -109,6 +116,7 @@ export function create_sounds(
     },
     bounced() {
       const { rate, volume } = court.bounce;
+
       on_sound(BOUNCE, {
         volume: volume * 0.6 ** (mcBall.bound - 1),
         pan: pan(),
@@ -137,6 +145,7 @@ export function create_sounds(
     },
     point() {
       const { point, pname, server, receiver } = t;
+
       on_say(
         call_score(
           [point[server], point[receiver]],
@@ -155,8 +164,10 @@ export function create_sounds(
     },
     step() {
       const level = murmur_now();
+
       if (level !== murmur) on_murmur((murmur = level));
       const tense = on_match_point(t);
+
       if (tense !== beating) on_mood((beating = !beating) ? "heart" : "");
       hush(tense && !t.play_result);
     },

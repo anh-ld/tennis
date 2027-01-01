@@ -5,6 +5,7 @@ import { FACES } from "./shapes3d.js";
 
 // who is { key, hair, eyes, beard, woman, skin, face }, where face is as in src/figure/heads.js and key is the same only for the same face.
 const faces = new Map();
+
 export const face_of = (who, mood, shut, side) =>
   recent(faces, `${who.key},${mood},${shut},${side}`, FACES, () =>
     paint_face(who, mood, shut, side),
@@ -30,33 +31,41 @@ function paint_face(
     tint,
   } = face;
   const canvas = document.createElement("canvas");
+
   canvas.width = canvas.height = side;
   const ctx = canvas.getContext("2d");
+
   ctx.scale(side / 30, side / 30);
   ctx.translate(15, 15);
   Object.assign(ctx, { lineCap: "round", lineJoin: "round" });
+
   const line = (color, width, draw) => {
     Object.assign(ctx, { strokeStyle: color, lineWidth: width });
     ctx.beginPath();
     draw();
     ctx.stroke();
   };
+
   const oval = (color, x, y, rx, ry) => {
     ctx.fillStyle = color;
     ctx.beginPath();
     ctx.ellipse(x, y, rx, ry, 0, 0, 7);
     ctx.fill();
   };
+
   const soft = (color, alpha, x, y, r) => {
     const glow = ctx.createRadialGradient(x, y, 0, x, y, r);
+
     glow.addColorStop(0, color + alpha);
     glow.addColorStop(1, color + "00");
     ctx.fillStyle = glow;
     ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
   };
+
   // Shades of skin are redder than the skin itself, not only darker, which would look like dirt.
   const deep = (k) => shaded(skin, [k ** 0.7, k ** 1.35, k ** 1.2]),
     dark = deep(0.5);
+
   for (const side of [-1, 1])
     soft("#f0604c", woman ? "34" : "1c", side * 7, 4.4, 4.2);
   if (freckles)
@@ -69,6 +78,7 @@ function paint_face(
         0.26,
       );
   if (mole) oval("#3a1c14c0", ...mole, 0.34, 0.34);
+
   // A beard is one clean soft shape, and thin stubble only a tint.
   if (beard) {
     ctx.save();
@@ -91,8 +101,10 @@ function paint_face(
     ctx.fill();
     ctx.restore();
   }
+
   const lash = dim(hair, 0.3),
     narrow = mood === "effort" ? 0.72 : mood === "happy" ? 0.85 : 1;
+
   for (const side of [-1, 1]) {
     const x = side * gap,
       y = 0.2,
@@ -101,6 +113,7 @@ function paint_face(
       lean = tilt * 0.8;
     const corner_in = [x - side * w, y + 0.25 + lean * 0.4],
       corner_out = [x + side * w, y - lean];
+
     const upper = () => {
       ctx.moveTo(...corner_in);
       ctx.bezierCurveTo(
@@ -111,6 +124,7 @@ function paint_face(
         ...corner_out,
       );
     };
+
     if (shut)
       line(lash, 0.6, () => {
         ctx.moveTo(...corner_in);
@@ -129,6 +143,7 @@ function paint_face(
       );
       ctx.clip();
       const iris = 1.62;
+
       oval("#fbf8f4", x, y, 5, 5);
       oval(dim(eyes, 0.5), x, y - 0.1, iris, iris);
       oval(eyes, x, y + 0.15, iris * 0.82, iris * 0.8);
@@ -138,6 +153,7 @@ function paint_face(
       ctx.fillRect(x - 5, y - 5, 10, 5 - h * 0.6);
       ctx.restore();
       line(lash, woman ? 0.45 + long * 0.27 : 0.5, upper);
+
       if (woman && long) {
         // Lashes: one small wing.
         ctx.fillStyle = lash;
@@ -158,6 +174,7 @@ function paint_face(
         ctx.fill();
       }
     }
+
     // Round brows, thinner at their outer end.
     const top =
         y -
@@ -169,17 +186,22 @@ function paint_face(
     const from = [x - side * w * 0.85, top + rise * 0.5 - sad + cross],
       over = [x + side * 0.6, top - arch - rise * 0.6],
       to = [x + side * w * 1.25, top - rise * 0.6 + 0.4 + sad * 0.6];
+
     for (let i = 0; i <= 14; i++) {
       const t = i / 14,
         at = (k) =>
           (1 - t) ** 2 * from[k] + 2 * t * (1 - t) * over[k] + t * t * to[k];
+
       oval(dim(hair, 0.72), at(0), at(1), 0.5, thick * (0.52 - 0.3 * t * t));
     }
   }
+
   const lip = shaded(skin, tint ?? [0.84, 0.66, 0.64]),
     y = 8.3;
+
   if (mood === "happy") {
     const wide_open = half * 1.12;
+
     ctx.beginPath();
     ctx.moveTo(-wide_open, y - 1);
     ctx.quadraticCurveTo(0, y - 0.1, wide_open, y - 1);
@@ -228,6 +250,7 @@ function paint_face(
     // The lips lie on both sides of the line between them.
     const smile = (drop) =>
       ctx.quadraticCurveTo(0, y + up + drop, half * 0.82, y - up * 0.55);
+
     if (woman || lips > 0.9) {
       ctx.fillStyle = lip;
       ctx.beginPath();
@@ -251,10 +274,12 @@ function paint_face(
       ctx.quadraticCurveTo(0, y + up + lips * 2.1, -half * 0.82, y - up * 0.55);
       ctx.fill();
     }
+
     line(dark, 0.46, () => {
       ctx.moveTo(-half * 0.82, y - up * 0.55);
       smile(0.1);
     });
   }
+
   return canvas;
 }

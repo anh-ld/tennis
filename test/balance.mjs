@@ -27,7 +27,9 @@ function seeded(seed) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0;
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
@@ -51,15 +53,19 @@ function play(near, far, court, seed, rallies, opponent) {
     },
   );
   let shots = 0;
+
   for (let steps = 0; steps < 1000000; steps++) {
     if (root.match_winner !== undefined) {
       rallies.push(shots);
+
       return root.match_winner;
     }
+
     step();
     if (root.rally_cnt < shots && root.fault_cnt === 0) rallies.push(shots);
     shots = root.rally_cnt;
   }
+
   throw new Error(
     `no winner: ${near.name} against ${far.name} on ${court.name}, seed ${seed}`,
   );
@@ -67,8 +73,10 @@ function play(near, far, court, seed, rallies, opponent) {
 
 const percent = (wins, games) => `${((100 * wins) / games).toFixed(0)}%`;
 const at = (sorted, share) => sorted[Math.floor(sorted.length * share)];
+
 const lengths = (rallies) => {
   const sorted = rallies.sort((a, b) => a - b);
+
   return `rally median ${at(sorted, 0.5)}, 90% ${at(sorted, 0.9)} shots`;
 };
 
@@ -77,10 +85,12 @@ function report(results) {
     `Neutral players on hard, ${BASELINE} matches at each strength of the computer:`,
   );
   const near_wins = {};
+
   for (const level of NAMED) {
     const even = results.filter(
       (r) => r.i === undefined && r.opponent === level,
     );
+
     near_wins[level] = even.filter((r) => r.winner === 0).length;
     console.log(
       `  ${level.padEnd(8)} bot ${percent(near_wins[level], BASELINE)}, computer ${percent(BASELINE - near_wins[level], BASELINE)}; ${lengths(even.flatMap((r) => r.rallies))}`,
@@ -104,6 +114,7 @@ function report(results) {
   const forms = new Map(
     [FORMS.fire, FORMS.off].map(({ name }) => [name, tally()]),
   );
+
   for (const {
     i,
     j,
@@ -114,17 +125,20 @@ function report(results) {
     rallies: points,
   } of results) {
     if (i === undefined) continue;
+
     // The extra matches count for Nadal on clay only, so every other number stays evenly drawn.
     if (extra) {
       table[NADAL].clay.games++;
       table[NADAL].clay.wins += winner === (i === NADAL ? 0 : 1);
       continue;
     }
+
     matches++;
     bot_wins += winner === 0;
     rallies.push(...points);
     drawn.forEach((form, side) => {
       const count = forms.get(form);
+
       if (!count) return;
       count.games++;
       count.wins += winner === side;
@@ -148,10 +162,12 @@ function report(results) {
       name.padEnd(10),
       cells.map((cell) => cell.padStart(8)).join(""),
     );
+
   console.log(
     `\n${matches} matches: bot side ${percent(bot_wins, matches)}, computer side ${percent(matches - bot_wins, matches)}; ${lengths(rallies)}\n`,
   );
   row("", ["all", "hard", "clay", "grass", "as bot", "as com"]);
+
   for (const player of table.sort((a, b) => rate(b.all) - rate(a.all))) {
     row(
       player.name,
@@ -191,6 +207,7 @@ function report(results) {
       table.every((p) => rate(p.all) >= 0.15 && rate(p.all) <= 0.85),
     ],
   ];
+
   console.log();
   for (const [text, ok] of checks) console.log(ok ? "ok    " : "NOT   ", text);
   process.exitCode = checks.every(([, ok]) => ok) ? 0 : 1;
@@ -200,9 +217,11 @@ const neutral = (name) => ({ name, skills: Array(8).fill(6) });
 
 function fixtures(rounds) {
   const list = [];
+
   for (const opponent of NAMED)
     for (let i = 0; i < BASELINE; i++)
       list.push({ surface: "hard", seed: i + 1, opponent });
+
   for (let round = 0; round < rounds; round++) {
     for (const surface of SURFACES) {
       ROSTER.forEach((_, i) =>
@@ -212,6 +231,7 @@ function fixtures(rounds) {
       );
     }
   }
+
   for (let round = 0; rounds && round < NADAL_CLAY_ROUNDS; round++) {
     ROSTER.forEach((_, j) => {
       if (j === NADAL) return;
@@ -228,6 +248,7 @@ function fixtures(rounds) {
         });
     });
   }
+
   return list;
 }
 
@@ -246,6 +267,7 @@ function run({ i, j, surface, seed, extra, opponent = "easy" }) {
       ? [neutral("A"), neutral("B")]
       : [i, j].map((p, side) => ({ ...ROSTER[p], skills: forms[side].skills }));
   const winner = play(near, far, court, seed, rallies, opponent);
+
   return {
     opponent,
     i,
@@ -260,6 +282,7 @@ function run({ i, j, surface, seed, extra, opponent = "easy" }) {
 
 if (!isMainThread) {
   const { rounds, part, parts } = workerData;
+
   parentPort.postMessage(
     fixtures(rounds)
       .filter((_, n) => n % parts === part)
@@ -277,11 +300,13 @@ if (!isMainThread) {
             const worker = new Worker(new URL(import.meta.url), {
               workerData: { rounds, part, parts },
             });
+
             worker.on("message", resolve);
             worker.on("error", reject);
           }),
       ),
     )
   ).flat();
+
   report(results);
 }

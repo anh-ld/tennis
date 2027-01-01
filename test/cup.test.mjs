@@ -25,6 +25,7 @@ const play = (cup, ...results) =>
 test("the draw keeps all 16 players once each, with the chosen one first", () => {
   for (const [i, you] of names.entries()) {
     const { draw } = enter(new_cup(), you, seeded(i + 1));
+
     assert.equal(draw[0], you);
     assert.deepEqual(new Set(draw), new Set(names));
     assert.equal(draw.length, 16);
@@ -33,6 +34,7 @@ test("the draw keeps all 16 players once each, with the chosen one first", () =>
 
 test("your own result is kept, and half of the players go on", () => {
   const cup = play(new_cup("hard"), won);
+
   assert.deepEqual(cup.rounds[0][0], { win: 0, lose: 1, low: 1 });
   assert.equal(still_in(cup).length, 8);
   assert.equal(cup.rival, names[1]);
@@ -54,15 +56,19 @@ test("the one whose set for this court is stronger goes on", () => {
   const draw = [...rest.slice(0, 2), on_hard, on_clay, ...rest.slice(2)].map(
     ({ name }) => name,
   );
+
   const next = (surface) => {
     const cup = play({ ...new_cup(surface), draw }, won);
+
     return cup.draw[opponent_of(cup)];
   };
+
   assert.deepEqual([next("hard"), next("clay")], [on_hard.name, on_clay.name]);
 });
 
 test("a loss ends the event, which gets its champion, and the next event has a new draw", () => {
   const { cup, champion } = after_match(play(new_cup(), won), lost, half);
+
   assert.ok(names.includes(champion) && champion !== names[0]);
   assert.deepEqual(
     [cup.event, cup.titles, cup.rounds, event_of(cup).name, cup.draw[0]],
@@ -72,8 +78,10 @@ test("a loss ends the event, which gets its champion, and the next event has a n
 
 test("four wins are a title, and a tournament ends with it", () => {
   const four = [won, won, won, won];
+
   assert.deepEqual(play(new_cup(), ...four).titles, [0]);
   const tournament = play(new_cup("clay"), ...four);
+
   assert.deepEqual(
     [is_over(tournament), tournament.titles, tournament.rounds.length],
     [true, [0], 4],
@@ -96,6 +104,7 @@ test("a saved season is taken only if it is whole", () => {
     ...play(new_cup(), won, won, won, won, won, won),
     rival: names[3],
   };
+
   assert.deepEqual([good.event, good.rounds.length], [1, 2]);
   assert.deepEqual(check_season(good), good);
   assert.deepEqual(
@@ -107,6 +116,7 @@ test("a saved season is taken only if it is whole", () => {
     ...good,
     rounds: [rounds[0].with(0, { ...rounds[0][0], low: 3 }), rounds[1]],
   }; // won 5-3
+
   assert.deepEqual(check_season(long), long);
   const odd = [
     null,
@@ -121,6 +131,7 @@ test("a saved season is taken only if it is whole", () => {
     { ...good, rounds: [rounds[0], rounds[0]] },
     { ...good, rounds: [rounds[0].with(1, null), rounds[1]] },
   ];
+
   for (const saved of odd) assert.equal(check_season(saved), null);
   assert.equal(check_season({ ...good, rival: "NOBODY" }).rival, null);
 });

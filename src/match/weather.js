@@ -74,6 +74,7 @@ export function draw_weather(random, wanted) {
   );
   const kind = wanted ?? kinds[Math.floor(random() * kinds.length)];
   const [least, most] = WEATHER[kind].wind;
+
   return {
     kind,
     kmh: Math.round(least + random() * (most - least)),
@@ -89,6 +90,7 @@ export function in_weather(court, weather) {
   const { height = 1, speed = 1, run = 1, stamina = 0 } = WEATHER[weather.kind];
   const by = ([n, d], factor) => [n * factor, d];
   const push = weather.kmh * PUSH;
+
   return {
     ...court,
     height: by(court.height, height),

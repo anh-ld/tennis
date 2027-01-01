@@ -60,7 +60,9 @@ export const player_select = {
         age = 0;
       let over = null,
         rested = 0; // the player last under the mouse, and for how long
+
       t.figure = { player: null, time: 0 };
+
       const show = () => {
         mcBoard.mcMark._x = MARK_X + SURFACES.indexOf(surface) * TAB_STEP;
         SURFACES.forEach((name, i) => {
@@ -68,6 +70,7 @@ export const player_select = {
         });
         if (shown === null) return;
         const { sets, stability, ratings, trait } = ROSTER[shown];
+
         [...sets[surface], stability].forEach((value, i) => {
           bars[i].num_txt = value;
           bars[i].mcBar._xscale = value * 10;
@@ -78,6 +81,7 @@ export const player_select = {
         });
         t.trait_txt = trait.text;
       };
+
       // Whom you picked the last time for what is asked now, or -1.
       const last = () =>
         ROSTER.findIndex(
@@ -85,14 +89,18 @@ export const player_select = {
             player.name === app.picks[picks.length ? "them" : "you"] &&
             !picks.includes(player),
         );
+
       t.turn = () => picks.length;
+
       t.focus = () => {
         const pn =
           last() < 0
             ? ROSTER.findIndex((player) => !picks.includes(player))
             : last();
+
         return part_of(t, FIRST_BUTTON + pn);
       };
+
       const begin = () => {
         t.logo608 = picks.length ? "SELECT OPPONENT" : "SELECT YOUR PLAYER";
         age = 0;
@@ -100,10 +108,12 @@ export const player_select = {
         shown = last();
         t.figure = { player: ROSTER[shown], time: 0 };
       };
+
       t.on_over = (pn) => {
         over = pn;
         rested = 0;
       };
+
       // Only a player the mouse rests on shows, so that those crossed on the way to the tabs do not.
       t.onEnterFrame = () => {
         if (++age === 1 && shown !== null) show(); // by now the bars have their parts
@@ -114,26 +124,33 @@ export const player_select = {
         show();
         t.figure = { player: ROSTER[shown], time: 0 };
       };
+
       t.on_tab = (tab) => {
         surface = SURFACES[tab];
         show();
       };
+
       t.on_click = (pn) => {
         const player = ROSTER[pn];
+
         if (age < SETTLE || picks.includes(player)) return;
         if (!quick) return choose_player(main, app, player);
         picks.push(player);
         begin();
         if (picks.length === 2) main.gotoAndStop("court");
       };
+
       t.back = () => {
         if (picks.pop()) begin();
         else leave_players(main);
       };
+
       t.stop();
       for (const bar of bars) bar._visible = false;
+
       t.mcPage.paint = (ctx, world, part) => {
         const under = movie.hovered?._id - FIRST_BUTTON;
+
         names_page(ctx, world, part, {
           court,
           figure: t.figure,
@@ -142,6 +159,7 @@ export const player_select = {
           lit: under >= 0 && under < ROSTER.length ? under : shown,
         });
       };
+
       mcTabs._visible = !!quick || is_season(main.cup);
       begin();
       if (shown === null) show();

@@ -103,8 +103,10 @@ function best_take(
   },
 ) {
   let best = { spare: -99, vx: path.at(-1).vx, vy: path.at(-1).vy };
+
   for (let k = SWING; k < path.length; k++) {
     const p = path[k];
+
     if (p.bound > 1) break;
     if (p.vh > HIT_Z || p.vy * toward < NEAREST || (p.bound === 0 && !volley))
       continue;
@@ -112,9 +114,11 @@ function best_take(
     const ahead = (vy - p.vy) * toward; // the ball is this far in front of the player
     const run_y = Math.max(0, ahead - front, -back - ahead);
     const spare = k - SWING - react - Math.max(run_x, run_y) / foot;
+
     if (spare > best.spare) best = { spare, vx: p.vx, vy: p.vy };
     if (spare > enough) break;
   }
+
   return best;
 }
 
@@ -212,10 +216,13 @@ export function create_brain({ opponent, style = {}, court, random, memory }) {
     last && plans[plan] && AFTER[plans[plan][0]](last) ? plans[plan][1] : null;
 
   const third = (x) => (x < -60 ? 0 : x > 60 ? 2 : 1);
+
   const chances = (from) => {
     const sum = habits[from].reduce((a, b) => a + b);
+
     return habits[from].map((n) => (1 - reads) / 3 + (reads * n) / sum);
   };
+
   const place = (you, serve_pos) =>
     serve_pos ? (serve_pos > 0 ? 3 : 4) : third(you.vx);
 
@@ -227,9 +234,11 @@ export function create_brain({ opponent, style = {}, court, random, memory }) {
       serve_pos ? (x + (Math.sign(serve_pos) * COURT_W) / 2) * 2 : x,
     );
     const expected = chances(from)[to] > 0.5;
+
     habits[from] = habits[from].map(
       (n, i) => 1 + (n - 1) * 0.85 + (i === to ? 1.5 : 0),
     );
+
     return expected;
   }
 
@@ -243,6 +252,7 @@ export function create_brain({ opponent, style = {}, court, random, memory }) {
   // How likely your best answer from there is to beat it, from 0 to 1: a plain shot to its left, middle or right.
   function threat({ vx, vy }, me) {
     const ball = { vx, vy, vh: 38, down: 0, spin: 7, kick: 1 };
+
     return Math.max(
       ...[-150, 0, 150].map((x) => {
         const path = flight(
@@ -257,6 +267,7 @@ export function create_brain({ opponent, style = {}, court, random, memory }) {
           },
           court,
         );
+
         return sigmoid(
           -best_take(path, { ...me, react: 3, toward: -1 }).spare / 3,
         );
@@ -300,9 +311,11 @@ export function create_brain({ opponent, style = {}, court, random, memory }) {
       ? [7, 9, 11].map((part) => (depth * part) / 12)
       : [200, 260, 300, 320];
     const ideas = xs.flatMap((x) => deep.map((y) => ({ x, y, pace: 1 })));
+
     if (!serve && !volleying) {
       for (const x of [xs[0], xs[1], xs[5], xs[6]])
         ideas.push({ x, y: 110, pace: 0.55, kind: "drop" });
+
       // The shots that only some players have: one with a high bounce, and a slow one with a low bounce.
       for (const x of xs) {
         if (heavy && stroke === "fore")
@@ -310,10 +323,12 @@ export function create_brain({ opponent, style = {}, court, random, memory }) {
         if (slice && stroke === "back")
           ideas.push({ x, y: 270, pace: 0.72, kick: 0.62, kind: "slice" });
       }
+
       if (you.vy < AT_NET || stretched)
         for (const x of [xs[1], xs[3], xs[5]])
           ideas.push({ x, y: 310, pace: 0.5, kind: "lob" });
     }
+
     for (const idea of ideas) {
       const { x, y, kind } = idea;
       const path = flight(try_shot(x, y, idea.pace, idea.kick), court);
@@ -344,6 +359,7 @@ export function create_brain({ opponent, style = {}, court, random, memory }) {
         0.14 * hurried +
         (0.05 + 0.2 * backhand) * to_weak +
         reads * 0.25 * (won / played - 0.5);
+
       if (kind === "heavy") next += 0.16 * to_weak;
       if (!kind && y >= 300) next += 0.12 * wall;
       if (kind === "lob" && stretched) next += 0.2; // it buys the time to get back
@@ -351,20 +367,24 @@ export function create_brain({ opponent, style = {}, court, random, memory }) {
       const missing = second_serve
         ? 1
         : (serve ? 0.25 : 1 - 0.4 * risk) * (1 - 0.4 * daring);
+
       idea.value = (wins + (1 - wins) * next) * (1 - (1 - lands) * missing);
       Object.assign(idea, {
         take,
         pressing: wins + 0.5 * hurried + 0.3 * pulled,
       });
     }
+
     // One shot further: a shot that you can answer well is worth less, and one that you can only return weakly is worth more.
     if (!serve && looks_ahead)
       for (const idea of ideas) {
         const control = clamp((idea.take.spare + 2) / 10, 0, 1); // how freely you hit it
+
         idea.value +=
           looks_ahead *
           clamp((0.35 - threat(idea.take, me) * control) * 0.28, -0.22, 0.12);
       }
+
     // Picks at random. The better a shot and the more this player likes it, the more likely it is.
     const shares = {
       drop: (DROPS * drop) / 100,
@@ -385,12 +405,15 @@ export function create_brain({ opponent, style = {}, court, random, memory }) {
     const then = !serve && THEN[next_step()];
     // At the net it passes you, and also on your way there once it has seen you come in often.
     const passes = serve ? 0 : passing * (you.vy < AT_NET ? 1 : rushes);
+
     const past = ({ kind, take }) => {
       if (kind === "drop") return 1 / (1 + (PASS - 1) * passes);
+
       return !kind && Math.abs(take.vx - you.vx) > 100
         ? 1 + (PASS - 1) * passes
         : 1;
     };
+
     const taste = (idea) => {
       if (serve)
         return zones
@@ -409,6 +432,7 @@ export function create_brain({ opponent, style = {}, court, random, memory }) {
               { drop, slice, lob }[idea.kind] / USUAL[idea.kind] || 1,
             ); // its special shots
       const own = likes * (then && then(idea, { you, across }) ? PLANNED : 1);
+
       return (
         ((idea.kind ? shares[idea.kind] : rest) / count(idea.kind)) *
         own ** flair *
@@ -416,6 +440,7 @@ export function create_brain({ opponent, style = {}, court, random, memory }) {
         past(idea)
       );
     };
+
     const top = Math.max(...ideas.map((idea) => idea.value));
     const weights = ideas.map(
       (idea) =>
@@ -423,6 +448,7 @@ export function create_brain({ opponent, style = {}, court, random, memory }) {
         Math.exp((idea.value - top) / (serve ? serve_blur : blur)),
     );
     let pick = roll() * weights.reduce((a, b) => a + b);
+
     last =
       ideas[
         Math.max(
@@ -433,6 +459,7 @@ export function create_brain({ opponent, style = {}, court, random, memory }) {
     last.wide = Math.abs(last.x) > 80; // the outermost aim, also of a careful player
     const astray = second_serve ? 1 + SHAKY * faults : 1;
     const [rx, ry] = [roll(), roll()];
+
     return {
       ...last,
       x: last.x + (rx - 0.5) * 2 * half_x * astray,
@@ -448,10 +475,13 @@ export function create_brain({ opponent, style = {}, court, random, memory }) {
       rolls = [];
     const shot = choose(setup, () => {
       rolls.push(random());
+
       return rolls.at(-1);
     });
+
     last = before;
     rolled = rolls;
+
     return shot;
   }
 
@@ -483,6 +513,7 @@ export function create_brain({ opponent, style = {}, court, random, memory }) {
         (Math.hypot(x - from.vx, from.vy + 280) / speed) *
         part *
         (at_net ? 1 : 1.25);
+
       return {
         x: from.vx + (x - from.vx) * part,
         chance: odds[i],
@@ -490,6 +521,7 @@ export function create_brain({ opponent, style = {}, court, random, memory }) {
       };
     });
     let best = { x: 0, cost: Infinity };
+
     for (let x = -120; x <= 120; x += 10) {
       const cost =
         shots.reduce(
@@ -498,13 +530,16 @@ export function create_brain({ opponent, style = {}, court, random, memory }) {
           0,
         ) +
         0.02 * x * x;
+
       if (cost < best.cost) best = { x, cost };
     }
+
     return { x: best.x, y };
   }
 
   function lean(serve_pos) {
     const odds = chances(place(null, serve_pos));
+
     return clamp((odds[2] - odds[0]) * 60, -35, 35);
   }
 
@@ -525,6 +560,7 @@ export function create_brain({ opponent, style = {}, court, random, memory }) {
     const take = best_take(path, { ...at, enough: 6 });
     // With time to spare it runs round the ball to its better stroke.
     const side = take.spare > 8 ? fore : Math.sign(me.vx - take.vx) || fore;
+
     return {
       x: take.vx + side * 25,
       y: clamp(take.vy - 15, -450, -60),
@@ -537,6 +573,7 @@ export function create_brain({ opponent, style = {}, court, random, memory }) {
     if (losing >= LOSING && plans.length > 1) [plan, losing] = [1 - plan, 0];
     if (!last) return;
     const result = results[third(last.x)];
+
     result.won = 1 + (result.won - 1) * 0.9 + (won ? 1 : 0);
     result.played = 2 + (result.played - 2) * 0.9 + 1;
     last = null;
@@ -578,19 +615,23 @@ export const is_memory = (list) =>
 // The plainest of your habits in what a rival remembers, in words, or null.
 export function habit_text(memory) {
   let best = { share: 0.55 }; // a third is chance
+
   memory?.forEach((counts, from) => {
     const seen = counts.map((n) => n - 1),
       sum = seen.reduce((a, b) => a + b);
+
     if (sum < 3) return;
     seen.forEach((n, to) => {
       if (n / sum > best.share) best = { share: n / sum, from, to };
     });
   });
   const { share, from, to } = best;
+
   if (from === undefined) return null;
   const what =
     from < 3
       ? `hit ${["left", "to the middle", "right"][to]} from the ${["left", "middle", "right"][from]}`
       : `serve ${to === 1 ? "at the body" : (to === 0) === (from === 3) ? "wide" : "down the middle"} from the ${from === 3 ? "right" : "left"}`;
+
   return `you ${what} ${Math.round(share * 10)} times out of 10`;
 }

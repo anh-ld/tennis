@@ -9,12 +9,15 @@ const DEADZONE = 14,
 export function joystick_directions(dx, dy) {
   const dist = Math.hypot(dx, dy);
   const dirs = new Set();
+
   if (dist < DEADZONE) return dirs;
   const ax = Math.abs(dx),
     ay = Math.abs(dy);
   const limit = Math.max(ax, ay) * AXIS_RATIO;
+
   if (ax >= limit) dirs.add(dx < 0 ? LEFT : RIGHT);
   if (ay >= limit) dirs.add(dy < 0 ? UP : DOWN);
+
   return dirs;
 }
 
@@ -51,6 +54,7 @@ export function create_touch_controls({
         onRelease(code);
       }
     }
+
     for (const code of next) {
       if (!activeDirs.has(code)) {
         activeDirs.add(code);
@@ -67,6 +71,7 @@ export function create_touch_controls({
 
   function releaseAction() {
     actionId = null;
+
     if (actionDown) {
       actionDown = false;
       action.classList.remove("pressed");
@@ -87,6 +92,7 @@ export function create_touch_controls({
     const rawY = event.clientY - cy;
     const dist = Math.hypot(rawX, rawY);
     const scale = dist > MAX_RADIUS ? MAX_RADIUS / dist : 1;
+
     setKnob(rawX * scale, rawY * scale);
     applyDirs(joystick_directions(rawX, rawY));
   }
@@ -99,11 +105,13 @@ export function create_touch_controls({
     stick.setPointerCapture?.(event.pointerId);
     updateStickFromEvent(event);
   };
+
   const onStickMove = (event) => {
     if (event.pointerId !== stickId) return;
     event.preventDefault();
     updateStickFromEvent(event);
   };
+
   const onStickUp = (event) => {
     if (event.pointerId !== stickId) return;
     event.preventDefault();
@@ -120,6 +128,7 @@ export function create_touch_controls({
     action.classList.add("pressed");
     onPress(SPACE);
   };
+
   const onActionUp = (event) => {
     if (event.pointerId !== actionId) return;
     event.preventDefault();
@@ -140,13 +149,16 @@ export function create_touch_controls({
 
   function sync(show) {
     const nextVisible = enabled && show;
+
     if (nextVisible !== visible) {
       visible = nextVisible;
       container.hidden = !visible;
       if (!visible) releaseAll();
     }
+
     if (visible) {
       const label = getActionLabel();
+
       if (action.textContent !== label) action.textContent = label;
       action.classList.toggle("ready", isReady());
     }

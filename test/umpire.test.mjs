@@ -4,6 +4,7 @@ import { call_game, call_score, pick_voice } from "../src/sound/umpire.js";
 
 test("the score is called with the server first", () => {
   const call = (...points) => call_score(points, "NADAL", "OSAKA");
+
   assert.deepEqual(
     [
       call(1, 0),
@@ -30,6 +31,7 @@ test("the score is called with the server first", () => {
 test("only a voice on this computer speaks", () => {
   const voice = (name, lang, localService) => ({ name, lang, localService });
   const daniel = voice("Daniel", "en-GB", true);
+
   assert.equal(
     pick_voice([voice("Google UK English Male", "en-GB", false)]),
     undefined,

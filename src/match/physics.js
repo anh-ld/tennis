@@ -9,6 +9,7 @@ export const NEUTRAL = 6; // the skill that changes nothing
 // The half a serve must land in: [left, right].
 const service_half = (serve_pos, side) =>
   (side === 0) === serve_pos > 0 ? [-COURT_W, 0] : [0, COURT_W];
+
 // What a shot is aimed at: [left, right, near, far], the last two from the net.
 export const target_area = (serve, serve_pos, side) =>
   serve
@@ -21,25 +22,32 @@ export const landing_box = (serve, serve_pos, side) =>
     : [-COURT_W, COURT_W, COURT_H];
 // How far past the net a place is for a ball hit by `side`. Below 0 the ball did not cross it.
 export const past_net = (side, vy) => (side === 0 ? -vy : vy);
+
 // A ball on a line is in.
 export function is_out({ vx, vy }, side, serve, serve_pos) {
   const [x1, x2, far] = landing_box(serve, serve_pos, side);
   const forward = past_net(side, vy);
+
   return vx < x1 || vx > x2 || forward < 0 || forward > far;
 }
+
 export const NEAREST = 20; // how near the net a player can stand
 const LINE = 7; // how near a line counts as on it
+
 export function on_line({ vx, vy }, serve) {
   const near = (a, b) => Math.abs(a - b) < LINE;
+
   return (
     near(Math.abs(vy), serve ? SERVE_H : COURT_H) ||
     near(Math.abs(vx), COURT_W) ||
     (serve && near(vx, 0))
   );
 }
+
 const GRAVITY = 0.8;
 const HEIGHT_PER_SPIN = 0.03,
   SPEED_PER_SPIN = 0.02;
+
 export const SWING = 3; // steps from starting a swing to the hit
 export const TOSS_AT = 7; // the step of a toss at which the ball leaves the hand
 export const SERVE_FROM = TOSS_AT + 1; // the steps of a toss that pass before Space serves
@@ -53,6 +61,7 @@ const ZONES = {
   [BACK]: [-WIDEST, 10],
   [SMASH]: [-30, 50],
 }; // where each meets the ball, across
+
 export const HIT_Y1 = -120,
   HIT_Y2 = 80,
   HIT_Z = 120;
@@ -62,6 +71,7 @@ const SMASH_H = 70;
 export function move(ball, court) {
   ball.vh += ball.up - ball.down;
   const bounced = ball.vh < 0;
+
   if (bounced) {
     // Surface and spin act at the first bounce. Later ones are as on a hard court.
     const first = ball.bound === 0;
@@ -72,6 +82,7 @@ export function move(ball, court) {
     const spin = first ? ball.spin - NEUTRAL : 0;
     const kick = (1 + HEIGHT_PER_SPIN * spin) * (first ? ball.kick : 1);
     const jump = 1 + SPEED_PER_SPIN * spin;
+
     if (first) ball.lift = ((hn * 3) / (hd * 2)) * kick;
     ball.up = (((ball.down - ball.up) * hn) / hd) * kick;
     if (ball.up < 1.3) ball.moving = 0;
@@ -82,13 +93,16 @@ export function move(ball, court) {
     ball.bound++;
   } else {
     ball.down += GRAVITY;
+
     if (court.wind && ball.bound < 2) {
       ball.ax += court.wind.x;
       ball.ay += court.wind.y;
     }
   }
+
   ball.vx += ball.ax;
   ball.vy += ball.ay;
+
   return bounced;
 }
 
@@ -113,8 +127,10 @@ export function flight(
     lift,
   };
   const path = [{ vx, vy, vh, bound, lift }];
+
   while (path.length < steps && ball.moving && ball.bound < 2) {
     const bounce = move(ball, court) && ball.bound === 1;
+
     path.push({
       vx: ball.vx,
       vy: ball.vy,
@@ -124,6 +140,7 @@ export function flight(
       lift: ball.lift,
     });
   }
+
   return path;
 }
 
@@ -145,6 +162,7 @@ export function stroke_at(ball, x, side) {
       ? BACK
       : FORE;
   const [hit_x1, hit_x2] = zone(stroke_type);
+
   return { stroke_type, hit_x1, hit_x2 };
 }
 
@@ -187,6 +205,7 @@ function clears_net(ball, sy, speed, distance, side) {
   const up = (fall_in(steps) - ball.vh) / steps;
   let down = 0;
   let { vy, vh } = ball;
+
   while (true) {
     vh += up - down;
     down += GRAVITY;
@@ -202,19 +221,25 @@ function clearing_speed(clears, max_speed, factor, serve) {
   // After 5 tries it goes anyway.
   const original = (max) => {
     let speed;
+
     for (let i = 0; i < 5; i++) {
       speed = Math.max(max - i * 4, 4);
       if (clears(speed)) break;
     }
+
     return speed;
   };
+
   const plain = original(max_speed);
+
   if (factor === 1) return plain;
   if (factor < 1) return Math.min(plain, original(max_speed * factor));
   // A serve is nearly always too flat to clear the net at any speed, so the search below would drop its boost.
   if (serve) return plain * factor;
   let speed = max_speed * factor;
+
   while (speed > plain && !clears(speed)) speed--;
+
   return Math.max(speed, plain);
 }
 
@@ -233,6 +258,7 @@ export function launch(ball, dx, dy, { side, max_speed, factor, serve, wind }) {
   // Players allow for half of the wind.
   const { x, y } = wind ?? { x: 0, y: 0 };
   const allow = (steps + 1) / 4;
+
   return {
     ax: sx / steps - x * allow,
     ay: sy / steps - y * allow,

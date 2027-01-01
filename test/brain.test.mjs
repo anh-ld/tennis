@@ -13,6 +13,7 @@ const brain = (opponent = "normal", style) =>
 const try_shot = (x, y, pace) => {
   const [vx, vy, vh] = [0, -360, 40];
   const steps = Math.hypot(x - vx, y - vy) / (23 * pace);
+
   return {
     vx,
     vy,
@@ -25,6 +26,7 @@ const try_shot = (x, y, pace) => {
     up: ((steps * (steps - 1) * 0.8) / 2 - vh) / steps,
   };
 };
+
 const you = (change) => ({
   vx: 0,
   vy: 380,
@@ -44,6 +46,7 @@ test("it hits into the open court", () => {
   const open = shots(brain("normal"), { you: you({ vx: -140 }) }).filter(
     ({ x }) => x > 20,
   ).length;
+
   assert.ok(open > 120, `${open}`);
 });
 
@@ -54,6 +57,7 @@ test("it goes for your weaker side, most of all with a style for it", () => {
         (shot) => shot.x,
       ),
     );
+
   assert.ok(x({}, -1) < x({}, 1));
   assert.ok(x({ backhand: 1 }, -1) < x({}, -1));
 });
@@ -66,6 +70,7 @@ test(
       shots(brain(opponent), { you: you(), me: me({ vx: 150, foot }) }).map(
         ({ x, y }) => [x, y],
       );
+
     assert.deepEqual(picks("easy", 3), picks("easy", 9));
     for (const opponent of ["normal", "hard"])
       assert.notDeepEqual(picks(opponent, 3), picks(opponent, 9), opponent);
@@ -83,6 +88,7 @@ test(
     const [easy, normal, hard] = ["easy", "normal", "hard"].map((opponent) =>
       [-1, 0, 1].map((bold) => near_lines(opponent, bold)),
     );
+
     assert.ok(easy[0] === easy[1] && easy[1] === easy[2], `${easy}`);
     assert.ok(normal[0] < normal[1] && normal[1] < normal[2], `${normal}`);
     assert.ok(hard[0] < hard[1] && hard[1] === hard[2], `${hard}`);
@@ -95,18 +101,22 @@ test(
   () => {
     const past = (opponent, vy, seen) => {
       const mind = brain(opponent);
+
       for (let i = 0; i < 8; i++) mind.watch(you({ vy: seen }), 0);
+
       return share(
         shots(mind, { you: you({ vy }) }, 300),
         ({ kind, take }) => !kind && Math.abs(take.vx) > 100,
       );
     };
+
     for (const opponent of ["normal", "hard"]) {
       assert.ok(
         past(opponent, 150, 380) > past("easy", 150, 380) + 0.3,
         `${opponent} at the net`,
       );
     }
+
     // Hard nearly always hits past you from there anyway.
     assert.ok(past("normal", 380, 150) > past("normal", 380, 380) + 0.08);
     assert.ok(past("hard", 380, 150) >= past("hard", 380, 380));
@@ -117,6 +127,7 @@ test(
 test("it plays drop shots when you stand far back, and lobs when you are at the net", () => {
   const kinds = (setup, style) =>
     shots(brain("normal", style), { you: you(setup) }).map(({ kind }) => kind);
+
   assert.ok(kinds({ vy: 420 }, { drop: 3 }).includes("drop"));
   assert.ok(kinds({ vy: 100 }).includes("lob"));
   assert.ok(!kinds({ vy: 380 }).includes("lob"));
@@ -125,17 +136,21 @@ test("it plays drop shots when you stand far back, and lobs when you are at the 
 test("it learns where you like to hit and to serve, and leans that way", () => {
   const moves = (times) => {
     const mind = brain();
+
     for (let i = 0; i < times; i++) {
       mind.watch(you(), -150);
       mind.watch(you(), -20, 1); // the right part of the left service box
     }
+
     return {
       x: mind.stand({ you: you(), foot: 3, speed: 30, at_net: 0 }).x,
       lean: mind.lean(1),
       saw: mind.watch(you(), -150),
     };
   };
+
   const [learned, fresh] = [moves(8), moves(0)];
+
   assert.ok(learned.x < fresh.x, `${learned.x} ${fresh.x}`);
   assert.ok(learned.lean > 15 && learned.saw);
   assert.deepEqual([fresh.lean, fresh.saw], [0, false]);
@@ -143,8 +158,10 @@ test("it learns where you like to hit and to serve, and leans that way", () => {
 
 test("being stretched, rushed or tired makes its aim worse", () => {
   const calm = { stretch: 0, late: 0, tired: 0 };
+
   for (const opponent of Object.keys(STRENGTHS)) {
     const { strain } = brain(opponent);
+
     assert.equal(strain(calm), 1);
     for (const key of Object.keys(calm))
       assert.ok(strain({ ...calm, [key]: 1 }) > 1.15, `${opponent} ${key}`);
@@ -154,6 +171,7 @@ test("being stretched, rushed or tired makes its aim worse", () => {
 test("its serves stay mixed: no third of the box gets nearly all or nearly none", () => {
   for (const opponent of Object.keys(STRENGTHS)) {
     const counts = [0, 0, 0];
+
     for (const { x } of shots(
       brain(opponent),
       { you: you({ vx: 120 }), serve_pos: 1 },
@@ -169,8 +187,10 @@ test("its serves stay mixed: no third of the box gets nearly all or nearly none"
 
 test("it runs to where the ball can be hit, and sees a ball that lands out", () => {
   const mind = brain();
+
   const from_you = (x, y) => {
     const steps = Math.hypot(x, y - 360) / 23;
+
     return {
       vx: 0,
       vy: 360,
@@ -183,6 +203,7 @@ test("it runs to where the ball can be hit, and sees a ball that lands out", () 
       up: ((steps * (steps - 1) * 0.8) / 2 - 40) / steps,
     };
   };
+
   const wide = mind.chase({
     ball: from_you(120, -300),
     me: me({ vy: -370 }),
@@ -190,6 +211,7 @@ test("it runs to where the ball can be hit, and sees a ball that lands out", () 
     more_reach: 0,
     fore: -1,
   });
+
   assert.ok(wide.x > 60 && wide.y < -300, JSON.stringify(wide));
   const out = mind.chase({
     ball: from_you(0, -400),
@@ -198,6 +220,7 @@ test("it runs to where the ball can be hit, and sees a ball that lands out", () 
     more_reach: 0,
     fore: -1,
   });
+
   assert.ok(out.landing.vy < -380);
 });
 
@@ -209,6 +232,7 @@ test("some players have shots of their own, each with its stroke", () => {
     shots(brain("normal", style), { you: you({ weak: -1 }), stroke });
   const heavy = kinds(STYLES.NADAL, "fore"),
     slice = kinds(STYLES.FEDERER, "back");
+
   assert.ok(
     share(heavy, is("heavy")) > 0.4 &&
       heavy.every(({ kind, kick }) => kind !== "heavy" || kick > 1),
@@ -232,6 +256,7 @@ test("each player serves where they do in real life", () => {
       { you: you(), serve_pos },
       600,
     );
+
     return [100, 50, -20].map((low, i) =>
       share(
         list,
@@ -239,6 +264,7 @@ test("each player serves where they do in real life", () => {
       ),
     );
   };
+
   assert.ok(zones("HENIN", -1)[2] > 0.5, "down the middle from the left");
   assert.ok(zones("NADAL", -1)[0] > 0.5, "wide from the left");
   assert.ok(zones("VENUS", 1)[1] > 2 * zones("MEDVEDEV", 1)[1], "at the body");
@@ -252,7 +278,9 @@ test(
       let lines = 0,
         slices = 0;
       const mind = brain("normal", STYLES.MURRAY);
+
       for (let i = 0; i < losses; i++) mind.learn(false);
+
       for (let i = 0; i < 600; i++) {
         const setup = {
           you: you(),
@@ -262,14 +290,19 @@ test(
           spread: 0.1,
           try_shot,
         };
+
         if (mind.aim(setup).kind !== "slice") continue;
         slices++;
         const next = mind.aim(setup);
+
         if (!next.kind && next.x > 60) lines++;
       }
+
       return lines / slices;
     };
+
     const [fresh, losing] = [after(0), after(3)];
+
     assert.ok(fresh > 2 * losing, `${fresh} ${losing}`);
   },
 );
@@ -277,6 +310,7 @@ test(
 test("it waits for the serve where that player does, and comes closer for a second one", () => {
   const depth = (name, second) =>
     brain("normal", STYLES[name]).return_depth(second);
+
   assert.ok(
     depth("MEDVEDEV") > depth("MURRAY") && depth("MURRAY") > depth("OSAKA"),
   );
@@ -285,6 +319,7 @@ test("it waits for the serve where that player does, and comes closer for a seco
 
 test("break points shake some players and lift others", () => {
   const { nerve } = brain("normal", STYLES.OSAKA);
+
   assert.ok(nerve(true) > 1.1 && nerve(false) < 0.9);
   assert.equal(brain().nerve(true), 1);
 });
@@ -296,6 +331,7 @@ test("on every level they keep their own special shots", () => {
         shots(brain(level, STYLES[name]), { you: you({ vy: 420 }), stroke }),
         is(kind),
       );
+
     assert.ok(often("ALCARAZ", "fore", "drop") > 0.3, level);
     assert.ok(often("FEDERER", "back", "slice") > 0.6, level);
     assert.ok(often("NADAL", "fore", "heavy") > 0.65, level);
@@ -312,6 +348,7 @@ test("the more risk a player likes, the nearer the lines it aims", () => {
           100,
         ).map(({ x }) => Math.abs(x)),
       );
+
     assert.ok(
       widest(0) + 3 < widest(0.5) && widest(0.5) + 3 < widest(1),
       level,
@@ -341,20 +378,24 @@ test(
 test("some wait far behind the baseline and others close to it", () => {
   const waits = (name) =>
     brain("normal", STYLES[name]).stand({ you: you(), foot: 7, speed: 20 }).y;
+
   assert.ok(waits("MEDVEDEV") < waits("SHARAPOVA") - 130);
 });
 
 test("a net player comes in more often than one who stays back", () => {
   const comes = (net) => {
     const mind = brain("normal", { net });
+
     return share(
       Array.from({ length: 200 }, () => {
         shots(mind, { you: you({ vx: -100, foot: 6 }) }, 1);
+
         return mind.attack(7);
       }),
       Boolean,
     );
   };
+
   assert.ok(comes(17) > comes(6) + 0.1, `${comes(17)} ${comes(6)}`);
 });
 
@@ -373,14 +414,17 @@ test("the court changes the shots: more drop shots on clay", SLOW, () => {
       ),
       is("drop"),
     );
+
   assert.ok(drops(COURTS.clay) > drops(COURTS.hard));
 });
 
 test("a rival comes back with what it learned about you, and can say it", () => {
   const first = brain();
+
   assert.equal(habit_text(first.memory()), null);
   for (let i = 0; i < 4; i++) first.watch(you(), -150, 1);
   const memory = first.memory();
+
   assert.match(
     habit_text(memory),
     /^you serve wide from the right \d+ times out of 10$/,
@@ -391,6 +435,7 @@ test("a rival comes back with what it learned about you, and can say it", () => 
     random: seeded(5),
     memory,
   });
+
   assert.ok(
     next.lean(1) < -10 && next.lean(1) >= first.lean(1),
     `${next.lean(1)} ${first.lean(1)}`,

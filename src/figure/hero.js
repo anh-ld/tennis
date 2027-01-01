@@ -28,17 +28,22 @@ function bend(a, b, one, two, pole) {
   const t = (one * one - two * two + d * d) / (2 * d),
     off = Math.sqrt(Math.max(0, one * one - t * t));
   const { z } = frame(along, pole);
+
   return [add(add(a, along, t), z, off), add(a, along, d)];
 }
 
 // What a look says that stays the same in every picture. It is worked out once.
 const EMPTY_LOOK = {};
 const people = { man: new WeakMap(), woman: new WeakMap() };
+
 function person_of(look = EMPTY_LOOK, woman) {
   const known = people[woman ? "woman" : "man"];
+
   if (!known.has(look)) known.set(look, make_person(look, woman));
+
   return known.get(look);
 }
+
 function make_person(look, woman) {
   const {
     band,
@@ -58,6 +63,7 @@ function make_person(look, woman) {
     ...(cap && { top: 0.7, lift: 0, capped: true }),
   };
   const skin = shaded(SKIN, [tan ** 0.9, tan ** 1.25, tan ** 1.5]);
+
   return {
     hair,
     eyes,
@@ -78,6 +84,7 @@ function make_person(look, woman) {
 function eased(memory, push, time, slow) {
   const { push: was, at } = memory,
     gone = time - at;
+
   return (memory.push =
     was && gone >= 0 && gone < 2
       ? between(was, push, 1 - Math.exp(-gone / slow))
@@ -85,9 +92,11 @@ function eased(memory, push, time, slow) {
 }
 
 const WHIP = 4; // how far a racket can turn in a step of the match, a little more than in the fastest serve
+
 // Turns a direction towards another, by at most so much.
 function turn_to(way, to, most) {
   const angle = Math.acos(clamp(dot(way, to), -1, 1));
+
   return angle > most
     ? unit(
         add(
@@ -98,6 +107,7 @@ function turn_to(way, to, most) {
       )
     : to;
 }
+
 const WRIST = 1.45; // how far a wrist lets the racket turn away from the forearm
 const held_by = ({ along }, way) => turn_to(along, way, WRIST);
 
@@ -105,23 +115,27 @@ const held_by = ({ along }, way) => turn_to(along, way, WRIST);
 // thumb is up, the wrist bends to the palm and to the back, and lets the racket lean to the thumb but hardly to the little finger.
 const beyond = (angle, least, most) =>
   Math.max(0, angle - most, least - angle) ** 2;
+
 export function strain(upper, along, way, palm, side) {
   const inward = times(unit(cross(along, upper)), -side),
     thumb = times(cross(along, inward), -side);
   const flat = unit(add(palm, along, -dot(palm, along))),
     up = times(cross(along, flat), -side);
+
   return (
     beyond(Math.atan2(dot(flat, thumb), dot(flat, inward)), -1.4, 1.4) +
     beyond(Math.asin(clamp(dot(way, flat), -1, 1)), -0.85, 0.85) +
     beyond(Math.atan2(dot(way, up), dot(way, along)), -0.1, 1.15)
   );
 }
+
 const TURNS = Array.from({ length: 17 }, (_, i) => (i - 8) * 0.26).map(
   (angle) => [Math.cos(angle), Math.sin(angle), 0.12 * angle * angle],
 );
 
 const ROLL = 1.6; // how far a hand turns round with its racket in a step of the match
 const SWIVEL = 1.6; // how far an elbow goes round the arm in a step of the match, as it must not jump to the other side
+
 // Keeps a racket from flashing over to the other side between two pictures. memory is what it did in the last one.
 function steady(memory, held, to, time) {
   const { way, at } = memory,
@@ -131,7 +145,9 @@ function steady(memory, held, to, time) {
     way && gone >= 0 && gone < 2
       ? turn_to(way, turn_to(held_by(held, way), to, WHIP * gone), WHIP * gone)
       : to;
+
   Object.assign(memory, { way: now, at: time });
+
   return now;
 }
 
@@ -179,8 +195,10 @@ function build(
     (mesh) =>
     (at, sizes, color, more, axes = { x: [1, 0, 0], y: UP, z: [0, 0, 1] }) =>
       put(mesh, at, axes, sizes, color, more);
+
   const limb_of = (mesh) => (a, b, ra, rb, color, more) => {
     const { x, y, z } = frame(add(b, a, -1));
+
     shapes.push({
       mesh,
       at: a,
@@ -190,10 +208,13 @@ function build(
       ...more,
     });
   };
+
   const [oval, limb] = [oval_of("ball"), limb_of("ball")];
   const [bead, twig] = [oval_of("bead"), limb_of("bead")];
+
   const tube = (mesh, a, b, wide, deep, color, more, front) => {
     const way = add(b, a, -1);
+
     put(mesh, a, frame(way, front), [wide, length(way), deep], color, more);
   };
 
@@ -233,6 +254,7 @@ function build(
 
   const thighs = [],
     askew = Math.abs(dot(pelvis.x, body.z)); // how far the hips are turned from the shirt, which must cover them
+
   for (const [side, foot] of [
     [hand_side, pose.fr],
     [-hand_side, pose.fl],
@@ -252,8 +274,10 @@ function build(
       SHIN,
       add(pointing, [side * (pose.squat ?? 0.13), 0, 0]),
     );
+
     knee[1] = Math.max(knee[1], 3.2); // a knee slides on the ground, not in it
     const mid = between(top, knee, 0.5);
+
     thighs.push(add(mid, hip, -1));
     limb(
       add(top, UP, woman ? 0 : -2 - 4 * askew),
@@ -278,6 +302,7 @@ function build(
     const under = add(ankle, sole.y, -3.4),
       at = (f, h, s = 0) =>
         add(add(add(under, sole.z, f), sole.y, h), sole.x, s);
+
     oval(at(2, -1.5), [3.4, 1.4, 7.1], "#ffffff", { gloss: 0.1 }, sole);
     oval(at(2, -2.3), [3.2, 0.9, 6.8], dim(accent, 0.75), {}, sole);
     oval(at(-0.2, 0.4), [2.9, 3.1, 4.3], "#f6f8ff", { gloss: 0.3 }, sole);
@@ -288,12 +313,14 @@ function build(
       { gloss: 0.3, stripe: [1, 0.2, 0.35], stripe_color: accent },
       sole,
     );
+
     if (!woman) {
       const hem = add(
         between(top, knee, look.long ? 1.04 : 0.88),
         pointing,
         0.3,
       );
+
       tube(
         "sleeve",
         hem,
@@ -306,7 +333,9 @@ function build(
       );
     }
   }
+
   const waist = add(hip, body.y, 5);
+
   if (woman) {
     const sway = [-way * hand_side * 3.4 + Math.sin(time / 13) * 0.4, 0, 0];
     // It lies over the thighs, and gets as wide and as deep as they are apart.
@@ -320,6 +349,7 @@ function build(
     ].map(([axis, least]) =>
       Math.max(least, Math.abs(dot(apart, axis)) / 2 + 7),
     );
+
     tube(
       "skirt",
       add(add(add(hip, upright, -9.2), low, 0.65), sway),
@@ -341,6 +371,7 @@ function build(
 
   const neck = add(chest, body.y, 3.6);
   const hem = add(waist, body.y, woman ? 0 : -5.5);
+
   put(
     woman ? "bodice" : "shirt",
     hem,
@@ -358,6 +389,7 @@ function build(
     },
   );
   const skull = add(add(chest, body.y, 20.2 - nod * 5), front, 0.8 + nod * 4);
+
   limb(
     add(chest, body.y, 1),
     between(chest, skull, 0.6),
@@ -378,6 +410,7 @@ function build(
           : accent,
       { gloss: 0.06 },
     );
+
   if (!woman && top === "polo") {
     put(
       "band",
@@ -404,6 +437,7 @@ function build(
       Math.cos(pose.turn),
       pose.tip,
     ]);
+
   const arm = (side, key, goal) => {
     const shoulder = add(
       add(chest, across(yoke, side), woman ? 9.6 : 11.4),
@@ -423,10 +457,13 @@ function build(
             key === "r" ? (pose.tuck ?? 0) : 0,
           ),
     );
+
     return { shoulder, elbow, hand, along: unit(add(hand, elbow, -1)), side };
   };
+
   // The same arm, with an elbow that comes from where it was.
   const gone = pose.memory ? time - pose.memory.at : -1;
+
   const eased_arm = (side, key, goal) => {
     const now = arm(side, key, goal),
       { memory } = pose;
@@ -434,13 +471,16 @@ function build(
       off = add(now.elbow, now.shoulder, -1),
       out = add(off, line, -dot(off, line)),
       far = length(out);
+
     if (far < 0.5) return now;
     let way = times(out, 1 / far);
+
     // The racket is where the stroke needs it, so the elbow goes to where a real wrist could hold it, or as near as it gets.
     if (key === "r" && racket && !pose.akimbo) {
       const middle = add(now.elbow, out, -1),
         aside = cross(line, way);
       let sum = [0, 0, 0];
+
       for (const [cos, sin, cost] of TURNS) {
         const to = add(times(way, cos), aside, sin),
           elbow = add(middle, to, far),
@@ -452,6 +492,7 @@ function build(
           strain(upper, along, lying, palm, side),
           strain(upper, along, lying, times(palm, -1), side),
         );
+
         sum = add(
           sum,
           to,
@@ -460,18 +501,24 @@ function build(
           ),
         );
       }
+
       way = unit(add(sum, line, -dot(sum, line)));
     }
+
     if (!memory) {
       const elbow = add(add(now.elbow, out, -1), way, far);
+
       return { ...now, elbow, along: unit(add(now.hand, elbow, -1)) };
     }
+
     if (memory[key] && gone >= 0 && gone < 2)
       way = turn_to(frame(line, memory[key]).z, way, SWIVEL * gone);
     memory[key] = way;
     const elbow = add(add(now.elbow, out, -1), way, far);
+
     return { ...now, elbow, along: unit(add(now.hand, elbow, -1)) };
   };
+
   // In a loose grip the racket goes on from the forearm, and the wrist lifts it a little up and ahead, and its face lies as the palm does.
   const lies = (held) =>
     held_by(
@@ -498,6 +545,7 @@ function build(
         grip,
       ),
     );
+
   // How far a point must go to be out of the head and the chest. The racket's arm goes round on its own side.
   const clear = (at, room, own = 0) => {
     const away = add(at, skull, -1),
@@ -512,6 +560,7 @@ function build(
         ? add(out > 0.2 ? flat : front, [0, 0, 0])
         : null;
     const push = over ? times(unit(add(away, UP, 4)), over) : [0, 0, 0];
+
     return aside
       ? add(
           push,
@@ -520,24 +569,31 @@ function build(
         )
       : push;
   };
+
   const goals = { r: point(pose.r), l: point(pose.l) };
+
   if (racket && !pose.akimbo) {
     goals.l = add(goals.l, clear(goals.l, 12), 1 - both);
     const meant = goals.r;
+
     for (let i = 0; i < 3; i++) {
       const held = arm(hand_side, "r", goals.r),
         way = lies(held);
       let push = clear(held.hand, 12, 5);
+
       for (let up = 10; up <= 54; up += 6) {
         const other = clear(add(held.hand, way, up), 11, 5);
+
         if (length(other) > length(push)) push = other;
       }
+
       goals.r = add(
         add(goals.r, push),
         UP,
         Math.max(0, 1 - held.hand[1] - way[1] * 55),
       ); // and off the ground
     }
+
     // With both hands on it the racket stays where the other arm gets to it as well.
     if (both) {
       const away = add(
@@ -546,12 +602,14 @@ function build(
           -1,
         ),
         far = length(away);
+
       goals.r = add(
         goals.r,
         away,
         (-both * Math.max(0, far - UPPER_ARM - FOREARM + 0.5)) / (far || 1),
       );
     }
+
     if (pose.memory)
       goals.r = add(
         meant,
@@ -563,9 +621,11 @@ function build(
         ),
       );
   }
+
   let shaft = aimed,
     palm = [0, 0, 1],
     strung = palm;
+
   // The palm goes where the forearm can have it, and the strings lie as the stroke needs them: players change their grip too.
   const palm_of = ({ shoulder, elbow, along }) => {
     const upper = unit(add(elbow, shoulder, -1)),
@@ -579,8 +639,10 @@ function build(
       times(face, hard(face) <= hard(times(face, -1)) ? 1 : -1),
     );
     let sum = [0, 0, 0];
+
     for (let angle = -1.2; angle < 1.3; angle += 0.2) {
       const way = add(times(flat.z, Math.cos(angle)), flat.x, Math.sin(angle));
+
       sum = add(
         sum,
         way,
@@ -590,9 +652,12 @@ function build(
         ),
       );
     }
+
     const now = unit(sum),
       { memory } = pose;
+
     if (!memory) return [now, face];
+
     // Both roll round the handle and never jump. The strings look the same from both sides, so only the hand turns right round.
     const rolled = (key, to) => {
       if (!memory[key] || gone < 0 || gone >= 2) return (memory[key] = to);
@@ -604,12 +669,14 @@ function build(
         -ROLL * gone,
         ROLL * gone,
       );
+
       return (memory[key] = add(
         times(from, Math.cos(turned)),
         aside,
         Math.sin(turned),
       ));
     };
+
     return [
       rolled("palm", now),
       rolled(
@@ -618,7 +685,9 @@ function build(
       ),
     ];
   };
+
   const hold = {};
+
   for (const [side, key] of [
     [hand_side, "r"],
     [-hand_side, "l"],
@@ -630,12 +699,14 @@ function build(
         : goals[key];
     const held = (hold[key] = eased_arm(side, key, goal)),
       { shoulder, elbow, hand } = held;
+
     if (key === "r") {
       shaft = pose.memory
         ? steady(pose.memory, held, lies(held), time)
         : lies(held);
       if (racket) [palm, strung] = palm_of(held);
     }
+
     limb(shoulder, elbow, woman ? 3.2 : 4.2, woman ? 2.2 : 2.7, skin);
     tube("calf", elbow, hand, woman ? 2.6 : 3.1, woman ? 2.6 : 3.1, skin);
     tube(
@@ -651,6 +722,7 @@ function build(
     if (woman ? sleeves : top !== "tank") {
       const r = woman ? 3.9 : 4.8,
         sleeve = print === "yoke" ? accent : outfit;
+
       // The shirt goes over the shoulder in one slope from the neck.
       limb(
         add(
@@ -687,10 +759,12 @@ function build(
         { gloss: 0.07 },
       );
   }
+
   for (const [key, { hand, along, side }] of Object.entries(hold)) {
     if (key === "r" && racket) continue;
     const palm = frame(along, front),
       middle = add(hand, along, 1.6);
+
     bead(middle, [2.1, 2.8, 1.5], skin, {}, palm);
     for (const k of [-1.7, -0.55, 0.6, 1.7])
       twig(
@@ -716,6 +790,7 @@ function build(
       skin,
     );
   }
+
   if (racket) {
     // Held near the end of a long handle, with an open throat and a head larger than the player's own, as this is a game.
     const { hand } = hold.r;
@@ -724,8 +799,10 @@ function build(
     const at = (up, over = 0) => add(add(hand, shaft, up), flat.x, over);
     const near = (up, over) => at(HEAD_AT - (HEAD_AT - up) * 0.84, over * 0.84); // of the head, which is a little smaller than it was drawn
     const shiny = { gloss: 0.75 };
+
     twig(at(-2.6), at(14), 1.4, 1.2, "#23273c", { gloss: 0.1 });
     bead(at(-3.1), [1.7, 1.1, 1.7], "#f4f6ff", {}, flat);
+
     for (const side of [-1, 1]) {
       twig(
         at(13.4, side * 0.6),
@@ -744,6 +821,7 @@ function build(
         shiny,
       );
     }
+
     twig(near(23.8, -7.4), near(22.2, 0), 0.9, 0.9, racket, shiny);
     twig(near(22.2, 0), near(23.8, 7.4), 0.9, 0.9, racket, shiny);
     put(
@@ -756,6 +834,7 @@ function build(
     );
     const on = (up, over, out) =>
       add(add(add(hand, shaft, up), fist.x, over), fist.z, out);
+
     bead(at(0.3), [2.7, 3.1, 2.6], skin, {}, fist);
     for (const k of [-1.9, -0.6, 0.7, 2])
       twig(on(k, -1.9, 1.3), on(k + 0.2, 1.7, 1.7), 0.92, 0.85, skin);
@@ -789,21 +868,27 @@ function build(
       { clip: plane, ...more },
       head,
     );
+
   put(head_mesh, skull, head, [1, 1, 1], skin, { facing: 1, gloss: 0.08 });
+
   for (const side of [-1, 1]) {
     bead(on(side * 12.3, -1.2, -0.4), [1.7, 3.2, 2.5], skin, {}, head);
     bead(on(side * 13.2, -1.1, 0.4), [1, 1.9, 1.4], dim(skin, 0.78), {}, head);
   }
+
   // Under a cap, or above a visor, hair lies flat.
   const silk = { gloss: 0.22 };
+
   put(hair_mesh, skull, head, [1, 1, 1], hair, silk);
   const line = (slant, from) => [0, -Math.cos(slant), Math.sin(slant), -from];
   const worn = { gloss: 0.08 };
   const strap = band ?? visor,
     thick = woman ? 0 : Math.max(0, (cut?.side ?? 1) - 1) * 0.7; // over the hair
+
   if (strap) {
     const slope = 0.12;
     const loop = frame(unit(add(crown, looking, -slope)), looking);
+
     put(
       "band",
       on(0, 5.6, 0),
@@ -812,8 +897,10 @@ function build(
       strap,
       worn,
     );
+
     if (!tail && !frizz && band && !woman) {
       const flap = Math.sin(time / 7) * 1.2 - way * hand_side * 4;
+
       bead(on(3, 4.2, -13), [2, 1.7, 1.3], band, worn, head);
       for (const [dx, long] of [
         [1.6, 9],
@@ -829,6 +916,7 @@ function build(
         );
     }
   }
+
   if (cap) {
     shell(1.17, cap, line(0.12, 0.24), worn);
     bead(on(0, 15.8, 0), [1.3, 0.8, 1.3], dim(cap, 0.85), worn, head);
@@ -840,7 +928,9 @@ function build(
       head,
     );
   }
+
   const peak = cap ?? visor;
+
   if (peak)
     oval(
       on(0, 5, 11.4),
@@ -849,11 +939,14 @@ function build(
       { ...worn, clip: [0, 0, -1, 0.25] },
       frame(unit(add(crown, looking, 0.3)), looking),
     );
+
   if (tail || frizz) {
     const knot = on(0, frizz ? 8 : 5.4, frizz ? -12.4 : -13.4);
+
     bead(knot, [2.4, 2.4, 1.9], band ?? visor ?? cap ?? accent, worn, head);
     let from = add(knot, looking, -1.6);
     const beads = braid ? 13 : 8;
+
     for (let i = 0; i < beads; i++) {
       const sway = Math.sin(time / 9 - i * 0.5) * 0.6 - way * hand_side * 2.1,
         back = [2.6, 1, 0.2, -0.1, -0.2, -0.3][i] ?? -0.2;
@@ -865,6 +958,7 @@ function build(
       );
       const thin = 1 - i / (beads * 1.5),
         color = i % 2 ? hair : dim(hair, braid ? 0.8 : 0.93);
+
       if (frizz) {
         // A cloud of curls around the tail, lighter towards the ends.
         const wide = 6.4 * Math.sin(((i + 1.2) / (beads + 1)) * Math.PI) ** 0.7;
@@ -872,9 +966,11 @@ function build(
           curls = low_lod ? 8 : 20,
           step = low_lod ? 2.5 : 1,
           base_r = low_lod ? 1.65 : 1.25;
+
         for (let k = 0; k < curls; k++) {
           const turn = k * step * 2.4 + i * 1.1,
             r = base_r + (k % 3) * 0.3;
+
           bead(
             add(to, [
               Math.cos(turn) * wide,
@@ -890,6 +986,7 @@ function build(
             silk,
           );
         }
+
         bead(to, [wide * 0.92, 3.4, wide * 0.75], dim(ends, 0.8), silk);
       } else if (braid) twig(from, to, 2.5 * thin, 2 * thin, color, silk);
       else
@@ -904,6 +1001,7 @@ function build(
       from = to;
     }
   }
+
   // A head of a real size shrinks towards the neck. Its own width, height and depth stretch it about its middle.
   const { head: small = 0.6 } = look,
     root = add(chest, body.y, woman ? 3.5 : 6),
@@ -915,6 +1013,7 @@ function build(
     );
   const shrunk = (at) =>
     between(root, add(skull, stretched(add(at, skull, -1))), small);
+
   for (const shape of shapes.slice(below)) {
     Object.assign(shape, {
       head: 1,
@@ -987,6 +1086,7 @@ function plan(
   const [left, top, right, bottom] = bounds_of(shapes, view),
     from_x = Math.floor(px + left) - 1,
     from_y = Math.floor(py + top) - 1;
+
   return {
     ...rest,
     ...view,
@@ -1007,6 +1107,7 @@ export function paint_hero(ctx, ...how) {
   const figure = plan(ctx.getTransform(), how),
     { w, h, from_x, from_y } = figure;
   const { canvas, y } = render([figure]);
+
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
@@ -1019,5 +1120,6 @@ export function paint_hero(ctx, ...how) {
 export function render_sheet(list) {
   const figures = list.map(({ m, how }) => plan(m, how));
   const { canvas, y, w, h } = render(figures);
+
   return { canvas, y, w, h, figures };
 }

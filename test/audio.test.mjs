@@ -19,6 +19,7 @@ async function silent_page(broken, arrives) {
   const places = [];
   let context;
   const page = {};
+
   globalThis.document = {
     hidden: false,
     addEventListener: (name, listener) => {
@@ -71,15 +72,20 @@ async function silent_page(broken, arrives) {
   const audio = create_audio(sounds, async (file) => {
     await arrives?.[file];
     if (file === broken) throw new Error("missing");
+
     return { arrayBuffer: async () => file };
   });
+
   await loaded();
+
   const show = (shown) => {
     document.hidden = !shown;
     page.visibilitychange();
   };
+
   return { audio, started, context, heard, places, show };
 }
+
 const loaded = () => new Promise((done) => setTimeout(done));
 const loop = { loops: 99, stop: false },
   once = { loops: 1, stop: false },
@@ -87,6 +93,7 @@ const loop = { loops: 99, stop: false },
 
 test("the first click starts the waiting music, once, and is heard itself", async () => {
   const { audio, started } = await silent_page();
+
   audio.play(MUSIC, loop);
   audio.play(HIT, once);
   assert.deepEqual(started, []);
@@ -101,6 +108,7 @@ test("the first click starts the waiting music, once, and is heard itself", asyn
 
 test("music stopped before the first click stays off", async () => {
   const { audio, started } = await silent_page();
+
   audio.play(MUSIC, loop);
   audio.play(MUSIC, stop);
   audio.unlock();
@@ -109,6 +117,7 @@ test("music stopped before the first click stays off", async () => {
 
 test("music starts by itself where the browser allows it", async () => {
   const { audio, started, context } = await silent_page();
+
   audio.play(MUSIC, loop);
   await context.resume();
   assert.deepEqual(started, ["music"]);
@@ -116,6 +125,7 @@ test("music starts by itself where the browser allows it", async () => {
 
 test("a sound with a volume is played that loud, others at full volume", async () => {
   const { audio, heard } = await silent_page();
+
   audio.unlock();
   audio.play(HIT, { ...once, volume: 0.4 });
   audio.play(HIT, once);
@@ -124,6 +134,7 @@ test("a sound with a volume is played that loud, others at full volume", async (
 
 test("music and sounds have their own volume, silent at 0", async () => {
   const { audio, heard } = await silent_page();
+
   audio.unlock();
   audio.set_volumes({ music: 0, sound: 5 });
   audio.play(MUSIC, loop);
@@ -133,8 +144,10 @@ test("music and sounds have their own volume, silent at 0", async () => {
 
 test("a sound file that is missing silences only itself", async () => {
   const { warn } = console;
+
   console.warn = () => {};
   const { audio, started } = await silent_page("music");
+
   console.warn = warn;
   audio.unlock();
   audio.play(MUSIC, loop);
@@ -144,6 +157,7 @@ test("a sound file that is missing silences only itself", async () => {
 
 test("a hidden tab is silent, and one that was never clicked stays so", async () => {
   const { audio, context, show } = await silent_page();
+
   show(false);
   show(true);
   assert.equal(context.state, "suspended");
@@ -156,6 +170,7 @@ test("a hidden tab is silent, and one that was never clicked stays so", async ()
 
 test("a sound with several takes plays them all, and never the same one twice running", async () => {
   const { audio, places } = await silent_page();
+
   audio.unlock();
   for (let i = 0; i < 60; i++) audio.play(BOUNCE, once);
   assert.deepEqual([...new Set(places)].sort(), [0.5, 1.5, 2.5]);
@@ -164,6 +179,7 @@ test("a sound with several takes plays them all, and never the same one twice ru
 
 test("the fans murmur from the first click on, in one loop, and gasp over it", async () => {
   const { audio, started } = await silent_page();
+
   audio.murmur(0.2);
   audio.play("gasp", {});
   assert.deepEqual(started, []);
@@ -177,6 +193,7 @@ test("music plays without waiting for the other files", async () => {
   const { audio, started } = await silent_page(null, {
     hit: new Promise(() => {}),
   });
+
   audio.play(MUSIC, loop);
   audio.unlock();
   audio.play(HIT, once);
@@ -191,6 +208,7 @@ test("music that loads after the first click starts then, unless it was stopped,
         arrive = done;
       }),
     });
+
     audio.unlock();
     audio.play(MUSIC, loop);
     audio.play(HIT, once);
@@ -207,6 +225,7 @@ test("every sound and font of the game is there", () => {
   const { sounds, fonts } = JSON.parse(
     readFileSync(new URL("game.json", assets)),
   );
+
   for (const { file } of [...Object.values(sounds), ...Object.values(fonts)])
     assert.ok(existsSync(new URL(file, assets)), file);
 });

@@ -7,6 +7,7 @@ const hz = (note) => 440 * 2 ** ((note - 69) / 12); // a MIDI note number
 
 function groove() {
   const notes = [];
+
   // F major 7, D minor 7, G minor 7 and C 9, two bars of eight half beats each.
   [
     [53, [64, 69, 72]],
@@ -15,6 +16,7 @@ function groove() {
     [48, [64, 70, 74]],
   ].forEach(([bass, chord], bar) => {
     const at = (half) => ((bar * 8 + half) * BEAT) / 2;
+
     for (const [half, long] of [
       [0, 1.6],
       [3, 0.5],
@@ -66,6 +68,7 @@ function groove() {
         cut: 4000,
       });
   });
+
   return { notes, length: 16 * BEAT, loop: true, volume: 2 };
 }
 
@@ -79,6 +82,7 @@ function heart() {
     type: "triangle",
     cut: 420,
   });
+
   return {
     notes: [thump(0, 0.55), thump(0.26, 0.38)],
     length: 0.88,
@@ -88,6 +92,7 @@ function heart() {
 
 function fanfare() {
   const notes = [];
+
   for (const [at, chord, long] of [
     [0, [60, 64, 67], 0.16],
     [0.18, [60, 64, 67], 0.16],
@@ -107,6 +112,7 @@ function fanfare() {
           cut: 2400,
         });
   }
+
   return { notes, length: 3, volume: 2.6 };
 }
 
@@ -120,12 +126,15 @@ export function create_band(context, output) {
     ]),
   );
   const parts = {}; // name -> its volume
+
   function part(name) {
     if (parts[name]) return;
     const gain = context.createGain();
+
     gain.gain.value = 0;
     gain.connect(output);
     const source = context.createBufferSource();
+
     source.loop = true;
     source.connect(gain);
     parts[name] = gain;
@@ -134,6 +143,7 @@ export function create_band(context, output) {
       source.start();
     });
   }
+
   return {
     // Fades to groove, heart or, for '', silence.
     mood(name) {
@@ -147,6 +157,7 @@ export function create_band(context, output) {
     },
     async fanfare() {
       const source = context.createBufferSource();
+
       source.buffer = await buffers.fanfare;
       source.connect(output);
       source.start();

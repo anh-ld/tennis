@@ -14,12 +14,14 @@ export function create_celebrations(t, who, tv) {
 
   function feel(person) {
     const { mc, side, cheer } = person;
+
     person.weary = t.play_result
       ? Math.max(0, person.weary - 0.006)
       : Math.max(person.weary - 0.004, Math.min(1, (t.rally_cnt - 5) / 12));
     const joy = t.between_games ? cheer : "fist";
     const mood =
       t.play_winner < 0 ? undefined : t.play_winner === side ? joy : "lose";
+
     mc.act = { mood, weary: clamp(person.weary, 0, 1) };
   }
 

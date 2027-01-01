@@ -39,23 +39,28 @@ export function create_menu_keys({ root, game }, { point, press, pass }) {
 
   const shape_of = (clip) => {
     const button = game.buttons[clip._id];
+
     if (button)
       return around(
         button.hit.map(({ id, m }) =>
           placed(game.shapes[id].bounds, multiply(clip._world(), m)),
         ),
       );
+
     return around(
       [...clip._children.values()]
         .filter(({ _id }) => game.shapes[_id])
         .map((child) => placed(game.shapes[child._id].bounds, child._world())),
     );
   };
+
   function box_of({ clip, cell }) {
     if (!clip.cells) return shape_of(clip);
     const [x, y, w, h] = clip.cells[cell];
+
     return placed([x, y, x + w, y + h], clip._world());
   }
+
   function targets(clip = root, found = []) {
     for (const child of clip._children.values()) {
       if (!child._visible) continue;
@@ -63,12 +68,14 @@ export function create_menu_keys({ root, game }, { point, press, pass }) {
         found.push(child);
       else if (child._children) targets(child, found);
     }
+
     return found;
   }
 
   function put(clip, cell = clip.at?.() ?? 0, quiet = false) {
     ring = { clip, cell };
     const [x0, y0, x1, y1] = box_of(ring);
+
     point([(x0 + x1) / 2, (y0 + y1) / 2], quiet);
   }
 
@@ -76,13 +83,17 @@ export function create_menu_keys({ root, game }, { point, press, pass }) {
     const [axis, way] = WAYS[code],
       { clip, cell } = ring,
       other = 1 - axis;
+
     if (!axis && clip.cells) {
       if (!clip.cells[cell + way]) return;
       put(clip, cell + way);
       if (clip.slides) press();
+
       return;
     }
+
     const from = box_of(ring);
+
     // The nearest one that way. One further to the side counts as further off.
     const far = (to) => {
       const gap =
@@ -94,13 +105,16 @@ export function create_menu_keys({ root, game }, { point, press, pass }) {
       );
       const middle =
         Math.abs(to[other] + to[other + 2] - from[other] - from[other + 2]) / 2;
+
       return gap < -8 ? Infinity : gap + 3 * aside + 0.1 * middle;
     };
+
     const [best] = targets()
       .filter((it) => it !== clip)
       .map((it) => [it, far(shape_of(it))])
       .filter(([, d]) => d < Infinity)
       .sort(([, a], [, b]) => a - b);
+
     if (!best) return;
     put(axis && screen()?.row ? screen().row(best[0]) : best[0]);
     screen()?.chooses?.(ring.clip);
@@ -110,6 +124,7 @@ export function create_menu_keys({ root, game }, { point, press, pass }) {
   function update() {
     const asks = screen(),
       now = `${root._currentframe} ${asks?.turn?.()}`;
+
     if (asked === now) return;
     [asked, focus, ring] = [now, asks?.focus() ?? null, null];
     if (!in_use) return;
@@ -126,6 +141,7 @@ export function create_menu_keys({ root, game }, { point, press, pass }) {
     key(code) {
       in_use = true;
       const go_on = targets().find(({ _id }) => _id === SPACE_KEY);
+
       if (code === SPACE) {
         if (
           ring &&
@@ -143,6 +159,7 @@ export function create_menu_keys({ root, game }, { point, press, pass }) {
           move(code);
         }
       }
+
       update();
     },
     paint(ctx, world) {
@@ -153,7 +170,9 @@ export function create_menu_keys({ root, game }, { point, press, pass }) {
       )
         return;
       const [x0, y0, x1, y1] = box_of(ring);
+
       start(ctx, world);
+
       for (const [color, width] of [
         [NIGHT, 7],
         ["#ffffff", 3.5],

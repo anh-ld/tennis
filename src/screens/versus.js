@@ -26,13 +26,17 @@ function tip_against({
   skills: [forehand, backhand, , , , , , stamina],
 }) {
   if (style.drop >= 2.5) return "Loves drop shots: be ready to run in";
+
   for (const [i, side] of ["right", "left"].entries()) {
     const [wide, body, middle] = style.first[i];
+
     if (body >= 35) return "Often serves at your body: step aside early";
     const goes =
       wide >= OFTEN ? "wide" : middle >= OFTEN ? "down the middle" : null;
+
     if (goes) return `When you return on the ${side}, expect the serve ${goes}`;
   }
+
   if (`${style.plans[0]}` === "slice,line")
     return "Slices slowly, then hits hard down the line: be ready";
   if (style.net >= 15) return "Comes to the net: pass them down the sides";
@@ -42,10 +46,12 @@ function tip_against({
   if (stamina <= 6) return "Tires early: keep the rally going";
   if (style.risk >= 0.8)
     return "Goes for the lines: keep the ball in and wait for a miss";
+
   return "Learns where you like to hit: mix your shots";
 }
 
 const SLAM = 17; // the step at which VS lands
+
 const versus_page =
   ({
     round,
@@ -65,6 +71,7 @@ const versus_page =
     start(ctx, world);
     const now = effects ? time() + part : Infinity;
     const hit = now - SLAM;
+
     if (hit >= 0 && hit < 9)
       ctx.translate(
         Math.sin(hit * 2.6) * (9 - hit) * 0.7,
@@ -72,12 +79,14 @@ const versus_page =
       );
     heading(ctx, round, 300, 76, 40);
     write(ctx, place, 300, 104, { size: 14.5, align: "center" });
+
     for (const [i, x] of [
       [0, 160],
       [1, 440],
     ]) {
       podium(ctx, x, 303, 84, 9, court);
       const away = Math.max(0, 1 - Math.max(0, now - 4) / 8) ** 2 * 330;
+
       paint_hero(ctx, x + (i ? away : -away), 308, 160, players[i], {
         time: time() + part + i * 40,
         yaw: i ? -0.3 : 0.3,
@@ -89,9 +98,11 @@ const versus_page =
         width: 250,
       });
     }
+
     if (now > SLAM - 5) {
       ctx.save();
       const near = 1 + 4 * Math.max(0, (SLAM - now) / 5) ** 2;
+
       ctx.globalAlpha = Math.min(1, 1.6 / near);
       ctx.translate(300, 215);
       ctx.scale(near, near);
@@ -99,7 +110,9 @@ const versus_page =
       dots(ctx, level, 0, 58, { size: 20, align: "center" });
       ctx.restore();
     }
+
     board(ctx, 45, 398, 510, 66);
+
     for (const [text, x, w, value, hot] of [
       ["FORM", 57, 150, players[0].form, players[0].form === FORMS.off.name],
       ["WON", 221, 72, past.won],
@@ -115,6 +128,7 @@ const versus_page =
         width: w - 8,
       });
     }
+
     if (tip)
       write(ctx, tip, 300, 484, {
         size: 13.5,
@@ -150,6 +164,7 @@ export const versus = {
         { career, settings } = app;
       const them = players[1],
         day = app.date();
+
       t.stop();
       t.mcPage.paint = versus_page({
         round: cup ? ROUNDS[cup.rounds.length] : "QUICK MATCH",

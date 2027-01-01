@@ -26,12 +26,14 @@ export function create_record(t) {
     rally: "",
   });
   const of = (side) => (side === 0 ? you : them);
+
   return {
     new_point() {
       record.rally = "";
     },
     struck({ side, speed }) {
       if (t.play_result) return; // shots played after the point is decided do not count
+
       if (t.rally_cnt === 1) {
         record.serve = clamp(
           Math.round(KMH_OFFSET + KMH_PER_SPEED * speed),
@@ -40,6 +42,7 @@ export function create_record(t) {
         );
         of(side).fastest = Math.max(of(side).fastest, record.serve);
       }
+
       record.rally = t.rally_cnt;
       record.longest = Math.max(record.longest, t.rally_cnt);
     },

@@ -11,17 +11,22 @@ export function create_bus() {
 
   function on(event, handler) {
     let bucket = listeners.get(event);
+
     if (!bucket) {
       bucket = new Set();
       listeners.set(event, bucket);
     }
+
     bucket.add(handler);
+
     return () => bucket.delete(handler);
   }
 
   function emit(event, payload) {
     const bucket = listeners.get(event);
+
     if (!bucket) return;
+
     for (const handler of [...bucket]) {
       try {
         handler(payload);

@@ -29,12 +29,15 @@ export function draw_form({ sets, stability }, { surface }, random) {
   const open = [0, 1, 2, 3, 4, 5, 6, 7].filter((i) =>
     low > 0 ? skills[i] < 10 : skills[i] > 1,
   );
+
   for (let n = 0; n < form.count && open.length; n++) {
     const [i] = open.splice(Math.floor(random() * open.length), 1);
+
     skills[i] = Math.min(
       10,
       Math.max(1, skills[i] + low + Math.floor(random() * (high - low + 1))),
     );
   }
+
   return { form: form.name, skills };
 }

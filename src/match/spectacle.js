@@ -56,11 +56,14 @@ function create_particle_pool(max, random) {
     lifeBase,
   ) {
     const n = Math.min(count, max);
+
     for (let i = 0; i < n; i++) {
       const p = items[cursor];
+
       cursor = (cursor + 1) % max;
       const angle = (Math.PI * 2 * i) / n + (random() - 0.5) * 0.5;
       const speed = speedMin + random() * (speedMax - speedMin);
+
       p.active = true;
       p.x = x;
       p.y = y;
@@ -85,18 +88,23 @@ function create_particle_pool(max, random) {
 
   function paint(ctx, world) {
     let any = false;
+
     for (const p of items)
       if (p.active) {
         any = true;
         break;
       }
+
     if (!any) return;
     start(ctx, world);
     const prev = ctx.globalCompositeOperation;
+
     ctx.globalCompositeOperation = "lighter";
+
     for (const p of items) {
       if (!p.active) continue;
       const alpha = clamp(p.life / p.maxLife, 0, 1);
+
       ctx.globalAlpha = alpha;
       ctx.fillStyle = p.color;
       ctx.beginPath();
@@ -109,15 +117,18 @@ function create_particle_pool(max, random) {
       );
       ctx.fill();
     }
+
     ctx.globalCompositeOperation = prev;
     ctx.globalAlpha = 1;
   }
 
   const activeCount = () =>
     items.reduce((sum, p) => sum + (p.active ? 1 : 0), 0);
+
   const clear = () => {
     for (const p of items) p.active = false;
   };
+
   return { spawn, step, paint, activeCount, clear };
 }
 
@@ -136,6 +147,7 @@ function create_ring_pool(max) {
 
   function spawn(x, y, maxR, color, life) {
     const ring = items[cursor];
+
     cursor = (cursor + 1) % max;
     Object.assign(ring, {
       active: true,
@@ -154,6 +166,7 @@ function create_ring_pool(max) {
       if (!ring.active) continue;
       ring.life--;
       const progress = 1 - ring.life / ring.maxLife;
+
       ring.r = 10 + (ring.maxR - 10) * (1 - (1 - progress) ** 3);
       if (ring.life <= 0) ring.active = false;
     }
@@ -161,16 +174,20 @@ function create_ring_pool(max) {
 
   function paint(ctx, world) {
     let any = false;
+
     for (const ring of items)
       if (ring.active) {
         any = true;
         break;
       }
+
     if (!any) return;
     start(ctx, world);
+
     for (const ring of items) {
       if (!ring.active) continue;
       const alpha = clamp(ring.life / ring.maxLife, 0, 1);
+
       ctx.globalAlpha = alpha * 0.85;
       ctx.strokeStyle = ring.color;
       ctx.lineWidth = Math.max(1, 5 * alpha);
@@ -178,12 +195,14 @@ function create_ring_pool(max) {
       ctx.ellipse(ring.x, ring.y, ring.r, ring.r * 0.62, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
+
     ctx.globalAlpha = 1;
   }
 
   const clear = () => {
     for (const ring of items) ring.active = false;
   };
+
   return { spawn, step, paint, clear };
 }
 
@@ -240,6 +259,7 @@ export function create_spectacle(t) {
   }
 
   let started = false;
+
   // An effect as the match starts, so that promo clips do not begin on a still picture.
   show_banner("PLAY!", {
     x: SCREEN.x,
@@ -261,11 +281,14 @@ export function create_spectacle(t) {
 
   function check_point_tension() {
     if (pointBannerShown || t.rally_cnt > 0 || t.play_result) return;
+
     if (on_match_point(t)) {
       pointBannerShown = true;
       show_banner("MATCH POINT!", { size: 38, steps: 42 });
+
       return;
     }
+
     if (game_point(t.point, t.receiver)) {
       pointBannerShown = true;
       show_banner("BREAK POINT!", { size: 34, steps: 36, kind: "flash" });
@@ -281,6 +304,7 @@ export function create_spectacle(t) {
         particles.clear();
         rings.clear();
       }
+
       started = true;
       pointBannerShown = false;
       check_point_tension();
@@ -298,6 +322,7 @@ export function create_spectacle(t) {
 
       if (perfect && side === 0)
         show_banner("PERFECT!", { size: 26, steps: 26 });
+
       if (smash) {
         show_banner("SMASH!", { size: 36, steps: 26 });
         particles.spawn(
@@ -343,6 +368,7 @@ export function create_spectacle(t) {
 
     bounced() {
       const [bx, by] = ball_pos();
+
       if (
         t.mcBall.bound === 1 &&
         !t.play_result &&
@@ -367,6 +393,7 @@ export function create_spectacle(t) {
     result(res) {
       if (is_ace(t, res)) {
         const { serve } = t.record;
+
         show_banner("ACE!", {
           sub: `${serve} KM/H`,
           x: SCREEN.x,
@@ -375,6 +402,7 @@ export function create_spectacle(t) {
           steps: 42,
         });
         const [bx, by] = ball_pos();
+
         particles.spawn(
           bx,
           by,
@@ -414,6 +442,7 @@ export function create_spectacle(t) {
         banner &&
         (!banner.opening ||
           (t.rally_cnt === 0 && !t.play_result && !t.mcBall.moving));
+
       if (showBanner) {
         start(ctx, world);
         const elapsed = banner.maxLife - banner.life + part;
@@ -424,6 +453,7 @@ export function create_spectacle(t) {
             ? 1.85 - 0.85 * (1 - (1 - enterT) ** 3)
             : 1 + 0.04 * Math.sin(elapsed * 0.45);
         const lift = Math.min(18, elapsed * 0.55);
+
         ctx.save();
         ctx.globalAlpha = clamp(exitT, 0, 1);
         ctx.translate(banner.x, banner.y - lift);
@@ -431,6 +461,7 @@ export function create_spectacle(t) {
         lettering(ctx, [{ c: banner.text, x: 0, y: 0 }], banner.size, {
           kind: banner.kind,
         });
+
         if (banner.sub) {
           write(ctx, banner.sub, 0, 22, {
             size: 15,
@@ -438,6 +469,7 @@ export function create_spectacle(t) {
             color: PALETTE.WHITE,
           });
         }
+
         ctx.restore();
         ctx.globalAlpha = 1;
       }
@@ -449,12 +481,14 @@ export function create_spectacle(t) {
       if (on_match_point(t) && !t.play_result) {
         const beat = 0.5 + 0.5 * Math.sin((clock + part) * 0.28);
         let vig = vig_grads.get(ctx);
+
         if (!vig) {
           vig = ctx.createRadialGradient(300, 300, 175, 300, 300, 420);
           vig.addColorStop(0, "rgba(255, 210, 60, 0)");
           vig.addColorStop(1, "rgba(255, 190, 30, 1)");
           vig_grads.set(ctx, vig);
         }
+
         ctx.globalAlpha = 0.08 + 0.14 * beat;
         ctx.fillStyle = vig;
         ctx.fillRect(...EVERYWHERE);
@@ -464,12 +498,14 @@ export function create_spectacle(t) {
       if (openingFlash > 0) {
         const alpha =
           (openingFlash / SPECTACLE.OPENING_FLASH_STEPS) ** 2 * 0.36;
+
         ctx.fillStyle = `rgba(255, 250, 215, ${alpha.toFixed(3)})`;
         ctx.fillRect(...EVERYWHERE);
       }
 
       if (pulseSteps > 0) {
         const alpha = (pulseSteps / SPECTACLE.POINT_PULSE_STEPS) * 0.18;
+
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
         ctx.globalAlpha = alpha;

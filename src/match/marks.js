@@ -22,6 +22,7 @@ export function create_marks(t, { surface }) {
   }));
   let waiting = [];
   let picture = null;
+
   const add = (mark) => {
     if (waiting.length < KEPT) waiting.push(mark);
   };
@@ -32,6 +33,7 @@ export function create_marks(t, { surface }) {
     const dx = vx - foot.x,
       dy = vy - foot.y,
       moved = Math.abs(dx) + Math.abs(dy);
+
     if (clay && !moved && foot.ran > 5)
       add({ kind: "slide", x, y, dx: foot.dx * 2.2, dy: foot.dy * 2.2 });
     Object.assign(foot, {
@@ -48,8 +50,10 @@ export function create_marks(t, { surface }) {
   function stamp(ctx, { kind, x, y, dx, dy }) {
     ctx.save();
     ctx.translate(x, y);
+
     if (kind === "ball") {
       ctx.rotate(Math.atan2(dy, dx));
+
       for (const [color, at, long] of [
         ["#7a3410", 0, 3.4],
         ["#f0a878", 2.6, 1.2],
@@ -67,6 +71,7 @@ export function create_marks(t, { surface }) {
         lineWidth: 2.6,
         lineCap: "round",
       });
+
       for (const side of [-3, 3]) {
         ctx.beginPath();
         ctx.moveTo(side - dx, -dy);
@@ -80,6 +85,7 @@ export function create_marks(t, { surface }) {
       ctx.ellipse(0, 0, 11, 6, 0, 0, 7);
       ctx.fill();
     }
+
     ctx.restore();
   }
 
@@ -106,9 +112,11 @@ export function create_marks(t, { surface }) {
             .getContext("2d")
             .setTransform(SCALE, 0, 0, SCALE, MARGIN * SCALE, MARGIN * SCALE);
         }
+
         for (const mark of waiting) stamp(picture.getContext("2d"), mark);
         waiting = [];
       }
+
       if (!picture) return;
       ctx.setTransform(...world);
       ctx.globalAlpha = 1;

@@ -18,9 +18,11 @@ export const MATCH = 282; // its clip in game.json
 function start_match(t, { app }, fixture) {
   const { court, weather } = fixture;
   const listeners = [];
+
   const tell = (event, ...args) => {
     for (const it of listeners) it[event]?.(...args);
   };
+
   t.stop();
   const played = in_weather(court, weather);
   const rules = create_rules(
@@ -40,6 +42,7 @@ function start_match(t, { app }, fixture) {
     },
   );
   const picture = create_picture(t, app, fixture, played);
+
   t.replay_takes_space = picture.takes_space;
   // The title's match has no closer look, as its menu is in front.
   if (!app.demo) Object.assign(t, picture.reviews);
@@ -106,6 +109,7 @@ export const match_scripts = (fixture_of) => ({
     2: (t) => {
       t.stop();
       t._alpha = 100;
+
       t.onEnterFrame = () => {
         t._alpha -= 10;
         if (t._alpha > 0) return;
@@ -143,6 +147,7 @@ export const match_scripts = (fixture_of) => ({
   265: {
     1: (t) => {
       const { pname, gpoint } = t._parent._parent;
+
       [t.pname0, t.pname1] = pname;
       [t.gpoint0, t.gpoint1] = gpoint;
     },
