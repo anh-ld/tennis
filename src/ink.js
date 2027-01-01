@@ -1,21 +1,18 @@
 // Text, boards and plain shapes, as every picture of the game uses them.
 import { navy } from "./grain.js";
+import { EMBER, NIGHT, YELLOW } from "./palette.js";
 
 export const LABEL = "f1",
   DOTS = "f258"; // fonts of game.json
 const SHADED = 14; // labels from this size up have a shadow
 
-export const YELLOW = "#ffff00",
-  AMBER = "#ff9900",
-  ORANGE = "#ff6600",
-  NIGHT = "#0c1240";
 // Colors from the top of the letters to the bottom. cold is for a lost match, and flash for the blinking text of a won one.
 const LETTERS = {
   true: [
     [0, "#fff27a"],
     [0.5, "#ffe000"],
     [0.52, "#ffb400"],
-    [1, "#ff7a00"],
+    [1, EMBER],
   ],
   flash: [
     [0, "#ffffff"],

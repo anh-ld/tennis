@@ -1,8 +1,9 @@
 import { event_of, events_of, is_season, opponent_of, ROUNDS } from "../cup.js";
-import { AMBER, choice, line, ORANGE, start, write, YELLOW } from "../ink.js";
+import { choice, line, start, write } from "../ink.js";
 import { winner_games } from "../score.js";
 import { next_match } from "./flow.js";
 import { lit_up, ticks } from "./pieces.js";
+import { AMBER, GOLD, ORANGE, YELLOW } from "../palette.js";
 
 const DOWN = () => ORANGE; // the color of a skill that the form of the day lowers
 
@@ -37,7 +38,7 @@ function bracket_page(ctx, world, { draw, rounds }, opponent, age) {
       const points = path_of(win, round + 1);
 
       Object.assign(ctx, {
-        strokeStyle: "#ffd23c",
+        strokeStyle: GOLD,
         lineWidth: 3,
         lineJoin: "round",
       });

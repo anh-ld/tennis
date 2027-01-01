@@ -1,10 +1,11 @@
 import { dressed } from "../career.js";
 import { event_of, events_of, ROUNDS } from "../cup.js";
 import { paint_hero } from "../figure/hero.js";
-import { choice, heading, start, write, YELLOW } from "../ink.js";
+import { choice, heading, start, write } from "../ink.js";
 import { player_named } from "../players.js";
 import { begin_season, continue_season } from "./flow.js";
 import { podium, ticks, trophy } from "./pieces.js";
+import { YELLOW } from "../palette.js";
 
 // The season that waits: who, where, and the cups so far. over() is 0 on Continue and 1 on New season.
 const resume_page =

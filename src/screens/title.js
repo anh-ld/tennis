@@ -5,10 +5,8 @@ import {
   key,
   LABEL,
   lettering,
-  NIGHT,
   start,
   write,
-  YELLOW,
 } from "../ink.js";
 import { create_demo } from "./demo.js";
 import {
@@ -17,6 +15,7 @@ import {
   begin_tournament,
 } from "./flow.js";
 import { music, part_of, scenery_of } from "./pieces.js";
+import { NIGHT, YELLOW } from "../palette.js";
 
 const NAME = "TENNIS GAME",
   NAME_SIZE = 74,

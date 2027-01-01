@@ -6,9 +6,10 @@
 //   clip.cells are the parts of a clip that is more than one thing, as [x, y, w, h], at() is the one in use, and slides says that
 //   moving along them already picks one
 import { SPACE_KEY } from "../clips.js";
-import { NIGHT, start } from "../ink.js";
+import { start } from "../ink.js";
 import { DOWN, LEFT, RIGHT, SPACE, UP } from "../keys.js";
 import { multiply } from "../movie.js";
+import { NIGHT } from "../palette.js";
 
 const WAYS = {
   [LEFT]: [0, -1],

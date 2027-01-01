@@ -8,12 +8,13 @@ import { NET_H, on_line, SMASH } from "./physics.js";
 import { burst, FOOT, NET_Y } from "./stage.js";
 import { is_ace, PS_SERVE, PS_STROKE } from "./states.js";
 import { isEntitled } from "../systems/entitlements.js";
+import { CYAN, GOLD, PINK } from "../palette.js";
 
 // The trail of a serve or smash, and of a shot with a lot of spin.
 const HOT = () => "#ffc46b",
   SPINNING = () => "#a8ecff",
   MUCH_SPIN = 8;
-const COSMIC = ["#ffd23c", "#ff5fa2", "#46d3ff", "#b6f04a"];
+const COSMIC = [GOLD, PINK, CYAN, "#b6f04a"];
 const CHALK = () => "#ffffff";
 const DOTS = 9,
   DOTS_A_STEP = 3; // so close that they join up

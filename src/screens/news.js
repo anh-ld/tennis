@@ -1,19 +1,10 @@
 import { paint_hero } from "../figure/hero.js";
 import { pose_at } from "../figure/poses.js";
-import {
-  board,
-  cell,
-  dots,
-  heading,
-  LABEL,
-  ORANGE,
-  start,
-  write,
-  YELLOW,
-} from "../ink.js";
+import { board, cell, dots, heading, LABEL, start, write } from "../ink.js";
 import { winner_games } from "../score.js";
 import { after_report } from "./flow.js";
 import { podium, ticks } from "./pieces.js";
+import { ORANGE, YELLOW } from "../palette.js";
 
 function wrap(ctx, text, width, size) {
   ctx.font = `${size}px ${LABEL}`;

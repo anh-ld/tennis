@@ -7,10 +7,8 @@ import {
   dots,
   lettering,
   line,
-  ORANGE,
   start,
   write,
-  YELLOW,
 } from "../ink.js";
 import { match_over } from "../score.js";
 import { clamp, mix } from "../util.js";
@@ -21,6 +19,7 @@ import { COURT_H, COURT_W, SERVE_H } from "./physics.js";
 import { line_call, out_by } from "./reasons.js";
 import { TALL } from "./stage.js";
 import { PS_STROKE, PS_TOSS, RESULT_VOLLEY } from "./states.js";
+import { ORANGE, YELLOW } from "../palette.js";
 
 const CHEER = 45; // steps the fans cheer in a replay
 const KEPT = 3000; // steps of the last point, more than any rally takes

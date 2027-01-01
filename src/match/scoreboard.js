@@ -1,15 +1,7 @@
 // The boards at the top of a match, and the table after a game.
-import {
-  board,
-  cell,
-  choice,
-  dots,
-  DOTS,
-  start,
-  write,
-  YELLOW,
-} from "../ink.js";
+import { board, cell, choice, dots, DOTS, start, write } from "../ink.js";
 import { points_text } from "../score.js";
+import { YELLOW } from "../palette.js";
 
 const FLIP = 8; // steps the score takes to flip over
 

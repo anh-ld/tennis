@@ -1,7 +1,7 @@
 import { STYLES } from "./styles.js";
 
 const WHITE = "#f7f7f4",
-  NAVY = "#1b2a4a";
+  DARK_BLUE = "#1b2a4a";
 
 const when = (test, factor) => (s) => (test(s) ? factor : 1);
 const returning = (s) => s.returning;
@@ -29,7 +29,7 @@ export const ROSTER = [
     stability: 9,
     outfit: "#f4f4f4",
     racket: "#c8102e",
-    shorts: NAVY,
+    shorts: DARK_BLUE,
     sets: {
       hard: [10, 8, 9, 8, 10, 9, 7, 7],
       clay: [9, 7, 8, 8, 8, 8, 8, 7],
@@ -283,7 +283,7 @@ export const ROSTER = [
     stability: 5,
     outfit: "#b9bec7",
     racket: "#c8102e",
-    shorts: NAVY,
+    shorts: DARK_BLUE,
     sets: {
       hard: [8, 10, 9, 8, 5, 9, 4, 9],
       clay: [6, 8, 7, 7, 4, 7, 5, 9],

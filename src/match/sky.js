@@ -1,5 +1,6 @@
 // Draws the weather of src/match/weather.js. Falling things are few and faint, so that the ball stands out.
 import { board, cell, dots } from "../ink.js";
+import { YELLOW } from "../palette.js";
 
 export function create_sky(weather, effects) {
   const wind = {
@@ -149,7 +150,7 @@ export function create_sky(weather, effects) {
     ctx.rotate(Math.atan2(wind.y, wind.x));
     ctx.scale(0.6 + weather.kmh / 160, 0.6 + weather.kmh / 160);
     Object.assign(ctx, {
-      strokeStyle: "#ffff00",
+      strokeStyle: YELLOW,
       lineWidth: 2.4,
       lineCap: "round",
       lineJoin: "round",

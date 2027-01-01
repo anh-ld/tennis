@@ -6,7 +6,7 @@ import { load_career } from "../src/career.js";
 import { COURTS, EVENTS, SURFACES } from "../src/courts.js";
 import { event_of } from "../src/cup.js";
 import { create_game } from "../src/game.js";
-import { NAVY } from "../src/grain.js";
+import { NAVY } from "../src/palette.js";
 import { Movie } from "../src/movie.js";
 import { draw_form, FORMS } from "../src/form.js";
 import { ROSTER } from "../src/players.js";

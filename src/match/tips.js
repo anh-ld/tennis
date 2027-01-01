@@ -1,15 +1,6 @@
 // Shows a new player what to press, when, and where to stand, until they can do it. The match never knows: the page (src/main.js)
 // asks for its pace, and steps it slower or not at all.
-import {
-  board,
-  key,
-  LABEL,
-  lettering,
-  NIGHT,
-  start,
-  write,
-  YELLOW,
-} from "../ink.js";
+import { board, key, LABEL, lettering, start, write } from "../ink.js";
 import { DOWN, LEFT, RIGHT, SPACE, UP } from "../keys.js";
 import { gliding } from "../movie.js";
 import { clamp } from "../util.js";
@@ -27,6 +18,7 @@ import {
 } from "./physics.js";
 import { on_screen } from "./stage.js";
 import { PS_SERVE, PS_TOSS, PS_WAIT, RESULT_MISS } from "./states.js";
+import { NIGHT, YELLOW } from "../palette.js";
 
 const GREEN = "#39ff6a";
 const REACT = 8; // steps before a new player starts to run

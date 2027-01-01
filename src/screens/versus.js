@@ -1,22 +1,13 @@
 import { challenge_of, rivalry } from "../career.js";
 import { ROUNDS } from "../cup.js";
 import { paint_hero } from "../figure/hero.js";
-import {
-  board,
-  cell,
-  dots,
-  heading,
-  lettering,
-  ORANGE,
-  start,
-  write,
-  YELLOW,
-} from "../ink.js";
+import { board, cell, dots, heading, lettering, start, write } from "../ink.js";
 import { habit_text } from "../match/brain.js";
 import { weather_text } from "../match/weather.js";
 import { FORMS } from "../form.js";
 import { play } from "./flow.js";
 import { podium, ticks } from "./pieces.js";
+import { ORANGE, YELLOW } from "../palette.js";
 
 const OFTEN = 55; // percent of first serves to one place: enough to wait for it
 

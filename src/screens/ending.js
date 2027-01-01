@@ -2,29 +2,14 @@ import { after } from "../clips.js";
 import { events_of, is_season, ROUNDS } from "../cup.js";
 import { paint_hero } from "../figure/hero.js";
 import { pose_at } from "../figure/poses.js";
-import {
-  board,
-  cell,
-  dots,
-  heading,
-  lettering,
-  ORANGE,
-  start,
-  YELLOW,
-} from "../ink.js";
+import { board, cell, dots, heading, lettering, start } from "../ink.js";
 import { winner_games } from "../score.js";
 import { ENDING_MUSIC } from "../sound/ids.js";
 import { hide_net, podium, ticks, trophy } from "./pieces.js";
+import { CYAN, EMBER, ORANGE, PINK, YELLOW } from "../palette.js";
 
 // Paper falling over a champion, `time` steps after it began.
-const PAPER_COLORS = [
-  "#ffe000",
-  "#ff7a00",
-  "#ff5fa2",
-  "#46d3ff",
-  "#9be03c",
-  "#ffffff",
-];
+const PAPER_COLORS = ["#ffe000", EMBER, PINK, CYAN, "#9be03c", "#ffffff"];
 
 function confetti(ctx, world, time) {
   start(ctx, world);

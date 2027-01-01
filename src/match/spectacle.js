@@ -8,6 +8,7 @@ import { clamp, seeded } from "../util.js";
 import { on_line, SMASH } from "./physics.js";
 import { EVERYWHERE, SCREEN } from "./stage.js";
 import { is_ace, on_match_point } from "./states.js";
+import { CYAN, EMBER, GOLD } from "../palette.js";
 
 const SPECTACLE = Object.freeze({
   SAFE_TOP: 64,
@@ -23,13 +24,6 @@ const SPECTACLE = Object.freeze({
 
 const vig_grads = new WeakMap();
 
-const PALETTE = Object.freeze({
-  GOLD: "#ffd23c",
-  ORANGE: "#ff7a00",
-  CYAN: "#46d3ff",
-  WHITE: "#ffffff",
-});
-
 function create_particle_pool(max, random) {
   const items = Array.from({ length: max }, () => ({
     active: false,
@@ -40,7 +34,7 @@ function create_particle_pool(max, random) {
     life: 0,
     maxLife: 1,
     size: 3,
-    color: PALETTE.GOLD,
+    color: GOLD,
   }));
   let cursor = 0;
 
@@ -141,7 +135,7 @@ function create_ring_pool(max) {
     maxR: 80,
     life: 0,
     maxLife: 1,
-    color: PALETTE.GOLD,
+    color: GOLD,
   }));
   let cursor = 0;
 
@@ -215,7 +209,7 @@ export function create_spectacle(t) {
 
   let openingFlash = SPECTACLE.OPENING_FLASH_STEPS;
   let pulseSteps = 0;
-  let pulseColor = PALETTE.GOLD;
+  let pulseColor = GOLD;
   let banner = null; // { text, sub, x, y, size, life, maxLife, kind, opening }
   let clock = 0;
   let lastCallout = "";
@@ -276,7 +270,7 @@ export function create_spectacle(t) {
 
   function pulse(winner) {
     pulseSteps = SPECTACLE.POINT_PULSE_STEPS;
-    pulseColor = winner === 0 ? PALETTE.GOLD : PALETTE.CYAN;
+    pulseColor = winner === 0 ? GOLD : CYAN;
   }
 
   function check_point_tension() {
@@ -329,7 +323,7 @@ export function create_spectacle(t) {
           bx,
           by,
           SPECTACLE.BURST_SMASH,
-          PALETTE.ORANGE,
+          EMBER,
           2.2,
           6.2,
           3,
@@ -340,14 +334,14 @@ export function create_spectacle(t) {
           bx,
           by,
           Math.floor(SPECTACLE.BURST_NORMAL / 2),
-          PALETTE.GOLD,
+          GOLD,
           1.5,
           4.2,
           2,
           4,
           14,
         );
-        rings.spawn(bx, by, 72, PALETTE.ORANGE, 16);
+        rings.spawn(bx, by, 72, EMBER, 16);
       } else if (is_save(mc.motion)) {
         if (!mc.dive)
           show_banner("CLUTCH SAVE!", { size: 22, steps: 24, kind: "flash" });
@@ -355,14 +349,14 @@ export function create_spectacle(t) {
           bx,
           by,
           SPECTACLE.BURST_NORMAL,
-          PALETTE.CYAN,
+          CYAN,
           1.6,
           4.8,
           2,
           4.5,
           16,
         );
-        rings.spawn(bx, by, 52, PALETTE.CYAN, 15);
+        rings.spawn(bx, by, 52, CYAN, 15);
       }
     },
 
@@ -379,14 +373,14 @@ export function create_spectacle(t) {
           bx,
           by,
           SPECTACLE.BURST_NORMAL,
-          PALETTE.WHITE,
+          "#ffffff",
           1.2,
           3.8,
           2,
           4,
           14,
         );
-        rings.spawn(bx, by, 44, PALETTE.WHITE, 14);
+        rings.spawn(bx, by, 44, "#ffffff", 14);
       }
     },
 
@@ -407,14 +401,14 @@ export function create_spectacle(t) {
           bx,
           by,
           SPECTACLE.BURST_SMASH,
-          PALETTE.GOLD,
+          GOLD,
           2.4,
           6.8,
           2.5,
           5.5,
           22,
         );
-        rings.spawn(bx, by, 92, PALETTE.GOLD, 20);
+        rings.spawn(bx, by, 92, GOLD, 20);
       }
     },
 
@@ -466,7 +460,7 @@ export function create_spectacle(t) {
           write(ctx, banner.sub, 0, 22, {
             size: 15,
             align: "center",
-            color: PALETTE.WHITE,
+            color: "#ffffff",
           });
         }
 

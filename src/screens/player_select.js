@@ -1,10 +1,11 @@
 import { SURFACES } from "../courts.js";
 import { is_season } from "../cup.js";
 import { paint_hero } from "../figure/hero.js";
-import { AMBER, choice, start, YELLOW } from "../ink.js";
+import { choice, start } from "../ink.js";
 import { ROSTER } from "../players.js";
 import { choose_player, court_of, leave_players } from "./flow.js";
 import { lit_up, music, part_of, podium, SETTLE, UNLIT } from "./pieces.js";
+import { AMBER, YELLOW } from "../palette.js";
 
 const FIRST_BUTTON = 283; // the first player's; the others follow
 const TAB_STEP = 74; // from one court on the ratings board to the next, as placed in game.json

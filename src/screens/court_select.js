@@ -1,11 +1,12 @@
 import { BY_DAY, ground_tint } from "../courts.js";
-import { board, cell, dots, NIGHT, start, write, YELLOW } from "../ink.js";
+import { board, cell, dots, start, write } from "../ink.js";
 import { icon } from "../match/sky.js";
 import { WEATHER } from "../match/weather.js";
 import { BOUNCE } from "../sound/ids.js";
 import { clamp } from "../util.js";
 import { back_to_opponent, choose_court } from "./flow.js";
 import { music, part_of, SETTLE, strength_picker, ticks } from "./pieces.js";
+import { NIGHT, YELLOW } from "../palette.js";
 
 const FIRST_BUTTON = 425; // the first court's; the others follow
 const SKIES = [null, ...Object.keys(WEATHER)];

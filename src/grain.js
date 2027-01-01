@@ -1,5 +1,6 @@
 // The fine uneven grain of the courts, and of the boards in front of them.
 import { seeded } from "./util.js";
+import { NAVY } from "./palette.js";
 
 export function blank(side) {
   const canvas = document.createElement("canvas");
@@ -29,7 +30,6 @@ export function speckle(side, random, [light, dark], strength) {
 const SIDE = 640,
   SCALE = 2; // the piece of a board that repeats, in pixels, and how many of them a unit has
 
-export const NAVY = "#1f3192";
 const TONES = [
   [150, 178, 255],
   [4, 8, 54],

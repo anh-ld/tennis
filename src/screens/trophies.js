@@ -1,19 +1,10 @@
 import { available_outfits, challenge_of } from "../career.js";
 import { EVENTS } from "../courts.js";
-import {
-  AMBER,
-  board,
-  cell,
-  dots,
-  heading,
-  ORANGE,
-  start,
-  write,
-  YELLOW,
-} from "../ink.js";
+import { board, cell, dots, heading, start, write } from "../ink.js";
 import { BOUNCE } from "../sound/ids.js";
 import { clamp } from "../util.js";
 import { ticks, trophy } from "./pieces.js";
+import { AMBER, ORANGE, YELLOW } from "../palette.js";
 
 const OUTFIT_X = 45,
   OUTFIT_STEP = 73; // the row of outfits
